@@ -1,0 +1,13 @@
+{
+  "name": "Zarai Mandi Rep",
+  "short_name": "ZM Rep",
+  "start_url": "/rep.html?app=p4&start=obLogin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08443E",
+  "theme_color": "#0E645C",
+  "icons": [
+    { "src": "/assets/brand/logo-circle.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

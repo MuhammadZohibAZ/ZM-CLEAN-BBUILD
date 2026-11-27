@@ -6,6 +6,7 @@ import { AccountScreen } from "./steps/AccountScreen";
 import { ZM_OB_THEME } from "./theme";
 import { OB_URDU_CSS, useObLang } from "./i18n";
 import { RepPendingScreen } from "./steps/RepPendingScreen";
+import type { RepDetails } from "./repFields";
 
 // ─── Exported Types ───────────────────────────────────────────────────────────
 export interface OnboardingUserData {
@@ -18,6 +19,10 @@ export interface OnboardingUserData {
   city: string;
   district: string;
   province: string;
+  /** representatives: WhatsApp, wallet, CNIC photos (from the sign-up form) */
+  rep?: RepDetails;
+  /** signed in to an existing account (no sign-up form) */
+  signedIn?: boolean;
 }
 
 export default function OnboardingFlow({
@@ -32,10 +37,10 @@ export default function OnboardingFlow({
   const { dir, setLang } = useObLang();
   const [authMode, setAuthMode] = useState<"register" | "signin">(initialMode);
   const [screen, setScreen] = useState<Screen>(
-    initialRole === "representative"
-      ? "role"
-      : initialMode === "signin"
-        ? "account"
+    initialMode === "signin"
+      ? "account"
+      : initialRole === "representative"
+        ? "role"
         : "lang",
   );
   const [role, setRole] = useState<Role>(initialRole);
@@ -46,14 +51,15 @@ export default function OnboardingFlow({
   const [city, setCity] = useState("Pakpattan");
   const [district, setDistrict] = useState("Pakpattan");
   const [province, setProvince] = useState("Punjab");
+  const [repDetails, setRepDetails] = useState<RepDetails | undefined>();
 
   useEffect(() => {
     setAuthMode(initialMode);
     setRole(initialRole);
-    if (initialRole === "representative") {
-      setScreen("role");
-    } else if (initialMode === "signin") {
+    if (initialMode === "signin") {
       setScreen("account");
+    } else if (initialRole === "representative") {
+      setScreen("role");
     }
   }, [initialMode, initialRole]);
 
@@ -72,6 +78,7 @@ export default function OnboardingFlow({
       city: city || "Pakpattan",
       district: district || "Pakpattan",
       province: province || "Punjab",
+      rep: repDetails,
     });
   };
 
@@ -119,11 +126,18 @@ export default function OnboardingFlow({
               contact,
               location: repLocation,
               profession: prof,
+              rep: repData,
             }) => {
               setName(n);
               setPhone(contact);
               setProfession(prof);
+              if (role === "representative" && authMode === "signin") {
+                // a rep signing in goes straight back to the rep app
+                onComplete({ name: n || "Muhammad Arif", phone: contact, profession: prof, contact, role: "representative", products: ["wheat"], city: repLocation || "Pakpattan", district: repLocation || "Pakpattan", province: "Punjab", signedIn: true });
+                return;
+              }
               if (role === "representative") {
+                setRepDetails(repData);
                 if (repLocation) {
                   const match = CITIES.find((c) => c.city === repLocation);
                   if (match) {
@@ -145,6 +159,7 @@ export default function OnboardingFlow({
                   city: "Pakpattan",
                   district: "Pakpattan",
                   province: "Punjab",
+                  signedIn: authMode === "signin",
                 });
               }
             }}

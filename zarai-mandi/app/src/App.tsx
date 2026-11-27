@@ -5,24 +5,31 @@ import { onDevCommand, publishDevControls } from "./lib/device-bridge"
 import OnboardingFlow, { type OnboardingUserData } from "./onboarding/OnboardingFlow"
 import CustomerFaceApp from "./CustomerFaceApp"
 import { LangProvider } from "./customer-face/shared/i18n/LangProvider"
+import { hasRepAccountOnPhone, openRepApp, saveRepAccount } from "./lib/repAccount"
+
+// /?as=rep opens rep sign-up, /?as=rep-signin rep sign-in (the rep app at /rep.html sends people here)
+const AS = new URLSearchParams(window.location.search).get("as")
 
 export default function App() {
   // The test link (?test=1) opens straight into the app, skipping sign-up.
   const [stage, setStage] = useState<"onboarding" | "customer_face">(() =>
     new URLSearchParams(window.location.search).get("test") === "1" ? "customer_face" : "onboarding",
   )
-  const [authMode, setAuthMode] = useState<"register" | "signin">("register")
-  const [initialRole, setInitialRole] = useState<"customer" | "representative">("customer")
+  const [authMode, setAuthMode] = useState<"register" | "signin">(AS === "rep-signin" ? "signin" : "register")
+  const [initialRole, setInitialRole] = useState<"customer" | "representative">(AS === "rep" || AS === "rep-signin" ? "representative" : "customer")
   const [activeRole, setActiveRole] = useState<"customer" | "representative">("customer")
-  const [hasRepAccount, setHasRepAccount] = useState(false)
+  const [hasRepAccount, setHasRepAccount] = useState(hasRepAccountOnPhone)
   const [userData, setUserData] = useState<OnboardingUserData | null>(null)
 
   const handleOnboardingComplete = (data: OnboardingUserData) => {
     console.log("Onboarding completed with user data:", data)
     setUserData(data)
     if (data.role === "representative") {
+      // the rep app (P4) is its own installable page: save the account on this phone, then open it
+      saveRepAccount(data)
       setHasRepAccount(true)
-      setActiveRole("representative")
+      openRepApp()
+      return
     } else {
       setActiveRole("customer")
     }
@@ -42,7 +49,8 @@ export default function App() {
   }
 
   const handleSwitchRole = (newRole: "customer" | "representative") => {
-    setActiveRole(newRole)
+    if (newRole === "representative") openRepApp()
+    else setActiveRole(newRole)
   }
 
   // Testing pill: label + Skip/Reset, in test mode only and only beside the

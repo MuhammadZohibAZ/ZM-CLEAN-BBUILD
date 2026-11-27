@@ -34,7 +34,22 @@ Where each part of the app lives. Paths are under `app/src/`.
 
 The language is app-wide: `LangProvider` sits in `App.tsx` above onboarding and the customer app, so the language picked on the first screen carries into the app.
 
-## Screen 1 — Home (`customer-face/screens/home/`)
+## Rep app (P4) — `/rep.html`
+
+Representatives sign up and sign in in the onboarding above. Their sign-up step adds the rep-only fields, then "Proceed" opens the rep app, a separate installable page.
+
+| Part | File |
+|---|---|
+| Rep-only sign-up fields: WhatsApp (if they used email / Google), wallet, wallet number, account title, CNIC front + back | `onboarding/repFields.tsx` (used by `steps/AccountScreen.tsx`) |
+| Rep account on the phone (saved after sign-up; log out ends the session), opening the rep app | `lib/repAccount.ts` |
+| Entry page: no session → back to rep sign-up / sign-in (`/?as=rep`, `/?as=rep-signin`) | `rep.html` → `_repPreview.tsx` |
+| The rep app: Today, Forms, Records, Profile, payslip PDF, every sheet / dialog | `_protos/p4.tsx` (+ `p4-forms.json`, `p4-reps.ts`, `p4-submissions.json`) |
+| Live shell: navigation, motion, Urdu, back button | `_protos/app.tsx` (`LiveApp`), `_protos/urdu.ts` + `p4-ur.json` |
+| Shared look and icons | `_protos/kit.tsx`, `_protos/brand.tsx`, `_protos/repTiles.json` |
+| Tap wiring (also used by the Figma plugins) | `public/_figma/links.json` |
+| Screenshots, Figma exports, audits | `_rep-preview.html?proto=p4&screen=…`, `app/scripts/`, `../figma-rep-builder-plugin/` |
+
+ (`customer-face/screens/home/`)
 
 Home is `original/HomeScreen.tsx` (the alternative Home is archived: `_archive/customer-face/screens/home/`).
 

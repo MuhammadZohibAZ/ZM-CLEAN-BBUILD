@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- the P4 rep app as an installable phone app: open on the phone, then "Add to Home screen" -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E645C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ZM Rep">
+<link rel="manifest" href="/rep.webmanifest">
+<link rel="apple-touch-icon" href="/assets/brand/logo-circle.png">
+<link rel="icon" href="/assets/brand/logo-circle.png">
+<title>Zarai Mandi Rep</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700;800&display=swap">
+<style>html,body{margin:0;background:#F4F8F6;overscroll-behavior:none;-webkit-text-size-adjust:100%}body{position:fixed;inset:0;overflow:hidden}</style>
+<script>
+  // reps sign up / sign in in the main app's onboarding (src/onboarding); this page is the rep app (P4) after that
+  var q = new URLSearchParams(location.search);
+  var signed = false, known = false;
+  try { signed = !!localStorage.getItem("zm-rep-session"); known = !!localStorage.getItem("zm-rep-account"); } catch (e) {}
+  if (!signed && !q.get("app")) location.replace("/?as=" + (known ? "rep-signin" : "rep"));
+  else if (!q.get("app")) { q.set("app", "p4"); q.set("signed", "1"); if (!q.get("start")) q.set("start", "home"); history.replaceState(null, "", location.pathname + "?" + q.toString()); }
+</script>
+</head>
+<body><div id="preview"></div><script type="module" src="/src/_repPreview.tsx"></script></body>
+</html>

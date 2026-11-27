@@ -3,7 +3,7 @@ import { VERTICALS } from "./catalog";
 //  CORRECTED IMAGE PATHS
 // These match the actual Figma/project file structure:
 //   src/icons/products/wheat200.png
-//   src/icons/by-products/cotton/Cotton-A.png
+//   src/icons/by-products/cotton/Cotton-B.png
 
 export const PRODUCTS_PATH = "/src/icons/products";
 export const BYPRODUCTS_PATH = "/src/icons/by-products";
@@ -152,7 +152,7 @@ export const ICON_PATHS: Record<string, string> = {
   "2": `${PRODUCTS_PATH}/wheat200.png`,
 
   //  By-product icons – Cotton
-  "Cotton-A": `${BYPRODUCTS_PATH}/cotton/Cotton-A.png`,
+  "Cotton-A": `${PRODUCTS_PATH}/cotton200.png`, // same picture as the Cotton product icon
   "Cotton-B": `${BYPRODUCTS_PATH}/cotton/Cotton-B.png`,
   "Cotton-C": `${BYPRODUCTS_PATH}/cotton/Cotton-C.png`,
   "Cotton-Seed": `${BYPRODUCTS_PATH}/cotton/Cotton-Seed.png`,
@@ -162,10 +162,10 @@ export const ICON_PATHS: Record<string, string> = {
 
   //  By-product icons – Sesame
   "Sesame-A": `${BYPRODUCTS_PATH}/sesame/Sesame-A.png`,
-  "Sesame-B": `${BYPRODUCTS_PATH}/sesame/Sesame-B.png`,
+  "Sesame-B": `${PRODUCTS_PATH}/sesame200.png`, // same picture as the Sesame product icon
   "Sesame-C": `${BYPRODUCTS_PATH}/sesame/Sesame-C.png`,
   "Sesame-Oil": `${BYPRODUCTS_PATH}/sesame/Sesame-Oil.png`,
-  "Sesame": `${BYPRODUCTS_PATH}/sesame/Sesame.png`,
+  "Sesame": `${PRODUCTS_PATH}/sesame200.png`,
 
   //  By-product icons – Wheat
   Bran: `${BYPRODUCTS_PATH}/wheat/Bran.png`,

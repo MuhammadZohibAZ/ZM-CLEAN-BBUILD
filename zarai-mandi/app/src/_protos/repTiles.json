@@ -1,0 +1,218 @@
+[
+ {
+  "slug": "wheat",
+  "en": "Wheat",
+  "ur": "گندم",
+  "group": "Grains",
+  "icon": "Wheat",
+  "count": 8
+ },
+ {
+  "slug": "paddy",
+  "en": "Paddy",
+  "ur": "مونجی / دھان",
+  "group": "Grains",
+  "icon": "Paddy",
+  "count": 21
+ },
+ {
+  "slug": "rice",
+  "en": "Rice",
+  "ur": "چاول",
+  "group": "Grains",
+  "icon": "Rice",
+  "count": 80
+ },
+ {
+  "slug": "maize",
+  "en": "Maize",
+  "ur": "مکئی",
+  "group": "Grains",
+  "icon": "Maize",
+  "count": 7
+ },
+ {
+  "slug": "bajra",
+  "en": "Millet",
+  "ur": "باجرا",
+  "group": "Grains",
+  "icon": "Millet",
+  "count": 3
+ },
+ {
+  "slug": "cotton",
+  "en": "Cotton",
+  "ur": "کپاس",
+  "group": "Grains",
+  "icon": "Cotton",
+  "count": 7
+ },
+ {
+  "slug": "sugarcane",
+  "en": "Sugarcane",
+  "ur": "گنا",
+  "group": "Grains",
+  "icon": "Sugarcane",
+  "count": 4
+ },
+ {
+  "slug": "till",
+  "en": "Sesame",
+  "ur": "تل",
+  "group": "Grains",
+  "icon": "Sesame",
+  "count": 3
+ },
+ {
+  "slug": "edible-oil",
+  "en": "Edible Oil",
+  "ur": "خوردنی تیل",
+  "group": "Grains",
+  "icon": "Canola Oil",
+  "count": 15
+ },
+ {
+  "slug": "rice-mill",
+  "en": "Rice Mill",
+  "ur": "رائس مل",
+  "group": "Grains",
+  "icon": "Rice",
+  "count": 62
+ },
+ {
+  "slug": "wheat-mill",
+  "en": "Flour Mill",
+  "ur": "فلور مل",
+  "group": "Grains",
+  "icon": "Flour",
+  "count": 8
+ },
+ {
+  "slug": "other",
+  "en": "Other Commodities",
+  "ur": "دیگر اجناس",
+  "group": "Grains",
+  "icon": "Sorghum",
+  "count": 8
+ },
+ {
+  "slug": "fruits",
+  "en": "Fruits",
+  "ur": "پھل",
+  "group": "Fruits",
+  "icon": "Mango",
+  "count": 27
+ },
+ {
+  "slug": "khajoor",
+  "en": "Dates",
+  "ur": "کھجور",
+  "group": "Fruits",
+  "icon": "Dates",
+  "count": 11
+ },
+ {
+  "slug": "chuara",
+  "en": "Dried Dates",
+  "ur": "چھوہارا",
+  "group": "Fruits",
+  "icon": "Aseel Dried Dates",
+  "count": 8
+ },
+ {
+  "slug": "vegetables",
+  "en": "Vegetables",
+  "ur": "سبزیاں",
+  "group": "Vegetables",
+  "icon": "Potato",
+  "count": 43
+ },
+ {
+  "slug": "chillies",
+  "en": "Chillies",
+  "ur": "مرچیں",
+  "group": "Vegetables",
+  "icon": "Chilli",
+  "count": 9
+ },
+ {
+  "slug": "cattle-market",
+  "en": "Cattle Market",
+  "ur": "مویشی منڈی",
+  "group": "Livestock",
+  "icon": "Cattle Market",
+  "count": 7
+ },
+ {
+  "slug": "dairy",
+  "en": "Dairy",
+  "ur": "دودھ منڈی",
+  "group": "Livestock",
+  "icon": "Dairy",
+  "count": 4
+ },
+ {
+  "slug": "slaughter-house",
+  "en": "Slaughter House",
+  "ur": "ذبح خانہ",
+  "group": "Livestock",
+  "icon": "Slaughter House",
+  "count": 8
+ },
+ {
+  "slug": "fodder",
+  "en": "Fodder",
+  "ur": "چارہ",
+  "group": "Livestock",
+  "icon": "Straw",
+  "count": 2
+ },
+ {
+  "slug": "input-rates",
+  "en": "Fertilizer & Medicine",
+  "ur": "کھاد اور ادویات",
+  "group": "Agri Inputs",
+  "icon": "Urea",
+  "count": 0
+ },
+ {
+  "slug": "dry-fruits",
+  "en": "Dry Fruits",
+  "ur": "خشک میوہ جات",
+  "group": "Dry Fruits",
+  "icon": "Almond",
+  "count": 8
+ },
+ {
+  "slug": "herbals",
+  "en": "Herbs",
+  "ur": "جڑی بوٹیاں",
+  "group": "Herbals",
+  "icon": "Black Seed",
+  "count": 14
+ },
+ {
+  "slug": "pulses",
+  "en": "Pulses",
+  "ur": "دالیں",
+  "group": "Kiryana",
+  "icon": "Pulses",
+  "count": 26
+ },
+ {
+  "slug": "spices",
+  "en": "Spices",
+  "ur": "مصالحہ جات",
+  "group": "Kiryana",
+  "icon": "Spices",
+  "count": 15
+ },
+ {
+  "slug": "clarified-butter",
+  "en": "Ghee",
+  "ur": "گھی",
+  "group": "Kiryana",
+  "icon": "Ghee",
+  "count": 5
+ }
+]

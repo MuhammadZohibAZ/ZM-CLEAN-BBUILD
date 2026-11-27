@@ -19,6 +19,7 @@ import {
   TermsToggle,
 } from "../parts";
 import { useObLang } from "../i18n";
+import { EMPTY_REP, RepFields, pkNumber, repComplete, type RepDetails } from "../repFields";
 
 // ─── Screen 3 – Registration / Sign In / OTP / Profile ────────────────────────
 export function AccountScreen({
@@ -35,6 +36,8 @@ export function AccountScreen({
     contact: string;
     location: string;
     profession: string;
+    /** representatives only: WhatsApp, wallet and CNIC photos */
+    rep?: RepDetails;
   }) => void;
   onBack: () => void;
   onSwitchMode?: (mode: "register" | "signin") => void;
@@ -50,6 +53,7 @@ export function AccountScreen({
   const [profession, setProfession] = useState("");
   const [location, setLocation] = useState("");
   const [agreedTerms, setAgreedTerms] = useState(true);
+  const [rep, setRep] = useState<RepDetails>(EMPTY_REP);
 
   // Google picker state
   const [googleStage, setGoogleStage] = useState<
@@ -73,10 +77,13 @@ export function AccountScreen({
       ? normalizePhone(phoneValue, countryCode)
       : emailValue.trim();
 
-  // For customer: only Name is compulsory. For representative: Name and Location are compulsory.
+  // For customer: only Name is compulsory. For representative: Name, Location and the rep fields
+  // (WhatsApp when they signed up with email / Google, wallet, CNIC photos) are compulsory.
+  const isRep = role === "representative";
+  const askWhatsApp = isRep && tab !== "phone";
   const profileComplete =
     name.trim().length >= 1 &&
-    (role === "customer" || location.trim().length >= 1) &&
+    (!isRep || (location.trim().length >= 1 && repComplete(rep, askWhatsApp))) &&
     agreedTerms;
 
   function nameFromEmail(email: string) {
@@ -294,6 +301,7 @@ export function AccountScreen({
               setLocation={setLocation}
               showLocation={role === "representative"}
             />
+            {isRep && <RepFields value={rep} onChange={setRep} askWhatsApp={askWhatsApp} name={name} />}
             <TermsToggle agreed={agreedTerms} onChange={setAgreedTerms} />
             <button
               className="btn-primary"
@@ -308,6 +316,7 @@ export function AccountScreen({
                     contactDisplay || pickedAccount?.email || "0300 1234567",
                   location,
                   profession,
+                  rep: isRep ? { ...rep, whatsapp: askWhatsApp ? pkNumber(rep.whatsapp) : contactDisplay, walletNumber: pkNumber(rep.walletNumber) } : undefined,
                 });
               }}
             >

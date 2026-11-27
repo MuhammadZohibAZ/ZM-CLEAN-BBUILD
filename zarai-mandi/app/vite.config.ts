@@ -16,6 +16,13 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
+      // two pages: the customer app (with sign-up for both roles) and the rep app (P4) at /rep.html
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          rep: path.resolve(__dirname, 'rep.html'),
+        },
+      },
     },
     plugins: [
       react(),
@@ -25,6 +32,7 @@ export default defineConfig(({ mode }) => {
       figmaReactRefreshBoundaryFallback(),
       figmaMakeKitPlugin({ storiesGlob: '/src/**/*.stories.{ts,tsx,js,jsx}' }),
       copySrcIcons(),
+      dropFigmaExports(),
     ],
     resolve: {
       alias: {
@@ -374,6 +382,26 @@ function copySrcIcons(): Plugin {
     },
     closeBundle() {
       fs.cpSync(path.resolve(__dirname, 'src/icons'), path.join(outDir, 'src/icons'), { recursive: true })
+    },
+  }
+}
+
+/**
+ * public/_figma holds the rep app's Figma exports (app/scripts/figma-dump.mjs, 60+ MB) for the Figma
+ * plugins on this machine. Only links.json belongs in the site: the rep app reads it to wire its taps.
+ */
+function dropFigmaExports(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'zm-drop-figma-exports',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      const dir = path.join(outDir, '_figma')
+      if (!fs.existsSync(dir)) return
+      for (const name of fs.readdirSync(dir)) if (name !== 'links.json') fs.rmSync(path.join(dir, name), { recursive: true, force: true })
     },
   }
 }

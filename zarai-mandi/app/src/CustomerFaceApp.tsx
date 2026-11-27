@@ -8,7 +8,6 @@ import { ByProductCombinedScreen } from "./customer-face/screens/byproducts/ByPr
 import { walletNumberFrom } from "./customer-face/shared/data/billing";
 import { HomeScreen } from "./customer-face/screens/home/original/HomeScreen";
 import { ProductRatesScreen } from "./customer-face/screens/product-rates/ProductRatesScreen";
-import { RepDashboardScreen } from "./customer-face/screens/RepDashboardScreen";
 import { NewsVideosScreen } from "./customer-face/screens/ZaraiReelsScreen";
 import {
   PRODUCT_ID_TO_NAME,
@@ -312,14 +311,6 @@ function AppInner({
         style={{ minHeight: 0 }}
       >
         {current.id === "home" && (
-          activeRole === "representative" ? (
-            <RepDashboardScreen
-              push={push}
-              initialUserData={initialUserData}
-              onSwitchRole={onSwitchRole}
-              hasRepAccount={hasRepAccount}
-            />
-          ) : (
             <HomeScreen
               push={push}
               reopenViewAll={(current as { viewAll?: boolean }).viewAll}
@@ -354,7 +345,6 @@ function AppInner({
               userSubscribedList={userSubscribedList}
               setUserSubscribedList={setUserSubscribedList}
             />
-          )
         )}
         {current.id === "byproduct-combined" && (
           <ByProductCombinedScreen
