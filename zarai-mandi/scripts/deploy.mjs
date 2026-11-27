@@ -150,8 +150,10 @@ if (!vercelDeploy(APP)) fail("App deploy failed.");
 // ── 4. Live site test ──
 step("Testing the live site");
 const html = await fetch(LIVE_APP).then((r) => (r.ok ? r.text() : ""), () => "");
-const js = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
-const bundle = js ? await fetch(LIVE_APP + js).then((r) => r.text(), () => "") : "";
+// the page has two entries (index + rep), so shared code (with the API address) sits in a chunk
+// the entry preloads: check every script the page loads, not just the first
+const scripts = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map((m) => m[1]);
+const bundle = (await Promise.all(scripts.map((js) => fetch(LIVE_APP + js).then((r) => r.text(), () => "")))).join("\n");
 if (!bundle.includes("zarai-mandi-api.vercel.app")) fail("The live site is not built with the API address (VITE_MARKET_API_URL).");
 const icon = await fetch(`${LIVE_APP}/src/icons/products/wheat200.png`).then((r) => r.status, () => 0);
 if (icon !== 200) console.warn(`  warning: a product icon returned ${icon}`);
