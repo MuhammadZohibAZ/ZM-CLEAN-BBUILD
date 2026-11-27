@@ -42,7 +42,25 @@ export default function App() {
     setStage("onboarding")
   }
 
-  const handleStartRepOnboarding = () => {
+  const handleStartRepOnboarding = (quick?: boolean) => {
+    if (quick) {
+      // straight into the rep app with the customer's own details; wallet and CNIC can come later
+      const u = userData
+      saveRepAccount({
+        name: u?.name || "Muhammad Arif",
+        phone: u?.phone || u?.contact || "03001234567",
+        contact: u?.contact || u?.phone || "03001234567",
+        profession: u?.profession || "",
+        role: "representative",
+        products: u?.products?.length ? u.products : ["wheat"],
+        city: u?.city || "Pakpattan",
+        district: u?.district || u?.city || "Pakpattan",
+        province: u?.province || "Punjab",
+      })
+      setHasRepAccount(true)
+      openRepApp()
+      return
+    }
     setAuthMode("register")
     setInitialRole("representative")
     setStage("onboarding")

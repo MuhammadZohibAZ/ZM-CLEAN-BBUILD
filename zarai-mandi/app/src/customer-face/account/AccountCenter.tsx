@@ -663,7 +663,8 @@ export function AccountCenter({
   getVerticalForProduct: (name: string) => string;
   hasRepAccount: boolean;
   onSwitchRole?: (role: "customer" | "representative") => void;
-  onStartRepOnboarding?: () => void;
+  /** quick: open the rep app now with this account's details, skipping the rep sign-up */
+  onStartRepOnboarding?: (quick?: boolean) => void;
   onRestartOnboarding?: (mode?: "register" | "signin") => void;
   onOpenCompleteProfile: () => void;
   onOpenBilling: (product: string, vertical: string) => void;
@@ -1500,6 +1501,15 @@ export function AccountCenter({
             }}
           >
             {L("Continue to Registration", "رجسٹریشن شروع کریں")}
+          </PrimaryButton>
+          <PrimaryButton
+            variant="secondary"
+            onClick={() => {
+              close();
+              onStartRepOnboarding?.(true);
+            }}
+          >
+            {L("Open the rep app now · skip sign-up", "ابھی نمائندہ ایپ کھولیں · رجسٹریشن بعد میں")}
           </PrimaryButton>
           <PrimaryButton variant="secondary" onClick={close}>
             {L("Cancel", "منسوخ کریں")}
