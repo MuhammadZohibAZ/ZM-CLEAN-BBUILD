@@ -436,12 +436,28 @@ export function ContactField({
 export function OtpBoxes({
   onVerified,
   sentTo,
+  sandboxCode,
 }: {
-  onVerified: () => void;
+  /** gets the typed code; returns an error message to show when the code is refused */
+  onVerified: (code: string) => void | string | Promise<void | string>;
   sentTo: string;
+  /** the code itself, shown only while the backend runs in sandbox mode */
+  sandboxCode?: string;
 }) {
   const { L } = useObLang();
   const [vals, setVals] = useState(["", "", "", "", "", ""]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function verify() {
+    setBusy(true);
+    setError("");
+    try {
+      const err = await onVerified(vals.join(""));
+      if (err) setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
   const refs = Array.from({ length: 6 }, () => useRef<HTMLInputElement>(null));
 
   useEffect(() => {
@@ -451,6 +467,7 @@ export function OtpBoxes({
   function handleChange(i: number, v: string) {
     const digits = v.replace(/\D/g, "");
     if (!digits) return;
+    setError("");
     const next = [...vals];
     digits
       .split("")
@@ -519,10 +536,20 @@ export function OtpBoxes({
           />
         ))}
       </div>
+      {sandboxCode && (
+        <p style={{ textAlign: "center", fontSize: 12.5, color: "var(--zm-dark)", margin: "0 0 10px" }}>
+          {L("Test code:", "ٹیسٹ کوڈ:")} <strong className="ltr">{sandboxCode}</strong>
+        </p>
+      )}
+      {error && (
+        <p role="alert" style={{ textAlign: "center", fontSize: 13, color: "#d93025", margin: "0 0 10px" }}>
+          {error}
+        </p>
+      )}
       <button
         className="btn-primary"
-        disabled={!allFilled}
-        onClick={onVerified}
+        disabled={!allFilled || busy}
+        onClick={verify}
       >
         {L("Verify OTP →", "OTP کی تصدیق کریں ←")}
       </button>

@@ -6,6 +6,7 @@ import type React from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { REP, REPS, logInAs, repByPhone, type RepLine } from "./p4-reps";
+import { sendLiveRates } from "../lib/repLive";
 import SUBS_JSON from "./p4-submissions.json";
 import { DATA as KIT, GROUPS, Ic, Img, PHOTO, Screen, TILES, d, fmt, tile } from "./kit";
 import { BrandSheet, TYPE } from "./brand";
@@ -1825,7 +1826,16 @@ const SheetPayment = () => (
   </Over>
 );
 
-const ToastSaved = () => { if (LIVE && !CUR.sent[slotOf(CUR.form)]) CUR.sent[slotOf(CUR.form)] = nowHM(); return <Over live base={<Today after="saved" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates saved`} s="They send by themselves when you're online" tone="amber" icon={<svg width="16" height="16" viewBox="0 0 24 24"><path d="M3.5 3.5 21 12 3.5 20.5 7 12z" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinejoin="round" /></svg>} /></Over>; };
+// a backend rep: the typed rates also go to the backend as today's report (lib/repLive.ts; sample reps stay local)
+function sendToBackend() {
+  const slot = slotOf(CUR.form), form = curForm(), vals = CUR.vals[slot] ?? [];
+  sendLiveRates({
+    station: CUR.station || DATA.city,
+    fertilizer: /fertili|input-rates/i.test(CUR.form + " " + form.name),
+    items: form.items.map((it, i) => ({ name: it.name, min: vals[i]?.[0] ?? "", max: vals[i]?.[1] ?? "", rateType: CUR.rt[slot + "/" + it.name] })),
+  }).catch((e) => console.warn("send rates:", e));
+}
+const ToastSaved = () => { if (LIVE && !CUR.sent[slotOf(CUR.form)]) { CUR.sent[slotOf(CUR.form)] = nowHM(); sendToBackend(); } return <Over live base={<Today after="saved" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates saved`} s="They send by themselves when you're online" tone="amber" icon={<svg width="16" height="16" viewBox="0 0 24 24"><path d="M3.5 3.5 21 12 3.5 20.5 7 12z" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinejoin="round" /></svg>} /></Over>; };
 const ToastSent = () => <Over live base={<Today after="sent" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates sent`} s="Counts for today's pay" /></Over>;
 const ToastUrdu = () => <Over live base={<Today />}><Toast t="اردو ورژن جلد آ رہا ہے" s="The Urdu version is coming soon" tone="amber" /></Over>;
 const ToastOnline = () => <Over live base={<Today after="online" />}><Toast t="Back online · Rice sent" s="Waiting rates go through by themselves" /></Over>;

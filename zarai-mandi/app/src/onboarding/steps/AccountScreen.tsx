@@ -20,6 +20,7 @@ import {
 } from "../parts";
 import { useObLang } from "../i18n";
 import { EMPTY_REP, RepFields, pkNumber, repComplete, type RepDetails } from "../repFields";
+import { BackendError, sendCode, verifyCode } from "../../lib/backend";
 
 // ─── Screen 3 – Registration / Sign In / OTP / Profile ────────────────────────
 export function AccountScreen({
@@ -48,6 +49,8 @@ export function AccountScreen({
   const [emailValue, setEmailValue] = useState("");
   const [countryCode, setCountryCode] = useState("+92");
   const [otpSent, setOtpSent] = useState(false);
+  const [codeFromBackend, setCodeFromBackend] = useState(false);
+  const [sandboxCode, setSandboxCode] = useState<string | undefined>();
   const [verified, setVerified] = useState(false);
   const [name, setName] = useState("");
   const [profession, setProfession] = useState("");
@@ -106,14 +109,32 @@ export function AccountScreen({
     }
   }
 
-  function handleSendOtp() {
+  async function handleSendOtp() {
     if (tab === "phone" && !name) {
       setName("Ahmed Khan");
     }
+    // backend running: a real code (shown on screen in sandbox); not running: any 6 digits, as before
+    let sent: Awaited<ReturnType<typeof sendCode>> = null;
+    try {
+      sent = await sendCode(contactDisplay);
+    } catch (e) {
+      console.warn("sign-in code:", e);
+    }
+    setCodeFromBackend(!!sent);
+    setSandboxCode(sent?.sandboxCode);
     setOtpSent(true);
   }
 
-  function handleVerified() {
+  async function handleVerified(code: string) {
+    if (codeFromBackend) {
+      try {
+        const r = await verifyCode(contactDisplay, code);
+        if (r && isSignIn && !r.registered)
+          return L("No account with this number or email yet. Tap Register.", "اس نمبر یا ای میل سے کوئی اکاؤنٹ نہیں۔ رجسٹر کریں۔");
+      } catch (e) {
+        return e instanceof BackendError ? e.message : String(e);
+      }
+    }
     setVerified(true);
     if (!name) {
       setName(tab === "phone" ? "Ahmed Khan" : "Muhammad Arif");
@@ -278,7 +299,7 @@ export function AccountScreen({
         {/* ── Step 2: OTP entry ── */}
         {!verified && otpSent && (
           <>
-            <OtpBoxes onVerified={handleVerified} sentTo={contactDisplay} />
+            <OtpBoxes onVerified={handleVerified} sentTo={contactDisplay} sandboxCode={sandboxCode} />
             <button
               className="btn-ghost"
               style={{ margin: "10px auto 0", display: "flex", fontSize: 13 }}

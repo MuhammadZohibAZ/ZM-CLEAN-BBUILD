@@ -3,6 +3,7 @@
 // (src/_protos/p4.tsx). Until there is a rep API, the account lives in localStorage.
 import type { OnboardingUserData } from "../onboarding/OnboardingFlow"
 import { repByPhone } from "../_protos/p4-reps"
+import { signOut } from "./backend"
 
 const ACCOUNT = "zm-rep-account"
 const P4_REP = "zm-rep" // which rep the P4 app shows (p4-reps.ts)
@@ -65,7 +66,8 @@ export function readRepAccount(): RepAccount | null {
 }
 
 /** Log out of the rep app: the account stays on the phone, the next open asks to sign in again. */
-export function signOutRep() {
+export async function signOutRep() {
+  await signOut()
   try {
     localStorage.removeItem(SESSION)
   } catch {

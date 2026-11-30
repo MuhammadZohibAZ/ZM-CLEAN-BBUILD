@@ -6,6 +6,7 @@ import OnboardingFlow, { type OnboardingUserData } from "./onboarding/Onboarding
 import CustomerFaceApp from "./CustomerFaceApp"
 import { LangProvider } from "./customer-face/shared/i18n/LangProvider"
 import { hasRepAccountOnPhone, openRepApp, saveRepAccount } from "./lib/repAccount"
+import { becomeRep, registerAccount, signOut } from "./lib/backend"
 
 // /?as=rep opens rep sign-up, /?as=rep-signin rep sign-in (the rep app at /rep.html sends people here)
 const AS = new URLSearchParams(window.location.search).get("as")
@@ -21,9 +22,14 @@ export default function App() {
   const [hasRepAccount, setHasRepAccount] = useState(hasRepAccountOnPhone)
   const [userData, setUserData] = useState<OnboardingUserData | null>(null)
 
-  const handleOnboardingComplete = (data: OnboardingUserData) => {
-    console.log("Onboarding completed with user data:", data)
+  const handleOnboardingComplete = async (data: OnboardingUserData) => {
     setUserData(data)
+    // backend running: create the account (no-op for sign-in or when it isn't running)
+    try {
+      await registerAccount(data)
+    } catch (e) {
+      console.warn("register:", e)
+    }
     if (data.role === "representative") {
       // the rep app (P4) is its own installable page: save the account on this phone, then open it
       saveRepAccount(data)
@@ -37,13 +43,15 @@ export default function App() {
   }
 
   const handleRestartOnboarding = (mode: "register" | "signin" = "signin") => {
+    void signOut()
     setAuthMode(mode)
     setInitialRole("customer")
     setStage("onboarding")
   }
 
-  const handleStartRepOnboarding = (quick?: boolean) => {
+  const handleStartRepOnboarding = async (quick?: boolean) => {
     if (quick) {
+      await becomeRep().catch((e) => console.warn("become rep:", e))
       // straight into the rep app with the customer's own details; wallet and CNIC can come later
       const u = userData
       saveRepAccount({

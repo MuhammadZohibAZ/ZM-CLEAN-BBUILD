@@ -3,6 +3,8 @@
 // A trial lasts TRIAL_DAYS and shows the product's rates from the last week.
 // One trial per product. Kept on this phone (localStorage) for now.
 
+import { startProductTrial } from "../../lib/backend";
+
 export const TRIAL_DAYS = 2;
 export const TRIAL_HISTORY_DAYS = 7;
 const KEY = "zm_product_trials";
@@ -27,6 +29,8 @@ export function startTrial(trials: Trials, product: string, now = Date.now()): T
   } catch {
     /* private mode: the trial lasts this session */
   }
+  // signed in with the backend running: record it there too (one trial per product per account)
+  startProductTrial(product).catch((e) => console.warn("product trial:", e));
   return next;
 }
 
