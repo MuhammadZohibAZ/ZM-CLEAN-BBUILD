@@ -1,3 +1,5 @@
+import { UpdateDrop, screenFor } from "./customer-face/components/UpdatesSheet";
+import { useAppConfig } from "./lib/adminFeed";
 import { useState, useRef, useEffect } from "react";
 
 import { FloatingMiniPlayer } from "./customer-face/components/FloatingMiniPlayer";
@@ -192,6 +194,8 @@ function AppInner({
   });
 
   const current = stack[stack.length - 1];
+  // settings from the admin panel (feature switches, banner); refreshed every minute
+  const appConfig = useAppConfig();
 
   // Screen tips: each screen's own short tour, the first time it is opened
   // (see components/AppTour.tsx). Settings → App Tour shows them all again.
@@ -463,7 +467,9 @@ function AppInner({
           onClose={() => setLocSheet(false)}
         />
       )}
-      <ScreenTips enabled={activeRole === "customer"} />
+      <ScreenTips enabled={activeRole === "customer" && appConfig.features?.tutorial !== false} />
+      {/* a rate the admin approves (or an announcement) drops down while the app is open */}
+      {activeRole === "customer" && <UpdateDrop onOpen={(u) => { const s = screenFor(u); if (s) push(s); }} />}
       {completeProfileOpen && (
         <CompleteProfileModal
           data={profileSetupData}

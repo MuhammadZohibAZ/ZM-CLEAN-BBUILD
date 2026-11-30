@@ -16,11 +16,12 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
-      // two pages: the customer app (with sign-up for both roles) and the rep app (P4) at /rep.html
+      // three pages: the customer app (with sign-up for both roles), the rep app (P4) at /rep.html and the admin panel at /admin.html
       rollupOptions: {
         input: {
           main: path.resolve(__dirname, 'index.html'),
           rep: path.resolve(__dirname, 'rep.html'),
+          admin: path.resolve(__dirname, 'admin.html'),
         },
       },
     },

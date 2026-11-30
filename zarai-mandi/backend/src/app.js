@@ -8,6 +8,8 @@ import fileRoutes from "./routes/files.js";
 import catalogRoutes from "./routes/catalog.js";
 import repRoutes from "./routes/rep.js";
 import customerRoutes from "./routes/customer.js";
+import adminRoutes from "./routes/admin.js";
+import publicRoutes from "./routes/public.js";
 import { runJobsOnce } from "./jobs.js";
 
 const app = express();
@@ -33,6 +35,8 @@ app.get("/cron/jobs", async (req, res, next) => {
 app.use("/auth", authRoutes);
 app.use("/me", meRoutes);
 app.use("/rep", repRoutes);
+app.use("/admin", adminRoutes);
+app.use("/", publicRoutes);
 app.use("/", catalogRoutes);
 app.use("/", customerRoutes);
 

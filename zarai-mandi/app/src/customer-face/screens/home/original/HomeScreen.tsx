@@ -34,6 +34,8 @@ import { HomeHero } from "../shared/HomeHero";
 import { HomeFavoritesSection } from "./HomeFavoritesSection";
 import { HomeProductsSection } from "./HomeProductsSection";
 import { ProductCategoriesSheet } from "./ProductCategoriesSheet";
+import { AdminBanner, UpdatesSheet, screenFor } from "../../../components/UpdatesSheet";
+import { featureOn, useAppConfig, useUpdates } from "../../../../lib/adminFeed";
 import { readTrials, startTrial, trialStatus, type Trials } from "../../../shared/productTrials";
 import { FavoriteCardsRow } from "../../../components/FavoriteCardsRow";
 
@@ -240,6 +242,10 @@ export function HomeScreen({
   const [showAllProducts, setShowAllProducts] = useState(reopenViewAll);
   // One product's free trial, asked for from View All once the account's trial is over.
   const [trials, setTrials] = useState<Trials>(readTrials);
+  // What the admin panel publishes: the bell's updates and the Home banner (lib/adminFeed.ts).
+  const updates = useUpdates("customer");
+  const config = useAppConfig();
+  const [showUpdates, setShowUpdates] = useState(false);
 
   const userSubscribedList = parentUserSubscribedList ?? localUserSubscribedList;
   const setUserSubscribedList = parentSetUserSubscribedList || setLocalUserSubscribedList;
@@ -391,6 +397,8 @@ export function HomeScreen({
         onToast={setShowSwitchToast}
         onOpenAccount={() => setAccountView("menu")}
         onEditProfile={() => setAccountView("edit")}
+        unread={updates.unread}
+        onBell={() => setShowUpdates(true)}
         onOpenCompleteProfile={() => setCompleteProfileOpen(true)}
         searchEntries={searchEntries}
         searchMode="list"
@@ -459,6 +467,9 @@ export function HomeScreen({
             voiceGuideActive={voiceGuideActive}
             highlight={highlightProduct}
           />
+
+          {/* The admin's banner (admin panel → App settings → Banner) */}
+          <AdminBanner banner={config.banner} />
 
           {/* Favorites (home/HomeFavoritesSection.tsx) */}
           <HomeFavoritesSection
@@ -532,6 +543,23 @@ export function HomeScreen({
         />
       )}
 
+      {showUpdates && (
+        <UpdatesSheet
+          list={updates.list}
+          seen={updates.seen}
+          onClose={() => {
+            setShowUpdates(false);
+            updates.markSeen();
+          }}
+          onOpen={(u) => {
+            setShowUpdates(false);
+            updates.markSeen();
+            const s = screenFor(u);
+            if (s) push(s);
+          }}
+        />
+      )}
+
       {/* "View All" product categories (home/ProductCategoriesSheet.tsx) */}
       {showAllProducts && (
         <ProductCategoriesSheet
@@ -545,7 +573,7 @@ export function HomeScreen({
             onViewAllClosed?.();
           }}
           push={onOpenFromViewAll ?? push}
-          trialOf={(name) => (profileCompleted && !userSubscribedList.includes(name) ? trialStatus(trials, name) : null)}
+          trialOf={(name) => (featureOn("product_trials") && profileCompleted && !userSubscribedList.includes(name) ? trialStatus(trials, name) : null)}
           trialEnd={(name) => trials[name]?.end}
           onStartTrial={(name) => setTrials((t) => startTrial(t, name))}
         />

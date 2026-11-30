@@ -62,6 +62,8 @@ export async function tx(fn) {
 
 export async function init() {
   await pool.query(fs.readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"));
+  await pool.query(fs.readFileSync(new URL("../db/market.sql", import.meta.url), "utf8"));
+  await pool.query(fs.readFileSync(new URL("../db/admin.sql", import.meta.url), "utf8"));
   await seedIfEmpty();
 }
 

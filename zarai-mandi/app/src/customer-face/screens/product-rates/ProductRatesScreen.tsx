@@ -1,3 +1,4 @@
+import { featureOn } from "../../../lib/adminFeed";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import ExpandableMandiMapCard from "../../../components/ExpandableMandiMapCard";
@@ -487,7 +488,7 @@ export function ProductRatesScreen({
 
         {tab === "overview" ? (
           <div key="overview" className="zm-tab-in" style={{ display: "flex", flexDirection: "column" }}>
-            <LiveRepRates name={name} f={f} />
+            {featureOn("live_rep_rates") && <LiveRepRates name={name} f={f} />}
             <div data-tour="rates-hero">
             <Swiper3D
               f={f}

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { productTrialDays } from "../settings.js";
 import { all, one, run, tx } from "../db.js";
 import { auth, fail, h, id, need, now, optionalAuth, phonePk } from "../http.js";
 import { chargeWallet } from "../providers.js";
@@ -33,7 +34,6 @@ export async function access(userId) {
 }
 r.get("/access", auth(), h(async (req, res) => res.json(await access(req.user.id))));
 
-const TRIAL_DAYS = 2;
 r.post("/trials", auth(), h(async (req, res) => {
   const cid = id(need(req.body.commodity_id, "commodity_id"), "commodity_id");
   if (!(await one("SELECT 1 FROM commodities WHERE id=$1 AND active", cid))) fail(404, "no such product");
@@ -41,7 +41,7 @@ r.post("/trials", auth(), h(async (req, res) => {
   if (a.all) fail(409, "your free trial already includes every product");
   if (a.products.some((p) => p.id === cid && p.via === "subscription")) fail(409, "already subscribed");
   if (await one("SELECT 1 FROM product_trials WHERE user_id=$1 AND commodity_id=$2", req.user.id, cid)) fail(409, "free trial already used for this product");
-  const start = now(), end = new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString();
+  const start = now(), end = new Date(Date.now() + (await productTrialDays()) * 86_400_000).toISOString();
   await run("INSERT INTO product_trials (user_id,commodity_id,starts_at,ends_at) VALUES ($1,$2,$3,$4)", req.user.id, cid, start, end);
   res.status(201).json({ commodity_id: cid, starts_at: start, ends_at: end });
 }));
@@ -49,7 +49,7 @@ r.post("/trials", auth(), h(async (req, res) => {
 r.get("/trials", auth(), h(async (req, res) => {
   const trials = await all("SELECT t.*, c.name product, t.ends_at>now() active FROM product_trials t JOIN commodities c ON c.id=t.commodity_id WHERE t.user_id=$1", req.user.id);
   const total = (await one("SELECT COUNT(*) n FROM commodities WHERE active")).n;
-  res.json({ trials, left: total - trials.length, days: TRIAL_DAYS });
+  res.json({ trials, left: total - trials.length, days: await productTrialDays() });
 }));
 
 r.post("/feedback", optionalAuth, h(async (req, res) => {

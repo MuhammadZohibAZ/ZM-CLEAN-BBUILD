@@ -23,9 +23,8 @@ Settings (`.env` or environment): `DATABASE_URL` (required), `DB_POOL` (10), `PO
 `CORS_ORIGIN`, `GOOGLE_CLIENT_ID`, `REMINDER_HOUR` (11, Pakistan time), `NODE_ENV=production`
 (stops returning sign-in codes in responses and turns off the test wallet).
 
-Schema: `db/schema.sql`. There are no admin routes: the team approves reps (`rep_profiles.status`), gives stations, checks
-reports, receipts and videos, and marks payouts by editing rows; triggers then publish/hide rates,
-start subscriptions and notify the user.
+Schema: `db/schema.sql`. The team approves reps, gives stations, checks reports, receipts and videos in the admin panel (below);
+payouts are still marked by editing `rep_payouts`. Triggers then publish/hide rates, start subscriptions and notify the user.
 
 Rep rules: each sent item needs a rate type; a sent report can be corrected only on its own day; days in
 `mandi_closed_days` count as closed, not missed; the wallet can be added after sign-up and locks once the rep is approved; the daily
@@ -40,6 +39,50 @@ keeps access until the end date. `SANDBOX_RENEWALS=fail` makes sandbox renewals 
 
 Signed-in calls send `Authorization: Bearer <token>`.
 
+## One database: accounts, reps and the price history
+
+Everything lives in one Postgres database (Supabase in production):
+- `db/schema.sql` — accounts, reps, reports, subscriptions (this backend)
+- `db/market.sql` — the price history the customer app shows (`price_records`, `by_products`, …), used by the
+  market API (`../api`) when it has `DATABASE_URL`/`POSTGRES_URL`; without one it reads its SQLite file as before
+- `db/admin.sql` — the admin panel and the approval flow (`updates`, `app_settings`, `admin_log`, `admin_credentials`)
+
+All three run on every start (safe to re-run). Load the price history once into a database (404,493 records, ~1 min):
+
+```bash
+DATABASE_URL=postgresql://… node scripts/import-market.js            # catalogue + every price record, links commodities
+DATABASE_URL=postgresql://… node scripts/import-market.js --replace  # after a new sheet import: imported rows replaced, rep/admin rows kept
+DATABASE_URL=postgresql://… node scripts/make-admin.js you@example.com 'a long password' "Your Name"
+```
+
+### Rep rate → admin → customers
+
+1. A rep sends rates (`PUT /rep/submissions`). They are **not** published: the report waits in the admin panel.
+2. The admin approves it (`PATCH /admin/submissions/:id {status:"accepted"}`, prices can be corrected first).
+   The trigger in `db/admin.sql` then, for each rate: adds a `price_records` row (`source='rep'`) — so the
+   customer app's cards, mandi tables and trend charts include it — posts a "New rate" update for both apps
+   (`GET /updates`), notifies customers who follow / subscribe to / trial that product, and tells the rep "Report accepted".
+3. Sending back (`rejected`) or taking down (`DELETE /admin/rates/:id`) takes the rows out of the customer views again.
+   The admin can also add a rate directly (`POST /admin/rates`, `source='admin'`).
+
+### Admin panel
+
+`app/admin.html` (also `/admin`). Sign in with an admin's email and password; the first admin can come from
+`ADMIN_EMAIL` + `ADMIN_PASSWORD` (environment) or `scripts/make-admin.js`. Sections: Dashboard, Rate approvals,
+Add a rate, Reps & stations (approve, CNIC, give stations, station requests), Videos, Updates & announcements
+(to both apps, the customer app or the rep app), App settings, Users, Payments, Feedback, Activity log.
+
+App settings (`app_settings`, read by both apps at `GET /config` and by this backend): the Home banner, feature
+switches (tutorial, videos, voice, product trials, live rep rates), trial lengths and the history a trial shows,
+the price per product, the rep video pay.
+
+Admin routes: `POST /admin/login` · `GET /admin/summary` · `GET /admin/submissions?status=pending|accepted|rejected|all` ·
+`PATCH /admin/submissions/:id` · `POST /admin/submissions/bulk` · `GET/POST /admin/rates` · `DELETE /admin/rates/:rateId` ·
+`GET /admin/reps` · `PATCH /admin/reps/:id` · `POST /admin/reps/:id/stations` · `DELETE /admin/stations/:id` ·
+`GET/PATCH /admin/station-requests` · `GET/POST/PATCH /admin/updates` · `GET/PATCH /admin/videos` · `GET/PUT /admin/settings` ·
+`GET/PATCH /admin/payments` · `GET/PATCH /admin/feedback` · `GET/PATCH /admin/users` · `GET /admin/log`.
+Public: `GET /updates?audience=customer|rep&after=` · `GET /config`.
+
 ## Deploy on Vercel (app project + Supabase)
 
 The app project (`zarai-mandi/app`, Vercel project zmcustomerface_alpha) serves this backend itself at `/api`
@@ -53,6 +96,10 @@ Environment variables on the app project:
 - `SANDBOX=1` (sign-in codes shown on screen, test payments; until SMS and wallets are connected)
 - `DEMO_AUTO_APPROVE=1` (testing only: a new rep is approved with their own city as a station, so their rates publish at once)
 - `CRON_SECRET` (any long text; `/api/cron/jobs` runs the daily reminders and renewals)
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` (the first admin for `/admin`)
+
+The market API project (zarai-mandi-api) needs the same database's URL as `DATABASE_URL`, so approved rates show in the
+customer views; run `scripts/import-market.js` against that database once first.
 
 Rates a rep sends from `/rep.html` then show on the customer rates screen under “Live from mandi representatives”.
 The backend can also run as its own Vercel project (Root Directory `zarai-mandi/backend`, `api/index.js` + `vercel.json`).

@@ -62,8 +62,11 @@ await sql("INSERT INTO rate_submissions (assignment_id,report_date,status) VALUE
 const late = await call("PUT", "/rep/submissions", { assignment_id: aid, report_date: y, items: [{ commodity_id: com[0].id, price_min: 1, rate_type: "x" }] }, rt);
 ok("old sent report locked", late.status === 409, late.body);
 await sql("DELETE FROM rate_submissions WHERE report_date=$1", y);
+ok("sent rate waits for the admin", (await call("GET", `/rates/latest?commodity_id=${com[0].id}`)).body.length === 0);
+// the admin accepts the report (admin panel → PATCH /admin/submissions/:id); here straight in the table
+await sql("UPDATE rate_submissions SET status='accepted' WHERE id=$1", sent.body.id);
 const latest = (await call("GET", `/rates/latest?commodity_id=${com[0].id}`)).body;
-ok("sent rate public", latest[0]?.price_avg === 3150, latest);
+ok("accepted rate public", latest[0]?.price_avg === 3150, latest);
 ok("history needs sign-in", (await call("GET", `/rates/history?commodity_id=${com[0].id}`)).status === 401);
 ok("records", (await call("GET", "/rep/submissions", null, rt)).body.length === 1);
 const att = (await call("GET", "/rep/attendance", null, rt)).body;
@@ -188,6 +191,8 @@ ok("reel shows counts", (await call("GET", "/reels", null, ct)).body.find((x) =>
 
 const sent2 = await call("PUT", "/rep/submissions", { assignment_id: aid, items: [{ commodity_id: com[0].id, price_min: 3300, price_max: 3400, rate_type: "Open market" }] }, rt);
 ok("rep corrects today's report", sent2.status === 200, sent2.body);
+ok("corrected report waits for the admin again", (await call("GET", `/rates/feed?commodity_id=${com[0].id}`)).body.length === 0);
+await sql("UPDATE rate_submissions SET status='accepted' WHERE id=$1", sent2.body.id);
 const feed = (await call("GET", `/rates/feed?commodity_id=${com[0].id}&rate_type=Open market`)).body;
 ok("mandi updates feed", feed.length === 1 && feed[0].rate_type === "Open market" && "province" in feed[0], feed);
 ok("feed filter by rate type", (await call("GET", `/rates/feed?rate_type=Wholesale`)).body.length === 0);

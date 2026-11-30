@@ -319,6 +319,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS notif_user ON notifications (user_id, id);
 
+-- Replaced by db/admin.sql (runs after this file): rates publish only when the admin accepts the report.
 CREATE OR REPLACE FUNCTION on_submission_status() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE rates SET published = NEW.status IN ('sent','waiting','ops','accepted') WHERE submission_id = NEW.id;

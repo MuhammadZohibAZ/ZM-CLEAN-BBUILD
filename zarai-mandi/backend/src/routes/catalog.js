@@ -2,6 +2,7 @@ import { Router } from "express";
 import { all, one } from "../db.js";
 import { auth, h, id } from "../http.js";
 import { access } from "./customer.js";
+import { trialHistoryDays } from "../settings.js";
 
 const r = Router();
 const like = (q) => `%${String(q ?? "").trim()}%`;
@@ -52,7 +53,7 @@ r.get("/rates/history", auth(), h(async (req, res) => {
   const p = a.products.filter((x) => x.id === cid);
   if (!a.all && !p.length) return res.status(402).json({ error: "subscribe to see this product's rates" });
   const onlyTrial = !a.all && p.every((x) => x.via === "trial");
-  const days = Math.min(Number(req.query.days) || 30, onlyTrial ? 7 : 730);
+  const days = Math.min(Number(req.query.days) || 30, onlyTrial ? await trialHistoryDays() : 730);
   res.json(await all(
     `SELECT rate_date, MIN(price_min) price_min, MAX(price_max) price_max, ROUND(AVG(price_avg)::numeric, 2) price_avg, COUNT(*) reports
      FROM rates WHERE published AND commodity_id=$1 AND ($2::int IS NULL OR location_id=$2)

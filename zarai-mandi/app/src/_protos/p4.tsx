@@ -6,7 +6,7 @@ import type React from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { REP, REPS, logInAs, repByPhone, type RepLine } from "./p4-reps";
-import { sendLiveRates } from "../lib/repLive";
+import { liveNotes, sendLiveRates } from "../lib/repLive";
 import SUBS_JSON from "./p4-submissions.json";
 import { DATA as KIT, GROUPS, Ic, Img, PHOTO, Screen, TILES, d, fmt, tile } from "./kit";
 import { BrandSheet, TYPE } from "./brand";
@@ -1835,8 +1835,8 @@ function sendToBackend() {
     items: form.items.map((it, i) => ({ name: it.name, min: vals[i]?.[0] ?? "", max: vals[i]?.[1] ?? "", rateType: CUR.rt[slot + "/" + it.name] })),
   }).catch((e) => console.warn("send rates:", e));
 }
-const ToastSaved = () => { if (LIVE && !CUR.sent[slotOf(CUR.form)]) { CUR.sent[slotOf(CUR.form)] = nowHM(); sendToBackend(); } return <Over live base={<Today after="saved" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates saved`} s="They send by themselves when you're online" tone="amber" icon={<svg width="16" height="16" viewBox="0 0 24 24"><path d="M3.5 3.5 21 12 3.5 20.5 7 12z" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinejoin="round" /></svg>} /></Over>; };
-const ToastSent = () => <Over live base={<Today after="sent" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates sent`} s="Counts for today's pay" /></Over>;
+const ToastSaved = () => { if (LIVE && !CUR.sent[slotOf(CUR.form)]) { CUR.sent[slotOf(CUR.form)] = nowHM(); sendToBackend(); } return <Over live base={<Today after="saved" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates saved`} s={LIVE ? "Sent to Zarai Mandi · buyers see them once approved" : "They send by themselves when you're online"} tone="amber" icon={<svg width="16" height="16" viewBox="0 0 24 24"><path d="M3.5 3.5 21 12 3.5 20.5 7 12z" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinejoin="round" /></svg>} /></Over>; };
+const ToastSent = () => <Over live base={<Today after="sent" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates sent`} s={LIVE ? "Waiting for approval · counts for today's pay" : "Counts for today's pay"} /></Over>;
 const ToastUrdu = () => <Over live base={<Today />}><Toast t="اردو ورژن جلد آ رہا ہے" s="The Urdu version is coming soon" tone="amber" /></Over>;
 const ToastOnline = () => <Over live base={<Today after="online" />}><Toast t="Back online · Rice sent" s="Waiting rates go through by themselves" /></Over>;
 const ToastVideo = () => <Over live base={<Videos />}><div style={{ position: "absolute", left: 0, right: 0, bottom: 0, top: 0, pointerEvents: "none" }}><div style={{ position: "absolute", left: 0, right: 0, bottom: 20 }}><div style={{ position: "relative", height: 120 }}><Toast t="Video uploaded" s="Thanks · today's mandi video is in" /></div></div></div></Over>;
@@ -1847,15 +1847,24 @@ function Notifications() {
     ["Payment sent", `${fmt(SEP_TOTAL)} for 12 Sep – 11 Oct · tap for your payslip`, "Oct", <Ic.wallet key="w" size={19} />, "green"],
     ...(TODAY_LIST.some((x) => x.state === "todo") ? [["Today's rates not sent yet", TODAY_LIST.some((x) => x.state === "sent") ? `${TODAY_LIST.filter((x) => x.state === "todo").length} still to send · send before 8 PM` : "None sent yet · send before 8 PM", "Today", <Ic.clock key="c" size={19} />, "amber"] as [string, string, string, ReactNode, string]] : []),
   ];
+  // a backend rep: their real notifications first (approvals, sent-back reports, announcements from the admin)
+  const ago = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 60 ? `${Math.max(1, m)} min` : m < 1440 ? `${Math.round(m / 60)} h` : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+  const live: [string, string, string, ReactNode, string][] = liveNotes().slice(0, 20).map((n) => [
+    n.title, n.body ?? "", ago(n.created_at),
+    n.kind === "payment" ? <Ic.wallet key={n.id} size={19} /> : n.kind === "review" ? (/fix|not /i.test(n.title) ? <Ic.x key={n.id} size={19} /> : <Ic.check key={n.id} size={19} />) : <Ic.doc key={n.id} size={19} />,
+    /fix|not |hold/i.test(n.title) ? "amber" : n.kind === "info" ? "blue" : "green",
+  ]);
+  if (live.length) items.splice(0, items.length, ...live, ...items.filter((x) => x[0] !== "Payment sent")); // no sample payslip for a real rep
+  const fresh = live.length ? liveNotes().filter((n) => !n.read_at).length : 2;
   return (
-    <Screen bg={C.bg} head={<Back t="Notifications" s="2 new" />}>
+    <Screen bg={C.bg} head={<Back t="Notifications" s={fresh ? `${fresh} new` : "All read"} />}>
       <div style={{ padding: "16px 16px 18px" }}>
         <div style={{ ...card, overflow: "hidden" }}>
           {items.map(([t, s, when, icon, tone], i) => (
-            <button key={t} type="button" data-to={t === "Payment sent" ? "payslip" : undefined} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "13px 14px", width: "100%", border: 0, borderBottom: `1px solid ${C.line}`, background: i < 2 ? "#F2F9F8" : "#FFFFFF", font: "inherit", textAlign: "start" }}>
+            <button key={`${t}-${i}`} type="button" data-to={t === "Payment sent" ? "payslip" : undefined} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "13px 14px", width: "100%", border: 0, borderBottom: `1px solid ${C.line}`, background: i < fresh ? "#F2F9F8" : "#FFFFFF", font: "inherit", textAlign: "start" }}>
               <span style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: tone === "blue" ? C.blueTint : tone === "amber" ? C.amberTint : C.tint, color: tone === "blue" ? C.blue : tone === "amber" ? C.amber : C.green, display: "flex", alignItems: "center", justifyContent: "center" }}>{icon}</span>
               <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, color: C.ink }}>{t}</span><span style={{ display: "block", fontSize: 13, color: C.muted }}>{s}</span></span>
-              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}><span style={{ fontSize: 13, color: C.faint }}>{when}</span>{i < 2 && <span style={{ width: 8, height: 8, borderRadius: 999, background: C.green }} />}</span>
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}><span style={{ fontSize: 13, color: C.faint }}>{when}</span>{i < fresh && <span style={{ width: 8, height: 8, borderRadius: 999, background: C.green }} />}</span>
             </button>
           ))}
         </div>

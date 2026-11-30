@@ -26,6 +26,8 @@ export function HomeHero({
   voiceGuideActive,
   toast,
   onToast,
+  unread = 0,
+  onBell,
   onOpenAccount,
   onEditProfile,
   onOpenCompleteProfile,
@@ -49,6 +51,10 @@ export function HomeHero({
   /** Small confirmation shown under the header ("Notifications", role switch, ...). */
   toast: string | null;
   onToast: (msg: string | null) => void;
+  /** updates from the admin panel not seen yet (the bell's dot) */
+  unread?: number;
+  /** opens the updates list; without it the bell only says alerts are on */
+  onBell?: () => void;
   /** Avatar tap: the account menu. */
   onOpenAccount: () => void;
   /** Pencil beside the name: edit name / number / city. */
@@ -214,6 +220,7 @@ export function HomeHero({
               if (homeVoiceEnabled) {
                 speakText(lang === "ur" ? "نوٹیفکیشنز" : "Notifications");
               }
+              if (onBell) return onBell();
               onToast(
                 lang === "ur"
                   ? "تمام منڈی الرٹس اور نوٹیفکیشنز فعال ہیں"
@@ -247,18 +254,29 @@ export function HomeHero({
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
-            <span
-              style={{
-                position: "absolute",
-                top: 5,
-                right: 6,
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: "#F97316",
-                border: "1.5px solid #FFFFFF",
-              }}
-            />
+            {(!onBell || unread > 0) && (
+              <span
+                aria-label={unread > 0 ? `${unread} new` : undefined}
+                style={{
+                  position: "absolute",
+                  top: unread > 0 ? -3 : 5,
+                  right: unread > 0 ? -3 : 6,
+                  minWidth: unread > 0 ? 17 : 7,
+                  height: unread > 0 ? 17 : 7,
+                  padding: unread > 0 ? "0 4px" : 0,
+                  borderRadius: 999,
+                  background: "#F97316",
+                  border: "1.5px solid #FFFFFF",
+                  color: "#fff",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  lineHeight: "14px",
+                  textAlign: "center",
+                }}
+              >
+                {unread > 0 ? (unread > 9 ? "9+" : unread) : null}
+              </span>
+            )}
           </button>
 
           {/* Profile Avatar Button with Double-Tap Switching */}

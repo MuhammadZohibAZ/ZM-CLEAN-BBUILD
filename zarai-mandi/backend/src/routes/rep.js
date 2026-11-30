@@ -1,12 +1,16 @@
 import { Router } from "express";
 import { all, one, run, tx } from "../db.js";
 import { auth, fail, h, id, need, now, today } from "../http.js";
+import { videoPay } from "../settings.js";
 
 const r = Router();
 r.use(auth("rep"));
+r.use((req, res, next) => refreshPay(req, res, next).catch(next));
 
 const COUNTED = "('sent','waiting','ops','accepted')";
-const VIDEO_PAY = Number(process.env.VIDEO_PAY || 50);
+// video pay is set in the admin panel (App settings → Rep app); VIDEO_PAY is the starting value
+let VIDEO_PAY = Number(process.env.VIDEO_PAY || 50);
+const refreshPay = async (_req, _res, next) => { VIDEO_PAY = await videoPay(); next(); };
 const PERIOD_START = 12;
 
 const dateOf = (v) => {
@@ -148,7 +152,7 @@ r.put("/submissions", h(async (req, res) => {
       await run(`INSERT INTO rates (submission_id,commodity_id,location_id,rate_date,price_min,price_max,price_avg,rate_type,attributes,published)
                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         s, id(it.commodity_id, "commodity_id"), a.location_id, date, min, max, avg, it.rate_type ?? b.rate_type ?? null,
-        JSON.stringify(it.attributes ?? {}), status === "sent");
+        JSON.stringify(it.attributes ?? {}), false); // published when the admin accepts the report (db/admin.sql)
     }
     return s;
   });

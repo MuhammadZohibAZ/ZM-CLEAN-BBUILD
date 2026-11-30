@@ -77,7 +77,7 @@ async function defaultPriceType(product, byProduct, filters) {
        ${attrClauses.length ? "and " + attrClauses.join(" and ") : ""}
        and price_type is not null
      group by price_type
-     order by n desc
+     order by n desc, price_type nulls first
      limit 1`,
     params
   );
@@ -211,7 +211,7 @@ export async function getArrivalSummary(byProductId, filters = {}) {
         select province, district, station, record_date, arrival_weight_kg,
                row_number() over (partition by province, district, station, record_date order by row_num desc) as rn
         from eligible
-      )
+      ) ranked
       where rn = 1
     ),
     market_total as (
@@ -220,11 +220,13 @@ export async function getArrivalSummary(byProductId, filters = {}) {
       group by province, district, station
     ),
     price_locations as (
-      select count(distinct (province || char(31) || district || char(31) || station)) as n
-      from price_records
-      where product = $1 and by_product = $2 and price_valid
-        and province is not null and district is not null and station is not null
-        ${attrSql}
+      select count(*) as n from (
+        select distinct province, district, station
+        from price_records
+        where product = $1 and by_product = $2 and price_valid
+          and province is not null and district is not null and station is not null
+          ${attrSql}
+      ) places
     )
     select
       coalesce(sum(mt.market_kg), 0) as total_kg,
@@ -315,7 +317,7 @@ export async function getObservedAttributeTuples(byProductId) {
      ) as n
      from price_records
      where product = $1 and by_product = $2
-     order by n desc`,
+     order by n desc, color nulls first, new_old nulls first, origin nulls first, variety nulls first, specification nulls first, quality nulls first`,
     [byProduct.product, byProduct.by_product]
   );
   return rows;
@@ -610,7 +612,7 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
     `select coalesce(price_type, 'Mandi Rate') as rt, count(*) as n
      from price_records
      where product = $1 and by_product = $2 ${rtLocClause} ${rtSplitClause}
-     group by rt order by n desc`,
+     group by rt order by n desc, rt`,
     rtParams
   );
   if (rtRows.length === 0) return base;
@@ -635,7 +637,7 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
        from price_records
        where product = $1 and by_product = $2 ${recentLoc}
          and record_date >= $${recentParams.length - 1} and record_date <= $${recentParams.length}
-       group by rt order by n desc limit 1`,
+       group by rt order by n desc, rt limit 1`,
       recentParams
     );
     if (recent[0]?.rt) defaultRateType = recent[0].rt;
@@ -796,7 +798,7 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
            from price_records
            where product = $1 and by_product = $2 and price_type = $3 ${attrLocClause2}
              and ${col} is not null and trim(${col}) != '' and lower(trim(${col})) != 'null'
-           group by ${col} order by count(*) desc limit 1`,
+           group by ${col} order by count(*) desc, ${col} limit 1`,
           attrParams2
         );
         return rows;
@@ -811,7 +813,7 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
            from price_records
            where product = $1 and by_product = $2 ${attrLocClauseFallback}
              and ${col} is not null and trim(${col}) != '' and lower(trim(${col})) != 'null'
-           group by ${col} order by count(*) desc limit 1`,
+           group by ${col} order by count(*) desc, ${col} limit 1`,
           attrParamsFallback
         );
         modeRows = fallbackRows;
@@ -994,7 +996,7 @@ export async function getVerticalAttributeValues(division, options = {}) {
          from price_records
          where product = $1 and by_product = $2 ${loc}
            and ${attr.col} is not null and trim(${attr.col}) != '' and lower(trim(${attr.col})) != 'null'
-         group by trim(${attr.col}) order by n desc`,
+         group by trim(${attr.col}) order by n desc, v`,
         params
       );
       return rows.map((r) => ({ catalogId: row.id, byproduct: row.by_product, type: attr.attrType, value: r.v, count: Number(r.n) }));
@@ -1029,7 +1031,7 @@ export async function getVerticalSplitCardStats(division, options = {}) {
         const { rows } = await pool.query(
           `select coalesce(price_type, 'Mandi Rate') as v, count(*) as n
            from price_records where product = $1 and by_product = $2 ${loc}
-           group by v order by n desc`,
+           group by v order by n desc, v`,
           params
         );
         if (rows.length === 0) return single();
@@ -1052,7 +1054,7 @@ export async function getVerticalSplitCardStats(division, options = {}) {
          from price_records
          where product = $1 and by_product = $2 ${loc}
            and ${col} is not null and trim(${col}) != '' and lower(trim(${col})) != 'null'
-         group by trim(${col}) order by n desc`,
+         group by trim(${col}) order by n desc, v`,
         params
       );
       if (rows.length === 0) return single();
@@ -1104,7 +1106,7 @@ export async function getVerticalRateCounts(division, options = {}) {
   const { rows } = await pool.query(
     `select coalesce(price_type, 'Mandi Rate') as rt, count(*) as n
      from price_records where ${where} and record_date = $${countParams.length}
-     group by rt order by n desc`,
+     group by rt order by n desc, rt`,
     countParams
   );
   return { date: String(day).slice(0, 10), counts: rows.map((r) => ({ rateType: r.rt, count: Number(r.n) })) };

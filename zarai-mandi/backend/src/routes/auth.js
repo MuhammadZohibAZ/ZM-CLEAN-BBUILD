@@ -5,9 +5,10 @@ import { auth, emailOk, fail, h, later, need, newSession, phonePk, randomToken, 
 import { SANDBOX, sendCode, verifyGoogle } from "../providers.js";
 import { createRepProfile } from "../repProfile.js";
 import { placeId } from "../places.js";
+import { accountTrialDays } from "../settings.js";
 
 const r = Router();
-export const ACCOUNT_TRIAL_DAYS = 2;
+// the new account's trial length is set in the admin panel (App settings → Free trials)
 const isDev = SANDBOX;
 const COLUMN = { phone: "phone", email: "email", google: "google_sub" };
 
@@ -83,7 +84,7 @@ r.post("/register", h(async (req, res) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       role, name, phone, email ?? null, st.kind === "google" ? st.value : null,
       b.occupation ?? b.profession ?? null, locationId, b.lang === "en" ? "en" : "ur",
-      role === "customer" ? later(ACCOUNT_TRIAL_DAYS * 24 * 60) : null);
+      role === "customer" ? later((await accountTrialDays()) * 24 * 60) : null);
     if (role === "rep") await createRepProfile(id, phone, b.rep);
     for (const p of Array.isArray(b.products) ? b.products : []) {
       const c = await one("SELECT id FROM commodities WHERE id=$1 OR lower(name)=lower($2) LIMIT 1", Number.isInteger(Number(p)) ? Number(p) : 0, String(p));

@@ -22,6 +22,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// A failed query answers 500 instead of stopping the server (Express 4 doesn't catch async errors).
+const get = app.get.bind(app);
+app.get = (path, ...handlers) =>
+  handlers.length
+    ? get(path, ...handlers.map((fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)))
+    : get(path);
+
 function attrFiltersFromQuery(q) {
   return {
     priceType: q.priceType,
@@ -188,5 +195,9 @@ app.get("/api/by-products/:id/trend-all", async (req, res) => {
   res.json(result);
 });
 
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: "server_error" });
+});
 
 export default app;

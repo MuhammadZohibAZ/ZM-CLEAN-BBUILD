@@ -31,7 +31,7 @@ r.post("/", auth(), raw({ type: () => true, limit: "80mb" }), h(async (req, res)
 
 r.get("/:id", optionalAuth, h(async (req, res) => {
   const f = await one("SELECT * FROM files WHERE id=$1", id(req.params.id));
-  if (!f || (!f.is_public && f.owner_id !== req.user?.id)) return res.status(404).json({ error: "not found" });
+  if (!f || (!f.is_public && f.owner_id !== req.user?.id && req.user?.role !== "admin")) return res.status(404).json({ error: "not found" });
   res.type(f.mime);
   if (!f.is_public) res.set("Cache-Control", "private, no-store");
   res.sendFile(path.join(ROOT, f.path));

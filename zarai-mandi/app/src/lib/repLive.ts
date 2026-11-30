@@ -7,6 +7,10 @@ import { api, token } from "./backend"
 const KEY = "zm-rep-live"
 type Assignment = { id: number; station: string; category: string }
 type Live = { rep: Rep; assignments: Assignment[] }
+/** the rep's notifications from the backend: report accepted / sent back, account approved, admin announcements */
+export type LiveNote = { id: number; kind: string; title: string; body: string | null; created_at: string; read_at: string | null }
+let notes: LiveNote[] = []
+export const liveNotes = () => notes
 
 let live: Live | null = null
 try {
@@ -55,6 +59,7 @@ export async function loadLiveRep() {
       lastWhy: "",
     }
     save({ rep, assignments: st.map((s) => ({ id: s.id, station: s.location, category: s.category })) })
+    notes = (await api<LiveNote[]>("GET", "/me/notifications").catch(() => null)) ?? []
   } catch (e) {
     console.warn("rep account:", e)
   }
