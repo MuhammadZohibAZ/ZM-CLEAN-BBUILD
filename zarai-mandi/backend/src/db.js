@@ -15,6 +15,8 @@ pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (v) => new Date(v).toISOSt
 // DATABASE_URL, or the variables a Vercel storage integration adds (Supabase / Neon: POSTGRES_URL, or with a prefix)
 const prefixed = Object.keys(process.env).find((k) => k.endsWith("_POSTGRES_URL"));
 export const DB_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || (prefixed && process.env[prefixed]) || process.env.POSTGRES_URL_NON_POOLING;
+/** which variable the URL came from (name only), for error messages */
+export const DB_SOURCE = process.env.DATABASE_URL ? "DATABASE_URL" : process.env.POSTGRES_URL ? "POSTGRES_URL" : prefixed && process.env[prefixed] ? prefixed : process.env.POSTGRES_URL_NON_POOLING ? "POSTGRES_URL_NON_POOLING" : null;
 if (!DB_URL) {
   console.error("DATABASE_URL is not set: copy .env.example to .env and fill it in");
   if (!process.env.VERCEL) process.exit(1);
