@@ -18,6 +18,7 @@ import { FilterDrawer } from "./FilterDrawer";
 import { FilterRail } from "./FilterRail";
 import { makeFmt, shortRate, stripMandi } from "./format";
 import { MandiDetailSheet } from "./MandiDetailSheet";
+import { LiveRepRates } from "./LiveRepRates";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
 import { PriceHero } from "./PriceHero";
@@ -486,6 +487,7 @@ export function ProductRatesScreen({
 
         {tab === "overview" ? (
           <div key="overview" className="zm-tab-in" style={{ display: "flex", flexDirection: "column" }}>
+            <LiveRepRates name={name} f={f} />
             <div data-tour="rates-hero">
             <Swiper3D
               f={f}

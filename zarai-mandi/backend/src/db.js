@@ -17,7 +17,7 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL || 10) });
+export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL || (process.env.VERCEL ? 3 : 10)) });
 const current = new AsyncLocalStorage();
 const q = (sql, p) => (current.getStore() ?? pool).query(sql, p);
 

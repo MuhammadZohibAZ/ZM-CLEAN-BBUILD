@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { ensureDatabase, init, pool, run, tx } from "../src/db.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-await ensureDatabase();
+await ensureDatabase().catch((e) => console.warn("database not created (hosted Postgres already has one):", e.message));
 await init();
 
 const market = new DatabaseSync(process.env.MARKET_DB || path.resolve(here, "../../api/db/zarai_mandi.sqlite"), { readOnly: true });

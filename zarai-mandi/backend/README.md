@@ -40,6 +40,19 @@ keeps access until the end date. `SANDBOX_RENEWALS=fail` makes sandbox renewals 
 
 Signed-in calls send `Authorization: Bearer <token>`.
 
+## Deploy on Vercel
+
+1. Create a Postgres database (Neon, or Vercel Storage → Postgres) and copy its connection string.
+2. Seed it once from this folder: `set DATABASE_URL=<that url>` then `npm run seed`.
+3. New Vercel project from this repo, Root Directory `zarai-mandi/backend`, Framework “Other”. Environment variables:
+   `DATABASE_URL`, `SANDBOX=1` (codes shown on screen and test payments until SMS and wallets are connected),
+   `DEMO_AUTO_APPROVE=1` (testing only: new reps are approved with their own city as a station), `CRON_SECRET` (any long text).
+   `api/index.js` serves the app; `vercel.json` runs the daily jobs at `/cron/jobs`.
+4. On the app project set `VITE_BACKEND_URL` to the backend’s URL and redeploy. Rates a rep sends then show on the
+   customer rates screen under “Live from mandi representatives”.
+
+On Vercel, uploaded files (CNIC photos, videos) go to `/tmp` and do not last; use object storage before real use.
+
 | Area | Routes |
 |---|---|
 | Sign-in | `POST /auth/otp` {phone or email, digits?: 4} · `POST /auth/verify` {phone/email, code} · `POST /auth/google` {id_token} · `POST /auth/register` {signup_token, role, name, profession, city, district, province, products[], rep?:{wallet, wallet_number, account_title, whatsapp?, cnic_front_id?, cnic_back_id?, terms_accepted?}} · `POST /auth/logout` |

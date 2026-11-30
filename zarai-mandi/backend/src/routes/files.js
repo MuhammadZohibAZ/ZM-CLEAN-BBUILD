@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { one, run } from "../db.js";
 import { auth, fail, h, id, optionalAuth } from "../http.js";
 
-const ROOT = process.env.UPLOADS_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../uploads");
+const ROOT = process.env.UPLOADS_DIR || (process.env.VERCEL ? "/tmp/zm-uploads" : null) || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../uploads");
 const LIMITS = { cnic: 8, avatar: 4, image: 8, video: 80 };
 const TYPES = { cnic: /^image\//, avatar: /^image\//, image: /^image\//, video: /^video\// };
 const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic", "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm" };

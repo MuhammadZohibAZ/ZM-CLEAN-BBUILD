@@ -65,6 +65,13 @@ async function rateReminders() {
   }
 }
 
+/** one pass of every job (Vercel Cron → GET /cron/jobs) */
+export async function runJobsOnce() {
+  await housekeeping();
+  await renewals();
+  await rateReminders();
+}
+
 export function startJobs() {
   const tick = () => {
     housekeeping().catch((e) => console.error("jobs:", e.message));

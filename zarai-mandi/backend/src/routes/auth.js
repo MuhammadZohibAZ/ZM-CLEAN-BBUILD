@@ -2,13 +2,13 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import { one, run, tx } from "../db.js";
 import { auth, emailOk, fail, h, later, need, newSession, phonePk, randomToken, sha } from "../http.js";
-import { sendCode, verifyGoogle } from "../providers.js";
+import { SANDBOX, sendCode, verifyGoogle } from "../providers.js";
 import { createRepProfile } from "../repProfile.js";
 import { placeId } from "../places.js";
 
 const r = Router();
 export const ACCOUNT_TRIAL_DAYS = 2;
-const isDev = process.env.NODE_ENV !== "production";
+const isDev = SANDBOX;
 const COLUMN = { phone: "phone", email: "email", google: "google_sub" };
 
 export const target = (b) => (b.phone ? { kind: "phone", value: phonePk(b.phone) } : { kind: "email", value: emailOk(need(b.email, "phone or email")) });

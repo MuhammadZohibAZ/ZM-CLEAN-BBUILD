@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/index.js": { "includeFiles": "db/schema.sql", "maxDuration": 30 }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "crons": [{ "path": "/cron/jobs", "schedule": "0 6 * * *" }]
+}
