@@ -40,16 +40,22 @@ keeps access until the end date. `SANDBOX_RENEWALS=fail` makes sandbox renewals 
 
 Signed-in calls send `Authorization: Bearer <token>`.
 
-## Deploy on Vercel
+## Deploy on Vercel (app project + Supabase)
 
-1. Create a Postgres database (Neon, or Vercel Storage → Postgres) and copy its connection string.
-2. Seed it once from this folder: `set DATABASE_URL=<that url>` then `npm run seed`.
-3. New Vercel project from this repo, Root Directory `zarai-mandi/backend`, Framework “Other”. Environment variables:
-   `DATABASE_URL`, `SANDBOX=1` (codes shown on screen and test payments until SMS and wallets are connected),
-   `DEMO_AUTO_APPROVE=1` (testing only: new reps are approved with their own city as a station), `CRON_SECRET` (any long text).
-   `api/index.js` serves the app; `vercel.json` runs the daily jobs at `/cron/jobs`.
-4. On the app project set `VITE_BACKEND_URL` to the backend’s URL and redeploy. Rates a rep sends then show on the
-   customer rates screen under “Live from mandi representatives”.
+The app project (`zarai-mandi/app`, Vercel project zmcustomerface_alpha) serves this backend itself at `/api`
+(`app/api/index.js`), on the Supabase database connected to that project. The backend reads `DATABASE_URL`, or
+`POSTGRES_URL` that the Supabase integration adds, and uses SSL for hosted databases. On its first start it creates
+the tables and fills an empty database with the commodities and mandis from `db/seed-data.json`
+(made by `node scripts/export-seed.js` from `../api/db/zarai_mandi.sqlite`).
+
+Environment variables on the app project:
+- `VITE_BACKEND_URL=/api` (the app calls the backend; without it the app keeps working on the phone only)
+- `SANDBOX=1` (sign-in codes shown on screen, test payments; until SMS and wallets are connected)
+- `DEMO_AUTO_APPROVE=1` (testing only: a new rep is approved with their own city as a station, so their rates publish at once)
+- `CRON_SECRET` (any long text; `/api/cron/jobs` runs the daily reminders and renewals)
+
+Rates a rep sends from `/rep.html` then show on the customer rates screen under “Live from mandi representatives”.
+The backend can also run as its own Vercel project (Root Directory `zarai-mandi/backend`, `api/index.js` + `vercel.json`).
 
 On Vercel, uploaded files (CNIC photos, videos) go to `/tmp` and do not last; use object storage before real use.
 

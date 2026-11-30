@@ -145,7 +145,17 @@ if (args.has("--api") || apiHash !== deployedHash) {
 }
 
 step("Deploying zarai-mandi-app");
-if (!vercelDeploy(APP)) fail("App deploy failed.");
+// app/api serves ../backend inside the Git-connected project (zmcustomerface_alpha, Supabase). A CLI deploy uploads
+// only app/, where ../backend is missing, so this project is deployed without the function.
+const apiDir = path.join(APP, "api"), apiAside = path.join(APP, ".api-not-deployed");
+if (fs.existsSync(apiDir)) fs.renameSync(apiDir, apiAside);
+let appOk;
+try {
+  appOk = vercelDeploy(APP);
+} finally {
+  if (fs.existsSync(apiAside)) fs.renameSync(apiAside, apiDir);
+}
+if (!appOk) fail("App deploy failed.");
 
 // ── 4. Live site test ──
 step("Testing the live site");

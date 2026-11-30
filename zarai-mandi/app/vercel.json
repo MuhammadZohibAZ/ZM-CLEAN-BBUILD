@@ -1,4 +1,9 @@
 {
+  "installCommand": "npm install && if [ -d ../backend ]; then npm install --prefix ../backend --omit=dev; fi",
+  "functions": {
+    "api/index.js": { "maxDuration": 30 }
+  },
+  "crons": [{ "path": "/api/cron/jobs", "schedule": "0 6 * * *" }],
   "headers": [
     {
       "source": "/voice_pack/clips/(.*)",
@@ -10,9 +15,7 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/api/:path*", "destination": "/api/index?__path=:path*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
