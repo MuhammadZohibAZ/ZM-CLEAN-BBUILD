@@ -5,7 +5,7 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import { all, one, run, tx } from "../db.js";
-import { auth, emailOk, fail, h, id, need, newSession, today } from "../http.js";
+import { auth, emailOk, fail, h, id, need, newSession } from "../http.js";
 import { forgetSettings } from "../settings.js";
 
 const r = Router();
@@ -132,40 +132,10 @@ r.post("/submissions/bulk", h(async (req, res) => {
   res.json({ ok: true, count: ids.length });
 }));
 
-// ── Rates the admin adds or takes down ───────────────────────────────────────
-r.post("/rates", h(async (req, res) => {
-  const b = req.body;
-  const cid = id(need(b.commodity_id, "commodity_id"), "commodity_id");
-  const lid = id(need(b.location_id, "location_id"), "location_id");
-  const min = b.price_min ?? null, max = b.price_max ?? null;
-  if (min == null && max == null) fail(400, "a price is needed");
-  if (min != null && max != null && Number(min) > Number(max)) fail(400, "Maximum is lower than Minimum");
-  const date = b.rate_date || today();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, "rate_date must be YYYY-MM-DD");
-  const avg = min != null && max != null ? (Number(min) + Number(max)) / 2 : min ?? max;
-  const rate = await tx(async () => {
-    const x = await one(`INSERT INTO rates (commodity_id,location_id,rate_date,price_min,price_max,price_avg,rate_type,attributes,published)
-                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING *`,
-      cid, lid, date, min, max, avg, b.rate_type ?? null, JSON.stringify(b.attributes ?? {}));
-    await run("SELECT publish_rate_record($1,'admin')", x.id);
-    const c = await one("SELECT name, name_ur FROM commodities WHERE id=$1", cid);
-    const l = await one("SELECT name FROM locations WHERE id=$1", lid);
-    const n = (v) => Math.round(Number(v)).toLocaleString("en-US");
-    const price = `Rs ${n(min ?? max)}${max != null && min != null && Number(max) !== Number(min) ? "–" + n(max) : ""}`;
-    if (b.announce !== false) {
-      await run(`INSERT INTO updates (audience,kind,title,title_ur,body,commodity_id,location_id,link,data,created_by)
-                 VALUES ('all','rate',$1,$2,$3,$4,$5,'rates',$6,$7)`,
-        `New rate: ${c.name}`, `نیا ریٹ: ${c.name_ur || c.name}`, `${l.name} · ${price}`, cid, lid,
-        JSON.stringify({ rate_id: x.id, rate_date: date, price_min: min, price_max: max, commodity: c.name, location: l.name }), req.user.id);
-      await run("SELECT notify_followers($1,$2,$3,'rates')", cid, `New rate: ${c.name}`, `${l.name} · ${price}`);
-    }
-    return x;
-  });
-  await log(req, "rate added", `rate ${rate.id}`, { commodity_id: cid, location_id: lid, min, max, date });
-  res.status(201).json(rate);
-}));
-
-/** Rates that reached customers from reps and admins (newest first). */
+// ── Rates on the apps ────────────────────────────────────────────────────────
+// Rates are not added from the panel: they come only from the rep app (each product's own fields) and
+// reach customers when the admin accepts the report. The admin can see them here and take one down.
+/** Rates that reached customers from reps (newest first). */
 r.get("/rates", h(async (req, res) => {
   res.json(await all(
     `SELECT pr.id record_id, pr.rate_id, pr.source, pr.record_date, pr.price_type, pr.product, pr.by_product, pr.station, pr.district, pr.province,

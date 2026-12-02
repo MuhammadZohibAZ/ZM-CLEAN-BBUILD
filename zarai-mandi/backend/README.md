@@ -63,13 +63,13 @@ DATABASE_URL=postgresql://… node scripts/make-admin.js you@example.com 'a long
    customer app's cards, mandi tables and trend charts include it — posts a "New rate" update for both apps
    (`GET /updates`), notifies customers who follow / subscribe to / trial that product, and tells the rep "Report accepted".
 3. Sending back (`rejected`) or taking down (`DELETE /admin/rates/:id`) takes the rows out of the customer views again.
-   The admin can also add a rate directly (`POST /admin/rates`, `source='admin'`).
+   Rates are never added from the panel: only the rep app's product forms send them.
 
 ### Admin panel
 
 `app/admin.html` (also `/admin`). Sign in with an admin's email and password; the first admin can come from
 `ADMIN_EMAIL` + `ADMIN_PASSWORD` (environment) or `scripts/make-admin.js`. Sections: Dashboard, Rate approvals,
-Add a rate, Reps & stations (approve, CNIC, give stations, station requests), Videos, Updates & announcements
+Live rates (take down), Reps & stations (approve, CNIC, give stations, station requests), Videos, Updates & announcements
 (to both apps, the customer app or the rep app), App settings, Users, Payments, Feedback, Activity log.
 
 App settings (`app_settings`, read by both apps at `GET /config` and by this backend): the Home banner, feature
@@ -77,7 +77,7 @@ switches (tutorial, videos, voice, product trials, live rep rates), trial length
 the price per product, the rep video pay.
 
 Admin routes: `POST /admin/login` · `GET /admin/summary` · `GET /admin/submissions?status=pending|accepted|rejected|all` ·
-`PATCH /admin/submissions/:id` · `POST /admin/submissions/bulk` · `GET/POST /admin/rates` · `DELETE /admin/rates/:rateId` ·
+`PATCH /admin/submissions/:id` · `POST /admin/submissions/bulk` · `GET /admin/rates` · `DELETE /admin/rates/:rateId` ·
 `GET /admin/reps` · `PATCH /admin/reps/:id` · `POST /admin/reps/:id/stations` · `DELETE /admin/stations/:id` ·
 `GET/PATCH /admin/station-requests` · `GET/POST/PATCH /admin/updates` · `GET/PATCH /admin/videos` · `GET/PUT /admin/settings` ·
 `GET/PATCH /admin/payments` · `GET/PATCH /admin/feedback` · `GET/PATCH /admin/users` · `GET /admin/log`.

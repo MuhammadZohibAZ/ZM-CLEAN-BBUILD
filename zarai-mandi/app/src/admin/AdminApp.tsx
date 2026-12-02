@@ -1,11 +1,11 @@
 // Zarai Mandi admin panel (admin.html). One place to run both apps:
 // - Rate approvals: reports reps send wait here; approving one puts its rates in every customer view
 //   (cards, mandi tables, trend charts), notifies followers and posts a "New rate" update to both apps.
-// - Add rate, Reps & stations, Updates (announcements), Videos, App settings, Users, Payments, Feedback, Activity.
+// - Live rates (take down), Reps & stations, Updates (announcements), Videos, App settings, Users, Payments, Feedback, Activity.
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { api, ApiError, adminToken, setAdminToken, type Summary } from "./api"
 import { ApprovalsPage } from "./pages/Approvals"
-import { AddRatePage } from "./pages/AddRate"
+import { LiveRatesPage } from "./pages/LiveRates"
 import { RepsPage } from "./pages/Reps"
 import { UpdatesPage } from "./pages/Updates"
 import { VideosPage } from "./pages/Videos"
@@ -13,12 +13,12 @@ import { SettingsPage } from "./pages/Settings"
 import { UsersPage, PaymentsPage, FeedbackPage, ActivityPage } from "./pages/People"
 import { Button, Field, Notice, css } from "./ui"
 
-type Page = "dashboard" | "approvals" | "add-rate" | "reps" | "updates" | "videos" | "settings" | "users" | "payments" | "feedback" | "activity"
+type Page = "dashboard" | "approvals" | "live-rates" | "reps" | "updates" | "videos" | "settings" | "users" | "payments" | "feedback" | "activity"
 
 const NAV: { id: Page; label: string; badge?: keyof Summary; group?: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "approvals", label: "Rate approvals", badge: "pending_reports", group: "Rates" },
-  { id: "add-rate", label: "Add a rate", group: "Rates" },
+  { id: "live-rates", label: "Live rates", group: "Rates" },
   { id: "reps", label: "Reps & stations", badge: "pending_reps", group: "Rep app" },
   { id: "videos", label: "Videos", badge: "videos_to_review", group: "Rep app" },
   { id: "updates", label: "Updates & announcements", group: "Both apps" },
@@ -136,7 +136,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       <main className="zm-main">
         {page === "dashboard" && <Dashboard summary={summary} go={go} />}
         {page === "approvals" && <ApprovalsPage onChange={refresh} />}
-        {page === "add-rate" && <AddRatePage onChange={refresh} />}
+        {page === "live-rates" && <LiveRatesPage onChange={refresh} />}
         {page === "reps" && <RepsPage onChange={refresh} />}
         {page === "updates" && <UpdatesPage />}
         {page === "videos" && <VideosPage onChange={refresh} />}
@@ -161,9 +161,9 @@ function Dashboard({ summary: s, go }: { summary: Summary | null; go: (p: Page) 
             ["Videos to review", s.videos_to_review, "from reps", "videos", s.videos_to_review > 0],
             ["Payments to check", s.payments_to_check, "bank transfers", "payments", s.payments_to_check > 0],
             ["New feedback", s.new_feedback, "from both apps", "feedback", s.new_feedback > 0],
-            ["Rates published today", s.approved_today, "from reps and admins", "add-rate", false],
+            ["Rates published today", s.approved_today, "approved from reps", "live-rates", false],
             ["Customers", s.customers, "accounts", "users", false],
-            ["Price records", s.price_records.toLocaleString(), s.latest_day ? `latest day ${s.latest_day}` : "", "add-rate", false],
+            ["Price records", s.price_records.toLocaleString(), s.latest_day ? `latest day ${s.latest_day}` : "", "live-rates", false],
           ] as const)
         : [],
     [s],
