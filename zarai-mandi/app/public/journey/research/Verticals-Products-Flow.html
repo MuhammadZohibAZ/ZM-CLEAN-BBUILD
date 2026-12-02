@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verticals, Products &amp; By-products</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f6f7f5;--panel:#fff;--ink:#1d2621;--muted:#6b756f;--line:#e3e7e4;--accent:#2f6b4f;--hover:#f1f4f2;--c:#2f6b4f}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+  html[lang="ur"] body,html[lang="ur"] input,html[lang="ur"] button{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting",serif}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  .bar{flex:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px}
+  .search{flex:1 1 200px;max-width:340px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:inherit;color:inherit}
+  .search:focus,.modal input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  button{font:inherit;cursor:pointer;color:inherit}
+  .btn{padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);white-space:nowrap}
+  .btn:hover{background:var(--hover)}
+  .lang{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);margin-inline-start:auto}
+  .lang button{border:0;background:none;padding:7px 12px;color:var(--muted)}
+  .lang button.on{background:var(--ink);color:#fff}
+  .lang button[data-l="ur"]{font-family:"Noto Nastaliq Urdu",serif;line-height:1.2}
+
+  .board{flex:1;min-height:0;position:relative;overflow-x:auto;overflow-y:hidden;scroll-behavior:smooth}
+  .cols{position:relative;display:flex;gap:90px;height:100%;padding:4px 24px 20px;width:max-content;min-width:100%}
+  svg#arrows{position:absolute;top:0;left:0;pointer-events:none;overflow:visible;z-index:1}
+  .col{width:280px;flex:none;display:flex;flex-direction:column;min-height:0;position:relative;z-index:2}
+  .col.enter{animation:enter .28s ease-out}
+  @keyframes enter{from{opacity:0;transform:translateX(-24px) scale(.97)}to{opacity:1;transform:none}}
+  html[dir="rtl"] .col.enter{animation-name:enterR}
+  @keyframes enterR{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}
+  .head{flex:none;display:flex;align-items:center;gap:8px;padding:6px 4px 10px;min-height:44px}
+  .head h2{margin:0;font-size:18px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c)}
+  html[lang="ur"] .head h2{font-size:18px;line-height:2}
+  .add{flex:none;border:1px dashed #b9c2bc;background:none;border-radius:8px;padding:5px 10px;color:var(--muted);font-size:13px}
+  .add:hover{border-color:var(--c);color:var(--c);background:#fff}
+  .list{flex:1;min-height:0;overflow-y:auto;padding:2px 6px 12px 2px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+  .item{position:relative;display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:var(--panel);border:1px solid var(--line);border-inline-start:4px solid var(--c);border-radius:10px;padding:11px 12px;transition:transform .15s,box-shadow .15s,background .15s}
+  .item:hover{box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  .item .nm{flex:1;min-width:0;overflow-wrap:break-word}
+  .item .nm .tag{display:table;margin-top:5px}
+  html[lang="ur"] .item{padding:6px 12px}
+  html[lang="ur"] .item .nm{line-height:2.1}
+  .item .go{flex:none;color:var(--muted);display:grid;place-items:center}
+  .item.sel{background:var(--c);color:#fff;border-color:var(--c);transform:scale(1.04);box-shadow:0 6px 18px rgba(0,0,0,.14);z-index:1}
+  .item.sel .go,.item.sel .acts button{color:#fff}
+  .item.leaf{cursor:default}
+  .col0 .item{font-size:17px;font-weight:600;padding:14px}
+  html[lang="ur"] .col0 .item{padding:8px 14px}
+  .acts{display:flex;gap:2px;opacity:0;pointer-events:none;transition:opacity .12s}
+  .item:hover .acts,.item:focus-within .acts,.item.sel .acts{opacity:1;pointer-events:auto}
+  @media (hover:none){.acts{opacity:1;pointer-events:auto}}
+  .acts span{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+  .acts span:hover{background:rgba(0,0,0,.07)}
+  .item.sel .acts span{color:#fff}
+  .item.sel .acts span:hover{background:rgba(255,255,255,.18)}
+  mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
+  .item.sel mark{background:rgba(255,255,255,.3)}
+  .empty{color:var(--muted);padding:10px 4px;font-size:14px}
+  .grp{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--gc);padding:8px 2px 0}
+  .grp:first-child{padding-top:0}
+  .grp::after{content:"";flex:1;height:1px;background:var(--gc);opacity:.3}
+  html[lang="ur"] .grp{text-transform:none;letter-spacing:0;font-size:13px}
+  .tag{flex:none;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--tb);color:var(--gc);white-space:nowrap}
+  html[lang="ur"] .tag{font-size:12px;line-height:1.9;padding:0 8px}
+  .item.sel .tag{background:rgba(255,255,255,.22);color:#fff}
+  .head .tag{font-size:12px}
+  .t-fert{--gc:#2e7d32;--tb:#e6f2e7}
+  .t-pest{--gc:#b3261e;--tb:#fbe9e7}
+  .item.t-fert,.item.t-pest{border-inline-start-color:var(--gc)}
+  body.rows .item.t-fert,body.rows .item.t-pest{border-top-color:var(--gc)}
+  .item.sel.t-fert,.item.sel.t-pest{background:var(--gc);border-color:var(--gc)}
+  body.rows .grp{flex:none;align-self:stretch;padding:0 6px;border-inline-start:2px solid var(--gc);margin-inline-start:6px}
+  body.rows .grp:first-child{margin-inline-start:0}
+  body.rows .grp::after{display:none}
+  .modal select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;color:inherit;background:#fff}
+  .arrow{fill:none;stroke-width:1.6;opacity:.6}
+
+  .scrim{position:fixed;inset:0;background:rgba(20,28,24,.35);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+  .scrim.show{display:flex}
+  .modal{background:var(--panel);border-radius:12px;width:100%;max-width:400px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+  .modal h3{margin:0 0 12px;font-size:16px}
+  .modal label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  .modal input{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;color:inherit}
+  .modal input.ur{font-family:"Noto Nastaliq Urdu",serif;direction:rtl;line-height:2}
+  .modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  .modal .primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .modal p{margin:0;color:var(--muted)}
+  .hide{display:none!important}
+  @media (max-width:700px){ .col{width:240px} .cols{gap:56px;padding:4px 14px 16px} }
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+  .seg button{border:0;background:none;padding:6px 10px;color:var(--muted);display:grid;place-items:center}
+  .seg button.on{background:var(--ink);color:#fff}
+  /* horizontal layout */
+  body.rows .board{overflow-x:hidden;overflow-y:auto}
+  body.rows .cols{flex-direction:column;gap:64px;width:100%;height:auto;min-height:100%}
+  body.rows .col{width:100%}
+  body.rows .col.enter{animation-name:enterD}
+  @keyframes enterD{from{opacity:0;transform:translateY(-18px) scale(.98)}to{opacity:1;transform:none}}
+  body.rows .list{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px 4px 12px;gap:10px}
+  body.rows .item{flex:none;width:auto;min-width:200px;max-width:280px;border-inline-start-width:1px;border-top:4px solid var(--c)}
+  body.rows .item.sel{border-top-color:var(--c)}
+  body.rows .item .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.rows .item .nm .tag{margin-top:3px}
+  body.rows .item .go svg{transform:rotate(90deg)}
+  html[dir="rtl"] body.rows .item .go svg{transform:rotate(-90deg)}
+</style>
+</head>
+<body>
+<div class="bar">
+  <input class="search" id="q" type="search" autocomplete="off">
+  <div class="seg" id="layout">
+    <button data-v="cols" aria-label="columns"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="16" rx="1.5"/><rect x="17" y="4" width="4" height="16" rx="1.5"/></svg></button>
+    <button data-v="rows" aria-label="rows"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="5" rx="1.5"/><rect x="4" y="10" width="16" height="5" rx="1.5"/><rect x="4" y="17" width="16" height="4" rx="1.5"/></svg></button>
+  </div>
+  <button class="btn" id="save"></button>
+  <div class="lang"><button data-l="en">English</button><button data-l="ur">اردو</button></div>
+</div>
+<div class="board" id="board"><div class="cols" id="cols"></div><svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+<div class="scrim" id="scrim">
+  <form class="modal" id="form" autocomplete="off">
+    <h3 id="mTitle"></h3>
+    <div id="mFields">
+      <label for="fEn" id="lEn"></label><input id="fEn">
+      <label for="fUr" id="lUr"></label><input id="fUr" class="ur">
+      <div id="mType" class="hide"><label for="fType" id="lType"></label><select id="fType"><option value="fert"></option><option value="pest"></option></select></div>
+    </div>
+    <p id="mText" class="hide"></p>
+    <div class="foot">
+      <button type="button" class="btn" id="mCancel"></button>
+      <button type="submit" class="btn primary" id="mOk"></button>
+    </div>
+  </form>
+</div>
+
+<script id="data" type="application/json">{"t":1795151428013,"lang":"en","layout":"cols","tree":[{"en":"Grains","ur":"اناج","c":[{"en":"Cotton","ur":"کپاس","c":[{"en":"Seed Cotton Grade A","ur":"پھٹی گریڈ اے"},{"en":"Seed Cotton Grade B","ur":"پھٹی گریڈ بی"},{"en":"Seed Cotton Grade C","ur":"پھٹی گریڈ سی"},{"en":"Cottonseed","ur":"بنولہ"},{"en":"Cottonseed Cake","ur":"بنولہ کھل"},{"en":"Cottonseed Oil","ur":"بنولہ تیل"},{"en":"Lint Cotton","ur":"روئی"}]},{"en":"Maize","ur":"مکئی","c":[{"en":"Maize Grade A","ur":"مکئی گریڈ اے"},{"en":"Maize Grade B","ur":"مکئی گریڈ بی"},{"en":"Maize Grade C","ur":"مکئی گریڈ سی"},{"en":"Maize Grade D","ur":"مکئی گریڈ ڈی"},{"en":"Corn Silage","ur":"مکئی کا سائیلج"},{"en":"Corn Starch","ur":"مکئی کا نشاستہ"},{"en":"Popcorn","ur":"پاپ کارن"},{"en":"Barseem","ur":"برسیم"}]},{"en":"Millet","ur":"باجرہ","c":[{"en":"Millet Grade A","ur":"باجرہ گریڈ اے"},{"en":"Millet Grade B","ur":"باجرہ گریڈ بی"},{"en":"Millet Grade C","ur":"باجرہ گریڈ سی"}]},{"en":"Paddy","ur":"دھان","c":[{"en":"Paddy 1509","ur":"دھان 1509"},{"en":"Paddy Kainat-1121","ur":"دھان کائنات 1121"},{"en":"Paddy Irri","ur":"دھان اری"},{"en":"Paddy 1847","ur":"دھان 1847"},{"en":"Paddy PP-7","ur":"دھان پی پی 7"},{"en":"Paddy Diamond","ur":"دھان ڈائمنڈ"},{"en":"Paddy LP-18","ur":"دھان ایل پی 18"},{"en":"Paddy Supri","ur":"دھان سپری"},{"en":"Paddy Hybrid Supri 109","ur":"دھان ہائبرڈ سپری 109"},{"en":"Paddy Hybrid 106","ur":"دھان ہائبرڈ 106"},{"en":"Paddy 1718","ur":"دھان 1718"},{"en":"Paddy 86","ur":"دھان 86"},{"en":"Paddy Irri-fine","ur":"دھان اری فائن"},{"en":"Paddy 1692","ur":"دھان 1692"},{"en":"Paddy Irri-6","ur":"دھان اری 6"},{"en":"Paddy 386","ur":"دھان 386"},{"en":"Paddy Super 515","ur":"دھان سپر 515"},{"en":"Paddy Super","ur":"دھان سپر"},{"en":"Paddy Irri 9","ur":"دھان اری 9"},{"en":"Paddy C-9","ur":"دھان سی 9"},{"en":"Paddy D-98","ur":"دھان ڈی 98"}]},{"en":"Rice","ur":"چاول","c":[{"en":"1509 Steam","ur":"1509 اسٹیم چاول"},{"en":"Basmati (386) New","ur":"باسمتی (386) نیا"},{"en":"Basmati (386) Old","ur":"باسمتی (386) پرانا"},{"en":"Kainat Banaspati New","ur":"کائنات بناسپتی نیا"},{"en":"Kainat Banaspati Old","ur":"کائنات بناسپتی پرانا"},{"en":"Kainat Steam Old","ur":"کائنات اسٹیم پرانا"},{"en":"Kainat Raw Mix","ur":"کائنات کچا مکس"},{"en":"Kainat Steam New","ur":"کائنات اسٹیم نیا"},{"en":"1509 Punia (1)","ur":"1509 پونیا (1)"},{"en":"1121 Punia (1)","ur":"1121 پونیا (1)"},{"en":"1509 Punia (2)","ur":"1509 پونیا (2)"},{"en":"1121 Punia (2)","ur":"1121 پونیا (2)"},{"en":"Punia Super","ur":"پونیا سپر"},{"en":"Punia Basmati","ur":"پونیا باسمتی"},{"en":"Punia Irri 6","ur":"پونیا اری 6"},{"en":"Punjab Super","ur":"پنجاب سپر"},{"en":"1509 Basmati-1","ur":"1509 باسمتی 1"},{"en":"1121 Basmati-1","ur":"1121 باسمتی 1"},{"en":"1509 Basmati-2","ur":"1509 باسمتی 2"},{"en":"1121 Basmati-2","ur":"1121 باسمتی 2"},{"en":"Rice Irri","ur":"چاول اری"},{"en":"Rice Irri 6","ur":"چاول اری 6"},{"en":"Rice Irri 9","ur":"چاول اری 9"},{"en":"Rice Super","ur":"چاول سپر"},{"en":"Rice Super Brown","ur":"چاول سپر براؤن"},{"en":"Sabut Irri 6 (Thick)","ur":"ثابت اری 6 (موٹا)"},{"en":"Sila (386)","ur":"سیلا (386)"},{"en":"1509 Sila (1)","ur":"1509 سیلا (1)"},{"en":"1121 Sila (1)","ur":"1121 سیلا (1)"},{"en":"Sila Punjab","ur":"سیلا پنجاب"},{"en":"Sila Super Basmati +7mm","ur":"سیلا سپر باسمتی +7 ملی میٹر"},{"en":"Sila Super Toota","ur":"سیلا سپر ٹوٹا"},{"en":"Basmati Toota","ur":"باسمتی ٹوٹا"},{"en":"Super Kernel 11-21 (1)","ur":"سپر کرنل 11-21 (1)"},{"en":"Super Kernel 11-21 (2)","ur":"سپر کرنل 11-21 (2)"},{"en":"Sila Super Punjab","ur":"سیلا سپر پنجاب"},{"en":"Super Basmati Sindh","ur":"سپر باسمتی سندھ"},{"en":"Tonia (Irri 6)","ur":"ٹونیا (اری 6)"},{"en":"Tonia Basmati","ur":"ٹونیا باسمتی"},{"en":"1509 Basmati-3","ur":"1509 باسمتی 3"},{"en":"1121 Basmati-3","ur":"1121 باسمتی 3"},{"en":"Irri Toota","ur":"اری ٹوٹا"},{"en":"Kainat Double Steam","ur":"کائنات ڈبل اسٹیم"},{"en":"Super Kernel","ur":"سپر کرنل"},{"en":"Short Grain (Toota)","ur":"چھوٹا دانہ (ٹوٹا)"},{"en":"1509 Sila","ur":"1509 سیلا"},{"en":"Punjab Basmati 7","ur":"پنجاب باسمتی 7"},{"en":"Rice Irri 9 Steam","ur":"چاول اری 9 اسٹیم"},{"en":"1509 Steam Sila","ur":"1509 اسٹیم سیلا"},{"en":"1509 Steam Basmati","ur":"1509 اسٹیم باسمتی"},{"en":"C-9 Basmati","ur":"سی 9 باسمتی"},{"en":"C-9 Steam","ur":"سی 9 اسٹیم"},{"en":"C-9 White","ur":"سی 9 سفید"},{"en":"C-9 Sila","ur":"سی 9 سیلا"},{"en":"Lal 386 New","ur":"لال 386 نیا"},{"en":"Lal 386 Old","ur":"لال 386 پرانا"},{"en":"Supri New","ur":"سپری نیا"},{"en":"Supri Old","ur":"سپری پرانا"},{"en":"Silky & Sortex","ur":"سلکی اور سارٹیکس"},{"en":"Silky","ur":"سلکی"},{"en":"1121 Steam","ur":"1121 اسٹیم"},{"en":"1718 Steam","ur":"1718 اسٹیم"},{"en":"1847 Steam","ur":"1847 اسٹیم"},{"en":"1509 Kacha","ur":"1509 کچا"},{"en":"1121 Kacha","ur":"1121 کچا"},{"en":"1718 Kacha","ur":"1718 کچا"},{"en":"1847 Kacha","ur":"1847 کچا"},{"en":"PP 7","ur":"پی پی 7"},{"en":"1509 Rejection Steam","ur":"1509 ریجیکشن اسٹیم"},{"en":"1121 B1","ur":"1121 بی ون"},{"en":"1121 B2","ur":"1121 بی ٹو"},{"en":"1121 Goli","ur":"1121 گولی"},{"en":"1121 Naku","ur":"1121 ناکو"},{"en":"1121 White","ur":"1121 سفید"},{"en":"1121 Rejection Steam","ur":"1121 ریجیکشن اسٹیم"},{"en":"1509 B1","ur":"1509 بی ون"},{"en":"1509 B2","ur":"1509 بی ٹو"},{"en":"1509 Goli","ur":"1509 گولی"},{"en":"1509 Naku","ur":"1509 ناکو"},{"en":"Rice Polish","ur":"چاول پالش"},{"en":"1509 White","ur":"1509 سفید"},{"en":"Supri Sila","ur":"سپری سیلا"},{"en":"Irri 6 White","ur":"اری 6 سفید"},{"en":"Broken Irri 6","ur":"ٹوٹا اری 6"},{"en":"Rice Husk","ur":"چاول کی بھوسی"},{"en":"Rice Phak","ur":"چاول کی پھک"},{"en":"1121 Brown Rice","ur":"1121 براؤن رائس"},{"en":"1509 Brown Rice","ur":"1509 براؤن رائس"},{"en":"386 Steam","ur":"386 اسٹیم"},{"en":"386 Kacha","ur":"386 کچا"},{"en":"Rice Irri 6 Red","ur":"اری 6 لال چاول"},{"en":"1121 Rejection Steam (Color Sort)","ur":"1121 ریجیکشن اسٹیم (کلر سورٹ)"},{"en":"1509 Rejection Steam (Color Sort)","ur":"1509 ریجیکشن اسٹیم (کلر سورٹ)"},{"en":"1121 Rejection Steam (Khaam)","ur":"1121 ریجیکشن اسٹیم (خام)"},{"en":"1509 Rejection Steam (Khaam)","ur":"1509 ریجیکشن اسٹیم (خام)"},{"en":"Super Fine Steam","ur":"سپر فائن اسٹیم"},{"en":"1847 Sila","ur":"1847 سیلا"},{"en":"1847 Basmati","ur":"1847 باسمتی"},{"en":"1718 Basmati","ur":"1718 باسمتی"}]},{"en":"Sesame","ur":"تل","c":[{"en":"Sesame Grade A","ur":"تل گریڈ اے"},{"en":"Sesame Grade B","ur":"تل گریڈ بی"},{"en":"Sesame Grade C","ur":"تل گریڈ سی"},{"en":"Sesame Oil","ur":"تل کا تیل"}]},{"en":"Sugar","ur":"چینی","c":[{"en":"Sugar Cane","ur":"گنا"},{"en":"Jaggery","ur":"گڑ"},{"en":"Powdered Jaggery","ur":"شکر"},{"en":"White Sugar","ur":"چینی"}]},{"en":"Wheat","ur":"گندم","c":[{"en":"Wheat","ur":"گندم"},{"en":"Wheat Bran","ur":"چوکر"},{"en":"Barley","ur":"جو"},{"en":"Wheat Porridge","ur":"دلیہ"},{"en":"Flour","ur":"آٹا"},{"en":"Special Flour","ur":"اسپیشل آٹا"},{"en":"Refined Flour","ur":"میدہ"},{"en":"Semolina","ur":"سوجی"},{"en":"Wheat Straw","ur":"بھوسہ"},{"en":"Sorghum","ur":"جوار"},{"en":"Oats","ur":"جئی"}]},{"en":"Pulses","ur":"دالیں","c":[{"en":"Split Gram-Thick AS","ur":"چنے کی دال موٹی اے ایس"},{"en":"Split Gram-Thin AS","ur":"چنے کی دال باریک اے ایس"},{"en":"Gram White 9mm","ur":"سفید چنا 9 ملی میٹر"},{"en":"Gram White 7mm","ur":"سفید چنا 7 ملی میٹر"},{"en":"Gram Black-Thick","ur":"کالا چنا موٹا"},{"en":"Gram Black-Thin","ur":"کالا چنا باریک"},{"en":"Black Gram Whole-2","ur":"ماش ثابت 2"},{"en":"Black Gram Shell-Thick","ur":"ماش چھلکا موٹا"},{"en":"Black Gram Shell-Thin-2","ur":"ماش چھلکا باریک 2"},{"en":"Black Gram Washed-Thick","ur":"ماش دھلی موٹی"},{"en":"Black Gram Washed-Thin","ur":"ماش دھلی باریک"},{"en":"Whole Lentil-1","ur":"مسور ثابت 1"},{"en":"Whole Lentil-2","ur":"مسور ثابت 2"},{"en":"Split Red Lentil","ur":"مسور کی لال دال"},{"en":"Pigeon Pea-Thick","ur":"ارہر موٹی"},{"en":"Pigeon Pea-Thin","ur":"ارہر باریک"},{"en":"Yellow Peas","ur":"پیلے مٹر"}]},{"en":"Kidney Beans","ur":"لوبیا","c":[{"en":"White Kidney Beans-Thick","ur":"سفید لوبیا موٹا"},{"en":"Red Kidney Beans-1","ur":"لال لوبیا 1"},{"en":"Red Kidney Beans-2","ur":"لال لوبیا 2"},{"en":"White Kidney Beans-Thin","ur":"سفید لوبیا باریک"}]},{"en":"Mung Bean","ur":"مونگ","c":[{"en":"Mung Bean Whole-1","ur":"مونگ ثابت 1"},{"en":"Mung Bean Whole-2","ur":"مونگ ثابت 2"},{"en":"Mung Bean Shell-1","ur":"مونگ چھلکا 1"},{"en":"Mung Bean Washed-1","ur":"مونگ دھلی 1"},{"en":"Mung Bean Washed-2","ur":"مونگ دھلی 2"}]},{"en":"Moongi","ur":"مونگی","c":[{"en":"Moongi","ur":"مونگی"}]}]},{"en":"Vegetables","ur":"سبزیاں","c":[{"en":"Brinjal","ur":"بینگن","c":[{"en":"Round Brinjal","ur":"گول بینگن"},{"en":"Long Brinjal","ur":"لمبا بینگن"}]},{"en":"Broccoli","ur":"بروکلی","c":[{"en":"Broccoli","ur":"بروکلی"}]},{"en":"Cabbage","ur":"بند گوبھی","c":[{"en":"Cabbage","ur":"بند گوبھی"}]},{"en":"Cauliflower","ur":"پھول گوبھی","c":[{"en":"CauliFlower","ur":"پھول گوبھی"}]},{"en":"Carrot","ur":"گاجر","c":[{"en":"Carrot","ur":"گاجر"},{"en":"Chinese Carrot","ur":"چائنہ گاجر"}]},{"en":"Chilli","ur":"مرچ","c":[{"en":"Capsicum","ur":"شملہ مرچ"},{"en":"Green Chilli - Large","ur":"ہری مرچ بڑی"},{"en":"Green Chilli - Medium","ur":"ہری مرچ درمیانی"},{"en":"Green Chilli - Small","ur":"ہری مرچ چھوٹی"},{"en":"Red Local Chilli","ur":"لال دیسی مرچ"},{"en":"Red Hybrid Chilli","ur":"لال ہائبرڈ مرچ"},{"en":"Red Longi Chilli","ur":"لال لونگی مرچ"},{"en":"Red Rich Star Chilli","ur":"لال رچ اسٹار مرچ"},{"en":"Red Shingri Chilli","ur":"لال شنگری مرچ"},{"en":"Red Summer Queen Chilli","ur":"لال سمر کوئین مرچ"}]},{"en":"Cucumber","ur":"کھیرا","c":[{"en":"Cucumber","ur":"کھیرا"}]},{"en":"Garlic","ur":"لہسن","c":[{"en":"Garlic China","ur":"چائنہ لہسن"},{"en":"Local Garlic","ur":"دیسی لہسن"},{"en":"Garlic G1","ur":"لہسن جی ون"},{"en":"Harnai Garlic","ur":"ہرنائی لہسن"}]},{"en":"Ginger","ur":"ادرک","c":[{"en":"Ginger","ur":"ادرک"}]},{"en":"Gourd","ur":"کدو","c":[{"en":"Bitter Gourd","ur":"کریلا"},{"en":"Bottle Gourd","ur":"لوکی"},{"en":"Round Gourd","ur":"ٹینڈا"},{"en":"Ridge Gourd","ur":"توری"}]},{"en":"Guar","ur":"گوار","c":[{"en":"Cluster Beans","ur":"گوار"}]},{"en":"Lemon","ur":"لیموں","c":[{"en":"Lemon China","ur":"چائنہ لیموں"},{"en":"Lemon Local","ur":"دیسی لیموں"},{"en":"Dry Lemon","ur":"خشک لیموں"}]},{"en":"Okra","ur":"بھنڈی","c":[{"en":"Okra","ur":"بھنڈی"}]},{"en":"Onion","ur":"پیاز","c":[{"en":"Onion Grade A","ur":"پیاز گریڈ اے"},{"en":"Onion Grade B","ur":"پیاز گریڈ بی"},{"en":"Onion Grade C","ur":"پیاز گریڈ سی"}]},{"en":"Peas","ur":"مٹر","c":[{"en":"Pea","ur":"مٹر"}]},{"en":"Potato","ur":"آلو","c":[{"en":"Seed Potato Grade A","ur":"آلو بیج گریڈ اے"},{"en":"Seed Potato Grade B","ur":"آلو بیج گریڈ بی"},{"en":"Seed Potato Grade C","ur":"آلو بیج گریڈ سی"},{"en":"Potato Curda Grade A","ur":"آلو کرڈا گریڈ اے"},{"en":"Potato Curda Grade B","ur":"آلو کرڈا گریڈ بی"},{"en":"Potato Curda Grade C","ur":"آلو کرڈا گریڈ سی"},{"en":"Small Potato Grade A","ur":"آلو گولی گریڈ اے"},{"en":"Small Potato Grade B","ur":"آلو گولی گریڈ بی"},{"en":"Small Potato Grade C","ur":"آلو گولی گریڈ سی"},{"en":"Potato Ismi Grade A","ur":"آلو اسمی گریڈ اے"},{"en":"Potato Ismi Grade B","ur":"آلو اسمی گریڈ بی"},{"en":"Potato Ismi Grade C","ur":"آلو اسمی گریڈ سی"},{"en":"Red Potato Grade A","ur":"آلو لال گریڈ اے"},{"en":"Red Potato Grade B","ur":"آلو لال گریڈ بی"},{"en":"Red Potato Grade C","ur":"آلو لال گریڈ سی"},{"en":"Potato LR Grade A","ur":"آلو ایل آر گریڈ اے"},{"en":"Potato LR Grade B","ur":"آلو ایل آر گریڈ بی"},{"en":"Potato LR Grade C","ur":"آلو ایل آر گریڈ سی"},{"en":"Potato Mozika Grade A","ur":"آلو موزیکا گریڈ اے"},{"en":"Potato Mozila Grade B","ur":"آلو موزیلا گریڈ بی"},{"en":"Potato Mozila Grade C","ur":"آلو موزیلا گریڈ سی"},{"en":"Potato Raveera Grade A","ur":"آلو رویرا گریڈ اے"},{"en":"Potato Raveera Grade B","ur":"آلو رویرا گریڈ بی"},{"en":"Potato Raveera Grade C","ur":"آلو رویرا گریڈ سی"},{"en":"Potato Santa Grade A","ur":"آلو سانتا گریڈ اے"},{"en":"Potato Santa Grade B","ur":"آلو سانتا گریڈ بی"},{"en":"Potato Santa Grade C","ur":"آلو سانتا گریڈ سی"},{"en":"Potato Stone Grade A","ur":"آلو اسٹون گریڈ اے"},{"en":"Potato Stone Grade B","ur":"آلو اسٹون گریڈ بی"},{"en":"Potato Stone Grade C","ur":"آلو اسٹون گریڈ سی"},{"en":"White Potato Grade A","ur":"آلو سفید گریڈ اے"},{"en":"White Potato Grade B","ur":"آلو سفید گریڈ بی"},{"en":"White Potato Grade C","ur":"آلو سفید گریڈ سی"},{"en":"Potato Astras Grade A","ur":"آلو ایسٹراس گریڈ اے"},{"en":"Potato Astras Grade B","ur":"آلو ایسٹراس گریڈ بی"},{"en":"Potato Astras Grade C","ur":"آلو ایسٹراس گریڈ سی"}]},{"en":"Salad Leaf","ur":"سلاد پتہ","c":[{"en":"Salad Leaf","ur":"سلاد پتہ"}]},{"en":"Spinach","ur":"پالک","c":[{"en":"Spinach","ur":"پالک"}]},{"en":"Sweet Potato","ur":"شکرقندی","c":[{"en":"Sweet Potato","ur":"شکرقندی"}]},{"en":"Tomato","ur":"ٹماٹر","c":[{"en":"Tomato Grade A","ur":"ٹماٹر گریڈ اے"},{"en":"Tomato Grade B","ur":"ٹماٹر گریڈ بی"},{"en":"Tomato Grade C","ur":"ٹماٹر گریڈ سی"}]},{"en":"Turnip","ur":"شلجم","c":[{"en":"Turnip","ur":"شلجم"}]}]},{"en":"Fruits","ur":"پھل","c":[{"en":"Apple","ur":"سیب","c":[{"en":"Apple","ur":"سیب"},{"en":"Kala Kullu Apple","ur":"کالا کولو سیب"}]},{"en":"Apricot","ur":"خوبانی","c":[{"en":"Apricot","ur":"خوبانی"}]},{"en":"Banana","ur":"کیلا","c":[{"en":"Banana","ur":"کیلا"}]},{"en":"Sapodilla","ur":"چیکو","c":[{"en":"Sapodilla","ur":"چیکو"}]},{"en":"Cherry","ur":"چیری","c":[{"en":"Cherry","ur":"چیری"}]},{"en":"Citrus","ur":"ترشاوہ پھل","c":[{"en":"Fruiter","ur":"فروٹر"},{"en":"Grape Fruit","ur":"چکوترا"},{"en":"Mandarin Orange","ur":"کینو"},{"en":"Sweet Orange","ur":"موسمی"},{"en":"Orange","ur":"مالٹا"},{"en":"Sweet Lime","ur":"میٹھا"}]},{"en":"Indian Sherbet Berry","ur":"فالسہ","c":[{"en":"Indian Sherbet Berry","ur":"فالسہ"}]},{"en":"Grapes","ur":"انگور","c":[{"en":"Grapes","ur":"انگور"}]},{"en":"Guava","ur":"امرود","c":[{"en":"Guava","ur":"امرود"}]},{"en":"Mango","ur":"آم","c":[{"en":"Mango Almas","ur":"آم الماس"},{"en":"Mango Anwar Ratol","ur":"آم انور رٹول"},{"en":"Mango Black Chausa","ur":"آم کالا چونسا"},{"en":"Mango Daseri","ur":"آم دسہری"},{"en":"Mango Fajri","ur":"آم فجری"},{"en":"Mango Saroli","ur":"آم سرولی"},{"en":"Mango Surmai","ur":"آم سرمئی"},{"en":"Mango White Chausa","ur":"آم سفید چونسا"},{"en":"Mango Sindhri","ur":"آم سندھڑی"},{"en":"Mango Langra","ur":"آم لنگڑا"}]},{"en":"Melon","ur":"خربوزہ و تربوز","c":[{"en":"Muskmelon","ur":"خربوزہ"},{"en":"Watermelon","ur":"تربوز"}]},{"en":"Pear","ur":"ناشپاتی","c":[{"en":"Pear","ur":"ناشپاتی"}]},{"en":"Papaya","ur":"پپیتا","c":[{"en":"Papaya","ur":"پپیتا"}]},{"en":"Peach","ur":"آڑو","c":[{"en":"Peach","ur":"آڑو"}]},{"en":"Pineapple","ur":"انناس","c":[{"en":"Pineapple","ur":"انناس"}]},{"en":"Plum","ur":"آلو بخارا","c":[{"en":"Plum","ur":"آلو بخارا"}]},{"en":"Pomegranate","ur":"انار","c":[{"en":"Pomegranate","ur":"انار"}]}]},{"en":"Dry Fruits","ur":"خشک میوہ جات","c":[{"en":"Almonds","ur":"بادام","c":[{"en":"Almond (American)","ur":"بادام (امریکن)"},{"en":"Almond (Australian)","ur":"بادام (آسٹریلین)"},{"en":"Almond (Desi)","ur":"بادام (دیسی)"}]},{"en":"Apricot","ur":"خوبانی","c":[{"en":"Apricot Yellow Dried","ur":"خشک زرد خوبانی"}]},{"en":"Cashew","ur":"کاجو","c":[{"en":"Cashew","ur":"کاجو"},{"en":"Cashew (Indian)","ur":"کاجو (انڈین)"},{"en":"Cashew (Vietnamese)","ur":"کاجو (ویتنامی)"}]},{"en":"Coconut","ur":"ناریل","c":[{"en":"Whole Dried Coconut","ur":"ثابت کھوپرا"},{"en":"Desiccated Coconut Powder","ur":"پسا کھوپرا"}]},{"en":"Dates","ur":"کھجور","c":[{"en":"Dates","ur":"کھجور"},{"en":"Dried Dates","ur":"چھوارا"},{"en":"Black Dried Dates","ur":"کالا چھوارا"},{"en":"Dhaki Dates","ur":"ڈھکی کھجور"},{"en":"Nar Dates","ur":"نر کھجور"},{"en":"Rangkat Dhaki Dates","ur":"رنگکٹ ڈھکی کھجور"},{"en":"Rangkat Nar Dates","ur":"رنگکٹ نر کھجور"},{"en":"Rangkat Black Dried Dates","ur":"رنگکٹ کالا چھوارا"},{"en":"Ajwa Dates","ur":"عجوہ کھجور"},{"en":"Aseel Dates","ur":"اصیل کھجور"},{"en":"Begum Jangi Dates","ur":"بیگم جنگی کھجور"},{"en":"Jamsor Dates","ur":"جمسور کھجور"},{"en":"Karbala Dates","ur":"کربلا کھجور"},{"en":"Kupra Dates","ur":"کپرا کھجور"},{"en":"Zahidi Dates","ur":"زاہدی کھجور"},{"en":"Mazafati Dates","ur":"مضافتی کھجور"},{"en":"Rabbi Dates","ur":"ربی کھجور"},{"en":"Sharifa Dates","ur":"شریفہ کھجور"}]},{"en":"Fig","ur":"انجیر","c":[{"en":"Fig","ur":"انجیر"},{"en":"Fig Afghan Dried","ur":"افغانی خشک انجیر"}]},{"en":"Pistachio","ur":"پستہ","c":[{"en":"Pistachio","ur":"پستہ"}]},{"en":"Raisins","ur":"کشمش","c":[{"en":"Raisin","ur":"کشمش"},{"en":"Munnaqqa","ur":"منقیٰ"},{"en":"Raisin Afghan Green","ur":"افغانی سبز کشمش"},{"en":"Raisin Chinese Green","ur":"چائنہ سبز کشمش"},{"en":"Raisin Golden Iranian","ur":"ایرانی سنہری کشمش"}]},{"en":"Walnut","ur":"اخروٹ","c":[{"en":"Walnut","ur":"اخروٹ"},{"en":"Walnut Chinese","ur":"چائنہ اخروٹ"},{"en":"Walnut Gilgit","ur":"گلگتی اخروٹ"}]}]},{"en":"Herbals","ur":"جڑی بوٹیاں","c":[{"en":"Asafoetida","ur":"ہینگ","c":[{"en":"Asafoetida","ur":"ہینگ"}]},{"en":"Basil Seed","ur":"تخم ملنگا","c":[{"en":"Basil Seed","ur":"تخم ملنگا"}]},{"en":"Black Seed","ur":"کلونجی","c":[{"en":"Black Seed","ur":"کلونجی"},{"en":"Black Seed Oil","ur":"کلونجی کا تیل"}]},{"en":"Carom Seed","ur":"اجوائن","c":[{"en":"Carom Seed","ur":"اجوائن"}]},{"en":"Chia Seed","ur":"چیا سیڈ","c":[{"en":"Chia Seed","ur":"چیا سیڈ"}]},{"en":"Honey","ur":"شہد","c":[{"en":"Honey","ur":"شہد"}]},{"en":"Psyllium","ur":"اسپغول","c":[{"en":"Psyllium Seed","ur":"اسپغول"},{"en":"Psyllium Husk","ur":"اسپغول کا چھلکا"}]},{"en":"Saffron","ur":"زعفران","c":[{"en":"Saffron","ur":"زعفران"}]},{"en":"Salep","ur":"سالب","c":[{"en":"Salep (Round Tuber)","ur":"سالب مصری"},{"en":"Salep (Palmate Tuber)","ur":"سالب پنجہ"}]}]},{"en":"Spices","ur":"مصالحہ جات","c":[{"en":"Black Pepper","ur":"کالی مرچ","c":[{"en":"Black Pepper","ur":"کالی مرچ"},{"en":"Black Pepper Powder","ur":"پسی کالی مرچ"}]},{"en":"Cardamom","ur":"الائچی","c":[{"en":"Large Black Cardamom","ur":"بڑی کالی الائچی"},{"en":"Small Cardamom","ur":"چھوٹی الائچی"}]},{"en":"Cinnamon","ur":"دار چینی","c":[{"en":"Cinnamon","ur":"دار چینی"}]},{"en":"Clove","ur":"لونگ","c":[{"en":"Clove","ur":"لونگ"}]},{"en":"Coriander","ur":"دھنیا","c":[{"en":"Coriander Seed","ur":"ثابت دھنیا"},{"en":"Coriander Seed Powder","ur":"پسا دھنیا"}]},{"en":"Cumin","ur":"زیرہ","c":[{"en":"Cumin Black","ur":"کالا زیرہ"},{"en":"Cumin White","ur":"سفید زیرہ"}]},{"en":"Nutmeg","ur":"جائفل","c":[{"en":"Nutmeg","ur":"جائفل"}]},{"en":"Red Chilli","ur":"لال مرچ","c":[{"en":"Red Chilli Powder","ur":"پسی لال مرچ"},{"en":"Red Chilli Whole","ur":"ثابت لال مرچ"}]},{"en":"Fennel Seed","ur":"سونف","c":[{"en":"Fennel Seed","ur":"سونف"}]},{"en":"Turmeric","ur":"ہلدی","c":[{"en":"Turmeric","ur":"ہلدی"}]}]},{"en":"Edible Oils","ur":"خوردنی تیل","c":[{"en":"Canola","ur":"کینولا","c":[{"en":"Canola Meal","ur":"کینولا کھل"},{"en":"Canola Oil","ur":"کینولا تیل"},{"en":"Canola Seed","ur":"کینولا بیج"}]},{"en":"Mustard","ur":"سرسوں","c":[{"en":"Mustard Cake","ur":"سرسوں کھل"},{"en":"Mustard Seed","ur":"سرسوں کا بیج"},{"en":"Mustard Oil","ur":"سرسوں کا تیل"}]},{"en":"Soyabean","ur":"سویابین","c":[{"en":"Soyabean Hulls","ur":"سویابین کا چھلکا"},{"en":"Soyabean Meal","ur":"سویابین کھل"},{"en":"Soyabean Oil Washed","ur":"سویابین تیل دھلا ہوا"},{"en":"Soyabean Seed","ur":"سویابین بیج"},{"en":"Soyabean Oil","ur":"سویابین تیل"}]},{"en":"Sunflower","ur":"سورج مکھی","c":[{"en":"Sunflower Meal","ur":"سورج مکھی کھل"},{"en":"Sunflower Seed","ur":"سورج مکھی بیج"},{"en":"Sunflower Oil","ur":"سورج مکھی تیل"}]},{"en":"Rocket Seed","ur":"تارا میرا","c":[{"en":"Rocket Seed","ur":"تارا میرا بیج"},{"en":"Rocket Seed Oil","ur":"تارا میرا تیل"}]},{"en":"Camelina","ur":"کیمیلینا","c":[{"en":"Camelina","ur":"کیمیلینا"}]},{"en":"Castor Bean","ur":"ارنڈ","c":[{"en":"Castor Bean","ur":"ارنڈ"}]},{"en":"Quinoa","ur":"کینوا","c":[{"en":"Quinoa","ur":"کینوا"}]}]},{"en":"Grocery","ur":"کریانہ","c":[{"en":"Ghee","ur":"گھی","c":[{"en":"Asia Ghee","ur":"ایشیا گھی"},{"en":"Dalda Ghee","ur":"ڈالڈا گھی"},{"en":"Kashmir Ghee","ur":"کشمیر گھی"},{"en":"Khyber Ghee","ur":"خیبر گھی"},{"en":"Sufi Ghee","ur":"صوفی گھی"}]},{"en":"Egg Tray","ur":"انڈوں کی ٹرے","c":[{"en":"Egg Tray","ur":"انڈوں کی ٹرے"}]}]},{"en":"Agri-Inputs","ur":"زرعی مداخل","c":[{"en":"Ammonium Sulphate","ur":"امونیم سلفیٹ","c":[{"en":"Engro Ammonium Sulphate","ur":"اینگرو امونیم سلفیٹ"},{"en":"7 Star Ammonium Sulphate","ur":"سیون اسٹار امونیم سلفیٹ"},{"en":"Kashtkar Ammonium Sulphate","ur":"کاشتکار امونیم سلفیٹ"},{"en":"Barket Ammonium Sulphate","ur":"برکت امونیم سلفیٹ"},{"en":"Ammonium Sulphate (Saybonium)","ur":"امونیم سلفیٹ (سائبونیم)"},{"en":"Ammonium Sulphate (FMC)","ur":"امونیم سلفیٹ (ایف ایم سی)"}],"type":"fert"},{"en":"Boron","ur":"بوران","c":[{"en":"Sona Boron","ur":"سونا بوران"},{"en":"Engro Zoron","ur":"اینگرو زورون"}],"type":"fert"},{"en":"CAN","ur":"کین","c":[{"en":"Pak Arab CAN","ur":"پاک عرب کین"},{"en":"Sarsabz CAN","ur":"سرسبز کین"}],"type":"fert"},{"en":"DAP","ur":"ڈی اے پی","c":[{"en":"Sona Boron DAP","ur":"سونا بوران ڈی اے پی"},{"en":"Sona DAP","ur":"سونا ڈی اے پی"},{"en":"Engro DAP","ur":"اینگرو ڈی اے پی"},{"en":"Sarsabz DAP","ur":"سرسبز ڈی اے پی"},{"en":"Bubber Sher DAP","ur":"ببر شیر ڈی اے پی"},{"en":"7 Star DAP","ur":"سیون اسٹار ڈی اے پی"},{"en":"Kashtkar DAP","ur":"کاشتکار ڈی اے پی"},{"en":"Barket DAP","ur":"برکت ڈی اے پی"}],"type":"fert"},{"en":"MAP","ur":"ایم اے پی","c":[{"en":"MAP (Taiwan) (7 Star)","ur":"ایم اے پی (تائیوان) (سیون اسٹار)"},{"en":"Kashtkar MAP","ur":"کاشتکار ایم اے پی"},{"en":"Engro Zorawar","ur":"اینگرو زورآور"}],"type":"fert"},{"en":"MOP","ur":"ایم او پی","c":[{"en":"FFC MOP","ur":"ایف ایف سی ایم او پی"},{"en":"Engro MOP","ur":"اینگرو ایم او پی"},{"en":"7 Star MOP","ur":"سیون اسٹار ایم او پی"},{"en":"Kashtkar MOP","ur":"کاشتکار ایم او پی"},{"en":"Barket MOP","ur":"برکت ایم او پی"}],"type":"fert"},{"en":"NP","ur":"این پی","c":[{"en":"Engro NP Plus","ur":"اینگرو این پی پلس"},{"en":"Sarsabz NP","ur":"سرسبز این پی"}],"type":"fert"},{"en":"NPK","ur":"این پی کے","c":[{"en":"Bumper Crop (FMC)","ur":"بمپر کراپ (ایف ایم سی)"},{"en":"Crop Up (FMC)","ur":"کراپ اپ (ایف ایم سی)"},{"en":"Dapper (FMC)","ur":"ڈیپر (ایف ایم سی)"},{"en":"Structure (FMC)","ur":"اسٹرکچر (ایف ایم سی)"},{"en":"Naya NPK","ur":"نیا این پی کے"}],"type":"fert"},{"en":"Organic & Biostimulants","ur":"نامیاتی کھاد اور بائیو اسٹیمولنٹس","c":[{"en":"Amino X (FMC)","ur":"امینو ایکس (ایف ایم سی)"},{"en":"Orgevit","ur":"آرگیویٹ"},{"en":"Enrich","ur":"انرچ"}],"type":"fert"},{"en":"Phosphate","ur":"فاسفیٹ","c":[{"en":"Green Phosphate","ur":"گرین فاسفیٹ"},{"en":"Engro Phos Power","ur":"اینگرو فاس پاور"},{"en":"Kashtkar Ureaphosphate","ur":"کاشتکار یوریا فاسفیٹ"},{"en":"Kashtkar TSP","ur":"کاشتکار ٹی ایس پی"},{"en":"Kashtkar Mono-Potassium Phosphate","ur":"کاشتکار مونو پوٹاشیم فاسفیٹ"},{"en":"Bio Organo Phosphate (BOP) (Charger)","ur":"بائیو آرگینو فاسفیٹ (بی او پی) (چارجر)"},{"en":"GrowPhos (FMC)","ur":"گروفاس (ایف ایم سی)"},{"en":"Target Phos","ur":"ٹارگٹ فاس"}],"type":"fert"},{"en":"Potash","ur":"پوٹاش","c":[{"en":"Engro Potash Power","ur":"اینگرو پوٹاش پاور"},{"en":"Frootus (FMC)","ur":"فروٹس (ایف ایم سی)"},{"en":"Katalyst (FMC)","ur":"کیٹالسٹ (ایف ایم سی)"},{"en":"Naya Potash","ur":"نیا پوٹاش"}],"type":"fert"},{"en":"Potassium Nitrate","ur":"پوٹاشیم نائٹریٹ","c":[{"en":"Kashtkar Potassium Nitrate","ur":"کاشتکار پوٹاشیم نائٹریٹ"},{"en":"NitroPotash (FMC)","ur":"نائٹرو پوٹاش (ایف ایم سی)"},{"en":"Target Nitro Potash","ur":"ٹارگٹ نائٹرو پوٹاش"}],"type":"fert"},{"en":"SOP","ur":"ایس او پی","c":[{"en":"FFC SOP","ur":"ایف ایف سی ایس او پی"},{"en":"Engro SOP","ur":"اینگرو ایس او پی"},{"en":"7 Star SOP Granular","ur":"سیون اسٹار ایس او پی دانےدار"},{"en":"Barket SOP Granular","ur":"برکت ایس او پی دانےدار"},{"en":"Barket SOP Powder","ur":"برکت ایس او پی پاؤڈر"},{"en":"WS-SOP (Posh)","ur":"ڈبلیو ایس ایس او پی (پوش)"},{"en":"Nutrisac SOP","ur":"نیوٹری سیک ایس او پی"},{"en":"Ultrasol SOP","ur":"الٹراسول ایس او پی"},{"en":"SOP - Crystalline Powder (FMC)","ur":"ایس او پی کرسٹل پاؤڈر (ایف ایم سی)"},{"en":"SOP - Granular (FMC)","ur":"ایس او پی دانےدار (ایف ایم سی)"},{"en":"Naya SOP","ur":"نیا ایس او پی"}],"type":"fert"},{"en":"SSP","ur":"ایس ایس پی","c":[{"en":"Tara SSP","ur":"تارا ایس ایس پی"}],"type":"fert"},{"en":"Urea","ur":"یوریا","c":[{"en":"Sona Urea Granular","ur":"سونا یوریا دانےدار"},{"en":"Sona Urea (Zinc Coated)","ur":"سونا یوریا (زنک کوٹڈ)"},{"en":"Sona Urea (Neem Coated)","ur":"سونا یوریا (نیم کوٹڈ)"},{"en":"Sona Urea","ur":"سونا یوریا"},{"en":"Engro Urea","ur":"اینگرو یوریا"},{"en":"Engro Zabardast Urea","ur":"اینگرو زبردست یوریا"},{"en":"Sarsabz Urea","ur":"سرسبز یوریا"},{"en":"Bubber Sher Urea","ur":"ببر شیر یوریا"},{"en":"Tara Urea","ur":"تارا یوریا"},{"en":"Naya S Urea","ur":"نیا ایس یوریا"}],"type":"fert"},{"en":"Zarkhez","ur":"زرخیز","c":[{"en":"Zarkhez","ur":"زرخیز"},{"en":"Engro Zarkhez","ur":"اینگرو زرخیز"},{"en":"Engro Zarkhez Plus","ur":"اینگرو زرخیز پلس"},{"en":"Engro Zarkhez Khaas","ur":"اینگرو زرخیز خاص"}],"type":"fert"},{"en":"Zinc","ur":"زنک","c":[{"en":"Zinc","ur":"زنک"},{"en":"Zinc Sulphate","ur":"زنک سلفیٹ"},{"en":"Sona Zinc","ur":"سونا زنک"},{"en":"Engro Zingro","ur":"اینگرو زنگرو"},{"en":"Zincstar (FMC)","ur":"زنک اسٹار (ایف ایم سی)"},{"en":"Naya Zinc Plus 27%","ur":"نیا زنک پلس 27%"},{"en":"Target Zinc 10%","ur":"ٹارگٹ زنک 10%"}],"type":"fert"},{"en":"Mesotrione + Atrazine","ur":"میسوٹرائیون + ایٹرازین","c":[{"en":"Mesotrione + Atrazine 50% WP","ur":"میسوٹرائیون + ایٹرازین 50% ڈبلیو پی"},{"en":"Mesotrione + Atrazine 55% WP","ur":"میسوٹرائیون + ایٹرازین 55% ڈبلیو پی"}],"type":"pest"},{"en":"S-metolachlor","ur":"ایس میٹولاکلور","c":[{"en":"S-metolachlor 960EC 800ML","ur":"ایس میٹولاکلور 960 ای سی 800 ملی لیٹر"}],"type":"pest"},{"en":"Clothianidin","ur":"کلوتھیانیڈن","c":[{"en":"Clothianidin 20% EC","ur":"کلوتھیانیڈن 20% ای سی"}],"type":"pest"},{"en":"Chlorphenapyr","ur":"کلورفیناپائر","c":[{"en":"Chlorphenapyr 36% SC","ur":"کلورفیناپائر 36% ایس سی"}],"type":"pest"}]}]}</script>
+<script>
+(function(){
+  const KEY='vpb-flow-v1', NS='http://www.w3.org/2000/svg';
+  const T={
+    en:{root:'Verticals',search:'Search…',save:'Download',add:['+ Vertical','+ Product','+ By-product'],
+        addT:['Add vertical','Add product','Add by-product'],rename:'Rename',del:'Delete',en:'English name',ur:'Urdu name',
+        cancel:'Cancel',ok:'Save',yes:'Delete',sure:n=>'Delete "'+n+'" and everything under it?',none:'No matches',
+        type:'Type',fert:'Fertilizer',pest:'Pesticide',ferts:'Fertilizers',pests:'Pesticides'},
+    ur:{root:'شعبہ جات',search:'تلاش کریں…',save:'ڈاؤن لوڈ',add:['+ شعبہ','+ پروڈکٹ','+ ذیلی پروڈکٹ'],
+        addT:['نیا شعبہ','نئی پروڈکٹ','نئی ذیلی پروڈکٹ'],rename:'نام تبدیل کریں',del:'حذف کریں',en:'انگریزی نام',ur:'اردو نام',
+        cancel:'منسوخ',ok:'محفوظ کریں',yes:'حذف کریں',sure:n=>'"'+n+'" اور اس کے نیچے سب کچھ حذف کریں؟',none:'کچھ نہیں ملا',
+        type:'قسم',fert:'کھاد',pest:'زرعی دوا',ferts:'کھادیں',pests:'زرعی ادویات'}
+  };
+  const COLORS=['#2f6b4f','#b5651d','#3b6ea8','#8e44ad','#c0392b','#16838a','#7a6a1f','#d35400','#5b6b2f','#a23b72','#4a5899','#2e8b57'];
+  const $=id=>document.getElementById(id);
+  const embedded=JSON.parse($('data').textContent);
+  let state=embedded;
+  try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.t>(embedded.t||0)) state=s;}catch(e){}
+  let data=state.tree, lang=state.lang||'en', layout=state.layout||'cols', selV=null, selP=null, lastCols=0;
+  // Agri-Inputs: every product is either a fertilizer or a pesticide
+  const PESTS=['Mesotrione + Atrazine','S-metolachlor','Clothianidin','Chlorphenapyr'];
+  const typed=v=>(v.c||[]).some(p=>p.type);
+  data.forEach(v=>{ if(v.en==='Agri-Inputs') (v.c||[]).forEach(p=>{ if(!p.type) p.type=PESTS.includes(p.en)?'pest':'fert'; }); });
+  const label=n=>lang==='ur'?(n.ur||n.en):(n.en||n.ur);
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function persist(){ state={t:Date.now(),lang,layout,tree:data}; try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+  const color=v=>COLORS[Math.max(0,data.indexOf(v))%COLORS.length];
+  const ic={
+    go:()=>'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+(lang==='ur'?'M15 6l-6 6 6 6':'M9 6l6 6-6 6')+'"/></svg>',
+    edit:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+    del:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
+  };
+
+  // search
+  const q=()=>$('q').value.trim().toLowerCase();
+  const m=(n,s)=>(n.en||'').toLowerCase().includes(s)||(n.ur||'').toLowerCase().includes(s);
+  const deep=(n,s)=>m(n,s)||(n.c||[]).some(c=>deep(c,s));
+  function hl(text,s){ if(!s) return esc(text); const i=text.toLowerCase().indexOf(s); if(i<0) return esc(text);
+    return esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+s.length))+'</mark>'+esc(text.slice(i+s.length)); }
+  function filtered(list,parentHit){ const s=q(); if(!s||parentHit) return list; return list.filter(n=>deep(n,s)); }
+
+  // products with a type are shown in two groups: fertilizers, then pesticides
+  function groupOrder(lvl,items){
+    if(lvl!==1||!items.some(n=>n.type)) return items;
+    const out=[]; ['fert','pest'].forEach(k=>{ const g=items.filter(n=>(n.type||'fert')===k); if(g.length) out.push({grp:k},...g); });
+    return out;
+  }
+  // ---------- render ----------
+  const colsEl=$('cols'), board=$('board'), arrows=$('arrows');
+  function render(){
+    const t=T[lang], s=q();
+    if(selV&&!data.includes(selV)){selV=null;selP=null;}
+    if(selP&&(!selV||!selV.c.includes(selP))) selP=null;
+    const cols=[{lvl:0,title:t.root,list:data,sel:selV,c:'#1d2621'}];
+    if(selV) cols.push({lvl:1,title:label(selV),list:selV.c,sel:selP,c:color(selV),hit:s&&m(selV,s)});
+    if(selP) cols.push({lvl:2,title:label(selP),list:selP.c,sel:null,c:color(selV),hit:s&&(m(selP,s)||m(selV,s))});
+    colsEl.innerHTML=cols.map((c,i)=>{
+      const items=filtered(c.list,c.hit);
+      return '<section class="col col'+c.lvl+(i>=lastCols?' enter':'')+'" data-l="'+c.lvl+'" style="--c:'+c.c+'">'+
+        '<div class="head"><h2 title="'+esc(c.title)+'">'+esc(c.title)+'</h2>'+(c.lvl===2&&selP.type?'<span class="tag t-'+selP.type+'">'+t[selP.type]+'</span>':'')+'<button class="add" data-a="add" data-l="'+c.lvl+'">'+t.add[c.lvl]+'</button></div>'+
+        '<div class="list">'+(items.length?groupOrder(c.lvl,items).map(n=>{
+          if(n.grp) return '<div class="grp t-'+n.grp+'">'+t[n.grp+'s']+'</div>';
+          const idx=c.list.indexOf(n), leaf=c.lvl===2, col=c.lvl===0?color(n):c.c;
+          return '<div class="item'+(leaf?' leaf':'')+(n===c.sel?' sel':'')+(n.type&&c.lvl===1?' t-'+n.type:'')+'" role="button" tabindex="0" data-i="'+idx+'" data-l="'+c.lvl+'" style="--c:'+col+'">'+
+            '<span class="nm">'+hl(label(n),s)+(n.type&&c.lvl===1?'<span class="tag t-'+n.type+'">'+t[n.type]+'</span>':'')+'</span>'+
+            '<span class="acts"><span data-a="ren" title="'+t.rename+'">'+ic.edit+'</span><span data-a="del" title="'+t.del+'">'+ic.del+'</span></span>'+
+            (leaf?'':'<span class="go">'+ic.go()+'</span>')+'</div>';
+        }).join(''):'<div class="empty">'+(s?t.none:'')+'</div>')+'</div></section>';
+    }).join('');
+    const grew=cols.length>lastCols; lastCols=cols.length;
+    colsEl.querySelectorAll('.list').forEach(l=>l.addEventListener('scroll',drawArrows,{passive:true}));
+    // keep selected items in view
+    colsEl.querySelectorAll('.item.sel').forEach(el=>{ const l=el.parentElement, r=el.getBoundingClientRect(), lr=l.getBoundingClientRect();
+      if(layout==='rows'){ if(r.left<lr.left||r.right>lr.right) l.scrollLeft+=(r.left+r.width/2)-(lr.left+lr.width/2); }
+      else if(r.top<lr.top||r.bottom>lr.bottom) l.scrollTop+=(r.top-lr.top)-l.clientHeight/3; });
+    drawArrows();
+    if(grew){ requestAnimationFrame(()=>{ const last=colsEl.lastElementChild; last&&last.scrollIntoView(layout==='rows'?{behavior:'smooth',block:'nearest',inline:'nearest'}:{behavior:'smooth',inline:'end',block:'nearest'}); }); }
+    setTimeout(drawArrows,300);
+  }
+
+  // ---------- arrows ----------
+  function drawArrows(){
+    const rows=layout==='rows', W=rows?colsEl.offsetWidth:colsEl.scrollWidth, H=rows?colsEl.scrollHeight:colsEl.offsetHeight;
+    arrows.setAttribute('width',W); arrows.setAttribute('height',H); arrows.setAttribute('viewBox','0 0 '+W+' '+H);
+    const base=colsEl.getBoundingClientRect(), rtl=document.documentElement.dir==='rtl';
+    let out='', defs='';
+    const cols=[...colsEl.children];
+    for(let i=0;i<cols.length-1;i++){
+      const src=cols[i].querySelector('.item.sel'); if(!src) continue;
+      const list=cols[i+1].querySelector('.list'), lr=list.getBoundingClientRect(), sr=src.getBoundingClientRect();
+      const sListR=src.parentElement.getBoundingClientRect();
+      const col=getComputedStyle(cols[i+1]).getPropertyValue('--c').trim()||'#2f6b4f', id='h'+i;
+      defs+='<marker id="'+id+'" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="'+col+'"/></marker>';
+      if(rows){
+        const sx=Math.min(Math.max(sr.left+sr.width/2,sListR.left+10),sListR.right-10)-base.left, sy=sr.bottom+4-base.top;
+        cols[i+1].querySelectorAll('.item').forEach(el=>{
+          const r=el.getBoundingClientRect(), cx=r.left+r.width/2;
+          if(cx<lr.left+4||cx>lr.right-4) return;
+          const tx=cx-base.left, ty=r.top-3-base.top, dy=(ty-sy)*.5;
+          out+='<path class="arrow" stroke="'+col+'" marker-end="url(#'+id+')" d="M'+sx+','+sy+' C'+sx+','+(sy+dy)+' '+tx+','+(ty-dy)+' '+tx+','+ty+'"/>';
+        });
+      } else {
+      const sy=Math.min(Math.max(sr.top+sr.height/2,sListR.top+6),sListR.bottom-6)-base.top;
+      const sx=(rtl?sr.left-4:sr.right+4)-base.left;
+      cols[i+1].querySelectorAll('.item').forEach(el=>{
+        const r=el.getBoundingClientRect(), cy=r.top+r.height/2;
+        if(cy<lr.top+4||cy>lr.bottom-4) return;
+        const tx=(rtl?r.right+3:r.left-3)-base.left, ty=cy-base.top, dx=(tx-sx)*.5;
+        out+='<path class="arrow" stroke="'+col+'" marker-end="url(#'+id+')" d="M'+sx+','+sy+' C'+(sx+dx)+','+sy+' '+(tx-dx)+','+ty+' '+tx+','+ty+'"/>';
+      });
+      }
+    }
+    arrows.innerHTML='<defs>'+defs+'</defs>'+out;
+  }
+  window.addEventListener('resize',drawArrows);
+
+  // ---------- events ----------
+  colsEl.addEventListener('click',e=>{
+    const addB=e.target.closest('[data-a="add"]');
+    if(addB){ const l=+addB.dataset.l; const parent=l===0?null:l===1?selV:selP;
+      const wantType=l===1&&parent&&typed(parent);
+      return ask(T[lang].addT[l],{},null,null,v=>{ const it={en:v.en,ur:v.ur}; if(l<2) it.c=[]; if(wantType) it.type=v.type; (parent?parent.c:data).push(it); persist(); render(); },wantType?'fert':null); }
+    const item=e.target.closest('.item'); if(!item) return;
+    const l=+item.dataset.l, list=l===0?data:l===1?selV.c:selP.c, n=list[+item.dataset.i];
+    const act=e.target.closest('[data-a]');
+    if(act&&act.dataset.a==='ren') return ask(T[lang].rename,{en:n.en,ur:n.ur},null,null,v=>{ n.en=v.en; n.ur=v.ur; if(n.type) n.type=v.type; persist(); render(); },n.type||null);
+    if(act&&act.dataset.a==='del') return ask(T[lang].del,null,T[lang].sure(label(n)),T[lang].yes,()=>{ list.splice(list.indexOf(n),1); persist(); render(); });
+    if(l===0){ if(selV===n){ selV=null; selP=null; } else { selV=n; selP=null; } }
+    else if(l===1){ selP=selP===n?null:n; }
+    else return;
+    lastCols=l+1;
+    render();
+  });
+  colsEl.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('item')){ e.preventDefault(); e.target.click(); } });
+  board.addEventListener('scroll',drawArrows,{passive:true});
+  // in the horizontal layout, a normal mouse wheel scrolls a row sideways
+  colsEl.addEventListener('wheel',e=>{ if(layout!=='rows') return; const l=e.target.closest('.list');
+    if(!l||l.scrollWidth<=l.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY)) return;
+    e.preventDefault(); l.scrollLeft+=(document.documentElement.dir==='rtl'?-1:1)*e.deltaY; },{passive:false});
+
+  // modal
+  let onOk=null;
+  function ask(title,fields,text,okLabel,cb,type){
+    const t=T[lang]; $('mTitle').textContent=title;
+    $('mType').classList.toggle('hide',!type); $('lType').textContent=t.type;
+    $('fType').options[0].textContent=t.fert; $('fType').options[1].textContent=t.pest; if(type) $('fType').value=type;
+    $('mFields').classList.toggle('hide',!fields); $('mText').classList.toggle('hide',!text); $('mText').textContent=text||'';
+    $('lEn').textContent=t.en; $('lUr').textContent=t.ur; $('fEn').value=fields?fields.en||'':''; $('fUr').value=fields?fields.ur||'':'';
+    $('mCancel').textContent=t.cancel; $('mOk').textContent=okLabel||t.ok; onOk=cb; $('scrim').classList.add('show');
+    setTimeout(()=>(fields?(lang==='ur'?$('fUr'):$('fEn')):$('mOk')).focus(),30);
+  }
+  const close=()=>{ $('scrim').classList.remove('show'); onOk=null; };
+  $('form').addEventListener('submit',e=>{ e.preventDefault(); if(!onOk) return;
+    const en=$('fEn').value.trim(), ur=$('fUr').value.trim();
+    if(!$('mFields').classList.contains('hide')&&!en&&!ur){ $('fEn').focus(); return; }
+    const cb=onOk, type=$('fType').value; close(); cb({en,ur,type}); });
+  $('mCancel').onclick=close; $('scrim').addEventListener('click',e=>{ if(e.target.id==='scrim') close(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+
+  let qt; $('q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(()=>{
+    const s=q();
+    if(s){ // open the path when there's a single obvious match
+      const vs=data.filter(v=>deep(v,s)); if(vs.length===1&&selV!==vs[0]){ selV=vs[0]; selP=null; }
+      if(selV){ const ps=selV.c.filter(p=>(p.c||[]).some(b=>m(b,s))); if(ps.length===1) selP=ps[0]; }
+    }
+    lastCols=99; render(); },160); });
+
+  $('save').onclick=()=>{
+    persist(); const doc=document.documentElement.cloneNode(true);
+    doc.querySelector('#data').textContent=JSON.stringify(state).replace(/</g,'\\u003c');
+    doc.querySelector('#cols').innerHTML=''; doc.querySelector('#arrows').innerHTML='';
+    doc.querySelector('#scrim').classList.remove('show'); doc.querySelector('body').classList.remove('rows'); doc.querySelector('#q').removeAttribute('value');
+    doc.setAttribute('lang','en'); doc.setAttribute('dir','ltr');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>\n'+doc.outerHTML],{type:'text/html'}));
+    a.download='Verticals-Products-Flow.html'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  };
+  document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+  function setLayout(v){ layout=v; document.body.classList.toggle('rows',v==='rows');
+    document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); lastCols=99; persist(); render(); }
+  document.querySelectorAll('#layout button').forEach(b=>b.onclick=()=>setLayout(b.dataset.v));
+  function setLang(l){
+    lang=l; const t=T[l]; document.documentElement.lang=l; document.documentElement.dir=l==='ur'?'rtl':'ltr';
+    document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+    $('q').placeholder=t.search; $('save').textContent=t.save; lastCols=99; persist(); render();
+  }
+  document.body.classList.toggle('rows',layout==='rows'); document.querySelectorAll('#layout button').forEach(b=>b.classList.toggle('on',b.dataset.v===layout));
+  setLang(lang); lastCols=1;
+  if(document.fonts) document.fonts.ready.then(drawArrows);
+})();
+</script>
+</body>
+</html>

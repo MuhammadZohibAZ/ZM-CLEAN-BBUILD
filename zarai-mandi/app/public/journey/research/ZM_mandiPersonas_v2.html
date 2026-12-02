@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zarai Mandi — Personas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ZM DESIGN SYSTEM TOKENS
+============================================================ */
+:root{
+  --zm-primary:#0F8A5F;
+  --zm-dark:#0A5E43;
+  --zm-accent:#2FBF71;
+  --zm-light:#EAF8F2;
+  --zm-bg:#F8FAF8;
+  --zm-surface:#FFFFFF;
+  --zm-text:#1F2937;
+  --zm-muted:#6B7280;
+  --zm-border:#E5E7EB;
+  --zm-gold:#B9822E;
+  --zm-gold-bright:#E4B04D;
+  --zm-gold-light:#FBF1DD;
+  --zm-error:#DC2626;
+  --zm-shadow-sm:0 1px 3px rgba(15,138,95,.06),0 1px 2px rgba(0,0,0,.04);
+  --zm-shadow:0 4px 16px rgba(15,138,95,.08),0 2px 6px rgba(0,0,0,.04);
+  --zm-shadow-lg:0 12px 36px rgba(15,138,95,.12),0 4px 12px rgba(0,0,0,.06);
+  --zm-radius:16px;
+  --zm-radius-sm:10px;
+  --zm-radius-xs:6px;
+  --font-head:'Poppins',sans-serif;
+  --font-body:'Inter',-apple-system,sans-serif;
+  --ease:cubic-bezier(.16,.8,.24,1);
+}
+
+/* ============================================================
+   RESET & BASE
+============================================================ */
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--zm-bg);color:var(--zm-text);
+  font-family:var(--font-body);font-size:15px;
+  line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+h1,h2,h3,h4,h5,h6{font-family:var(--font-head);line-height:1.25;letter-spacing:-.02em}
+img{max-width:100%;border-radius:var(--zm-radius-sm)}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--zm-primary);color:#fff}
+
+/* ============================================================
+   LAYOUT
+============================================================ */
+.section{position:relative;padding:120px 24px;max-width:1180px;margin:0 auto}
+.section-separator{height:1px;background:linear-gradient(90deg,transparent,var(--zm-border),transparent);max-width:1180px;margin:0 auto}
+
+/* ============================================================
+   TYPOGRAPHY
+============================================================ */
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--zm-primary);margin-bottom:16px;
+}
+.eyebrow::before{content:'';width:20px;height:2px;background:var(--zm-accent);display:inline-block;border-radius:2px}
+h2.title{font-size:clamp(26px,4vw,44px);font-weight:700;letter-spacing:-.025em;margin:0 0 16px;color:var(--zm-text)}
+p.lede{font-size:17px;color:var(--zm-muted);max-width:640px;margin:0 0 52px;line-height:1.7}
+
+/* ============================================================
+   PROGRESS BAR
+============================================================ */
+#topProgress{
+  position:fixed;top:0;left:0;height:3px;
+  background:linear-gradient(90deg,var(--zm-primary),var(--zm-accent));
+  width:0%;z-index:999;transition:width .1s linear;border-radius:0 2px 2px 0;
+}
+
+/* ============================================================
+   RAIL NAV
+============================================================ */
+#railNav{position:fixed;right:22px;top:50%;transform:translateY(-50%);z-index:900;display:flex;flex-direction:column;gap:10px}
+#railNav a{width:8px;height:8px;border-radius:50%;background:var(--zm-border);display:block;position:relative;transition:.25s var(--ease)}
+#railNav a.active{background:var(--zm-primary);transform:scale(1.7)}
+#railNav a::after{
+  content:attr(data-label);position:absolute;right:20px;top:50%;transform:translateY(-50%);
+  font-size:11px;font-weight:600;color:#fff;background:var(--zm-dark);
+  padding:5px 10px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:.2s;
+}
+#railNav a:hover::after{opacity:1}
+@media(max-width:900px){#railNav{display:none}}
+
+/* ============================================================
+   BRAND BAR
+============================================================ */
+#brandBar{
+  position:fixed;top:0;left:0;right:0;z-index:950;
+  padding:12px 24px;opacity:0;transform:translateY(-100%);
+  transition:.35s var(--ease);pointer-events:none;
+}
+#brandBar.show{opacity:1;transform:translateY(0);pointer-events:auto}
+#brandBar .bb-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  width:100%;max-width:1180px;margin:0 auto;
+  background:rgba(10,94,67,.92);backdrop-filter:blur(12px);
+  border-radius:14px;padding:10px 20px;
+  border:1px solid rgba(47,191,113,.25);box-shadow:0 4px 20px rgba(10,94,67,.25);
+}
+#brandBar .wm{font-family:var(--font-head);font-weight:800;font-size:15px;color:#fff;letter-spacing:-.01em}
+#brandBar .wm span{color:var(--zm-accent)}
+#brandBar .section-label{font-size:11.5px;color:rgba(255,255,255,.65);font-weight:600;letter-spacing:.04em}
+
+/* ============================================================
+   HERO
+============================================================ */
+#hero{
+  position:relative;min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(150deg,var(--zm-dark) 0%,#0C7050 40%,var(--zm-primary) 75%,#1A9B6F 100%);
+  overflow:hidden;
+}
+#heroCanvas{position:absolute;inset:0;width:100%;height:100%}
+.hero-radial{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse 70% 60% at 50% 40%,rgba(47,191,113,.18) 0%,transparent 70%)}
+.hero-inner{position:relative;z-index:3;text-align:center;padding:0 24px;max-width:860px}
+.hero-kicker{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(234,248,242,.8);font-weight:700;margin-bottom:24px;opacity:0}
+.hero-title{font-family:var(--font-head);font-size:clamp(44px,9vw,104px);font-weight:800;color:#fff;margin:0;letter-spacing:-.03em;line-height:.98;opacity:0}
+.hero-title .accent{background:linear-gradient(90deg,var(--zm-accent),#B9F2D5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{font-size:clamp(15px,2vw,19px);color:rgba(234,248,242,.75);margin:28px auto 0;max-width:580px;font-weight:400;line-height:1.7;opacity:0}
+.hero-scroll{
+  position:absolute;bottom:36px;left:50%;transform:translateX(-50%);z-index:3;
+  color:rgba(234,248,242,.55);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;
+}
+.hero-scroll .line{width:1px;height:34px;background:linear-gradient(var(--zm-accent),transparent);animation:scrollpulse 1.8s ease-in-out infinite}
+@keyframes scrollpulse{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* ============================================================
+   REVEAL
+============================================================ */
+.reveal{opacity:0;transform:translateY(24px)}
+
+/* ============================================================
+   PERSONA CARDS
+============================================================ */
+.persona-tier-label{
+  font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;
+  margin:44px 0 16px;display:flex;align-items:center;gap:10px;color:var(--zm-muted);
+}
+.persona-tier-label:first-child{margin-top:0}
+.persona-tier-label .swatch{width:12px;height:12px;border-radius:3px}
+.persona-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
+.persona-card{
+  background:var(--zm-surface);border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius);overflow:hidden;
+  box-shadow:var(--zm-shadow-sm);transition:.2s var(--ease);
+}
+.persona-card:hover{box-shadow:var(--zm-shadow);border-color:var(--zm-accent)}
+.persona-card .p-top{padding:20px 20px 14px;border-bottom:1px solid var(--zm-border)}
+.persona-card .p-illus{
+  width:48px;height:48px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;color:#fff;font-weight:800;margin-bottom:12px;
+}
+.persona-card h4{margin:0;font-size:16px;font-family:var(--font-head)}
+.persona-card .p-role{font-size:12px;color:var(--zm-muted);margin-top:2px;font-weight:600}
+.persona-card .p-body{padding:14px 20px 20px;font-size:12.8px;color:var(--zm-muted)}
+.persona-card .p-row{margin-bottom:10px}
+.persona-card .p-row b{
+  display:block;font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.07em;color:var(--zm-text);margin-bottom:3px;font-weight:700;
+}
+.persona-card .p-more{max-height:0;overflow:hidden;transition:max-height .4s var(--ease)}
+.persona-card .p-more-inner{padding:0 20px 18px;font-size:12.8px;color:var(--zm-muted)}
+.persona-card .p-expand{
+  width:100%;border:none;border-top:1px solid var(--zm-border);
+  background:var(--zm-surface);padding:12px;
+  font-size:12px;font-weight:700;font-family:var(--font-body);
+  color:var(--zm-primary);cursor:pointer;transition:.2s;
+}
+.persona-card .p-expand:hover{background:var(--zm-light)}
+.persona-card.expanded .p-expand .chev{transform:rotate(180deg)}
+.persona-card .p-expand .chev{display:inline-block;transition:transform .3s var(--ease)}
+
+/* ============================================================
+   PYRAMID
+============================================================ */
+.pyramid{display:flex;flex-direction:column;align-items:center;gap:4px;margin:20px 0 10px}
+.pyramid .tier{
+  color:#fff;text-align:center;padding:20px;border-radius:var(--zm-radius-xs);
+  font-weight:700;display:flex;flex-direction:column;justify-content:center;
+}
+.pyramid .tier .tt{font-size:15px;font-family:var(--font-head)}
+.pyramid .tier .ts{font-size:12px;font-weight:500;opacity:.85;margin-top:4px}
+.pyramid .tier.t1{width:38%;background:var(--zm-dark)}
+.pyramid .tier.t2{width:62%;background:var(--zm-primary)}
+.pyramid .tier.t3{width:86%;background:var(--zm-muted)}
+
+/* ============================================================
+   JOURNEY STEPPER
+============================================================ */
+.journey{display:flex;gap:0;overflow-x:auto;padding:14px 0 30px}
+.journey .jstep{flex:1;min-width:180px;position:relative;padding:0 16px;text-align:center}
+.journey .jstep .jcircle{
+  width:52px;height:52px;border-radius:50%;
+  background:var(--zm-surface);border:2px solid var(--zm-primary);color:var(--zm-primary);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;margin:0 auto 14px;font-size:17px;position:relative;z-index:2;
+}
+.journey .jstep.done .jcircle{background:var(--zm-primary);color:#fff}
+.journey .jstep::before{
+  content:'';position:absolute;top:26px;left:-50%;width:100%;height:2px;
+  background:var(--zm-border);z-index:1;
+}
+.journey .jstep:first-child::before{display:none}
+.journey .jstep h5{margin:0 0 4px;font-size:13.5px;font-family:var(--font-head)}
+.journey .jstep p{margin:0;font-size:11.8px;color:var(--zm-muted)}
+
+/* ============================================================
+   ENDING
+============================================================ */
+#ending{
+  background:linear-gradient(150deg,var(--zm-dark) 0%,#0C7050 50%,var(--zm-primary) 100%);
+  color:#fff;text-align:center;padding:180px 24px;position:relative;overflow:hidden;
+}
+#ending .statement{
+  font-family:var(--font-head);font-size:clamp(28px,5vw,58px);font-weight:800;
+  max-width:900px;margin:0 auto 34px;letter-spacing:-.025em;line-height:1.15;
+}
+#ending .end-wm{font-family:var(--font-head);font-size:22px;font-weight:800;letter-spacing:-.01em}
+#ending .end-wm span{color:var(--zm-accent)}
+#ending .end-sub{color:rgba(234,248,242,.6);font-size:13px;margin-top:10px;letter-spacing:.05em;text-transform:uppercase}
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+@media(max-width:640px){
+  .section{padding:80px 18px}
+  .pyramid .tier.t1{width:60%}
+  .pyramid .tier.t2{width:80%}
+  .pyramid .tier.t3{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div id="topProgress"></div>
+<nav id="railNav"></nav>
+<div id="brandBar">
+  <div class="bb-inner">
+    <div class="wm">Zarai<span>Mandi</span></div>
+    <div class="section-label" id="sectionLabel"></div>
+  </div>
+</div>
+
+<!-- HERO -->
+<header id="hero" data-nav="Personas">
+  <canvas id="heroCanvas"></canvas>
+  <div class="hero-radial"></div>
+  <div class="hero-inner">
+    <div class="hero-kicker">Zarai Mandi — User Research</div>
+    <h1 class="hero-title">Nine <span class="accent">Personas.</span><br>One Supply Chain.</h1>
+    <p class="hero-sub">A farmer and a mill owner sit at opposite ends of the same transaction — opposite information needs, opposite environments. Market dependency is what decides priority.</p>
+  </div>
+  <div class="hero-scroll"><span>Scroll</span><span class="line"></span></div>
+</header>
+
+<div class="section-separator"></div>
+
+<!-- PERSONAS -->
+<section class="section" id="personas" data-nav="All Personas">
+  <div class="eyebrow reveal">Nine People, One Supply Chain</div>
+  <h2 class="title reveal">Not one user. A whole chain of them.</h2>
+  <p class="lede reveal">A farmer and a mill owner sit at opposite ends of the same transaction — opposite information needs, opposite environments. Market dependency is what decides priority.</p>
+  <div id="personaContainer"></div>
+</section>
+
+<div class="section-separator"></div>
+
+<!-- RANKING -->
+<section class="section" id="ranking" data-nav="Ranking">
+  <div class="eyebrow reveal">Why This Order</div>
+  <h2 class="title reveal">Ranked by how directly income depends on today's price.</h2>
+  <p class="lede reveal">The closer a persona's livelihood sits to the price itself, the more the core experience is built around them.</p>
+  <div class="pyramid reveal">
+    <div class="tier t1"><div class="tt">Primary</div><div class="ts">Farmer · Commission Agent · Broker · Mill Owner</div></div>
+    <div class="tier t2"><div class="tt">Secondary</div><div class="ts">Wholesaler · Retailer · Exporter/Importer</div></div>
+    <div class="tier t3"><div class="tt">Internal</div><div class="ts">Representative · Agronomist — produce the data, don't consume it</div></div>
+  </div>
+</section>
+
+<div class="section-separator"></div>
+
+<!-- JOURNEY -->
+<section class="section" id="journey" data-nav="Journey">
+  <div class="eyebrow reveal">From Question to Decision</div>
+  <h2 class="title reveal">Five steps, one destination.</h2>
+  <p class="lede reveal">Every persona's journey compresses to the same shape — only the depth of comparison differs.</p>
+  <div class="journey reveal-stagger">
+    <div class="jstep done"><div class="jcircle">1</div><h5>Need Information</h5><p>A decision is coming up</p></div>
+    <div class="jstep done"><div class="jcircle">2</div><h5>Open Zarai Mandi</h5><p>App or WhatsApp, whichever fits</p></div>
+    <div class="jstep done"><div class="jcircle">3</div><h5>Select Commodity</h5><p>Choose crop, market, region</p></div>
+    <div class="jstep done"><div class="jcircle">4</div><h5>Compare Prices</h5><p>Across mandis, dates, rate types</p></div>
+    <div class="jstep done"><div class="jcircle">5</div><h5>Make Decision</h5><p>Sell, hold, buy, or negotiate</p></div>
+  </div>
+</section>
+
+<!-- ENDING -->
+<section id="ending" data-nav="Close">
+  <canvas id="endCanvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+  <div style="position:relative;z-index:2">
+    <div class="statement reveal">Nine people.<br>One verified number.<br>Better markets for all.</div>
+    <div class="end-wm reveal">Zarai<span>Mandi</span></div>
+    <div class="end-sub reveal">Pakistan's Agricultural Market Intelligence Platform</div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+/* ============================================================
+   HERO — Three.js particle field
+============================================================ */
+(function heroScene(){
+  const canvas = document.getElementById('heroCanvas');
+  if(!canvas) return;
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.z = 18;
+  function size(){
+    const h = document.getElementById('hero').clientHeight;
+    renderer.setSize(window.innerWidth, h);
+    camera.aspect = window.innerWidth/h;
+    camera.updateProjectionMatrix();
+  }
+  size();
+  const COUNT = 1800;
+  const positions = new Float32Array(COUNT*3);
+  const colors = new Float32Array(COUNT*3);
+  const cGreen  = new THREE.Color(0x2FBF71);
+  const cLight  = new THREE.Color(0xEAF8F2);
+  const cGold   = new THREE.Color(0xE4B04D);
+  for(let i=0;i<COUNT;i++){
+    positions[i*3]   = (Math.random()-.5)*46;
+    positions[i*3+1] = (Math.random()-.5)*26;
+    positions[i*3+2] = (Math.random()-.5)*30;
+    const c = Math.random();
+    const col = c<0.6?cGreen:(c<0.85?cLight:cGold);
+    colors[i*3]=col.r; colors[i*3+1]=col.g; colors[i*3+2]=col.b;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(colors,3));
+  const mat = new THREE.PointsMaterial({size:0.13,vertexColors:true,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending});
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+  let mx=0,my=0;
+  window.addEventListener('mousemove', e=>{ mx=(e.clientX/window.innerWidth-.5); my=(e.clientY/window.innerHeight-.5); });
+  function animate(){ requestAnimationFrame(animate); points.rotation.y+=0.0009; points.rotation.x=my*0.15; camera.position.x+=(mx*2-camera.position.x)*0.02; renderer.render(scene,camera); }
+  animate();
+  window.addEventListener('resize', size);
+})();
+
+/* ============================================================
+   END CANVAS ambient
+============================================================ */
+(function endScene(){
+  const canvas = document.getElementById('endCanvas');
+  if(!canvas) return;
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60,1,0.1,100);
+  camera.position.z=14;
+  function size(){ const el=document.getElementById('ending'); renderer.setSize(el.clientWidth,el.clientHeight); camera.aspect=el.clientWidth/el.clientHeight; camera.updateProjectionMatrix(); }
+  size();
+  const COUNT=500, positions=new Float32Array(COUNT*3);
+  for(let i=0;i<COUNT;i++){ positions[i*3]=(Math.random()-.5)*40; positions[i*3+1]=(Math.random()-.5)*24; positions[i*3+2]=(Math.random()-.5)*20; }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  const mat=new THREE.PointsMaterial({size:0.1,color:0x2FBF71,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending});
+  const pts=new THREE.Points(geo,mat); scene.add(pts);
+  function animate(){ requestAnimationFrame(animate); pts.rotation.y+=0.0006; renderer.render(scene,camera); }
+  animate();
+  window.addEventListener('resize', size);
+})();
+
+/* ============================================================
+   HERO TEXT ENTRANCE
+============================================================ */
+gsap.set('.hero-title, .hero-sub', {y:24});
+gsap.timeline({delay:0.2})
+  .to('.hero-kicker', {opacity:1, duration:0.8, ease:'power2.out'})
+  .to('.hero-title',  {opacity:1, y:0, duration:1, ease:'power3.out'}, '-=0.5')
+  .to('.hero-sub',    {opacity:1, duration:0.9}, '-=0.6')
+  .to('.hero-scroll', {opacity:1, duration:0.8}, '-=0.4');
+
+/* ============================================================
+   SCROLL REVEALS
+============================================================ */
+document.querySelectorAll('.reveal').forEach(el=>{
+  gsap.to(el, {opacity:1, y:0, duration:0.8, ease:'power2.out', scrollTrigger:{trigger:el, start:'top 88%'}});
+});
+document.querySelectorAll('.reveal-stagger').forEach(group=>{
+  if(!group.children.length) return;
+  gsap.set(group.children, {opacity:0, y:24});
+  gsap.to(group.children, {opacity:1, y:0, duration:0.7, stagger:0.1, ease:'power2.out', scrollTrigger:{trigger:group, start:'top 88%'}});
+});
+
+/* ============================================================
+   TOP PROGRESS + BRAND BAR + RAIL NAV
+============================================================ */
+const sections = document.querySelectorAll('[data-nav]');
+const rail = document.getElementById('railNav');
+sections.forEach(s=>{
+  const a = document.createElement('a');
+  a.href = '#'+(s.id||'hero');
+  a.dataset.label = s.dataset.nav;
+  a.dataset.target = s.id||'hero';
+  rail.appendChild(a);
+});
+const railLinks = rail.querySelectorAll('a');
+
+function updateProgress(){
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  document.getElementById('topProgress').style.width = (scrollTop/docHeight*100)+'%';
+}
+window.addEventListener('scroll', updateProgress);
+updateProgress();
+
+const brandBar = document.getElementById('brandBar');
+const sectionLabel = document.getElementById('sectionLabel');
+const heroEl = document.getElementById('hero');
+
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      const id = entry.target.id||'hero';
+      railLinks.forEach(l=> l.classList.toggle('active', l.dataset.target===id));
+      sectionLabel.textContent = entry.target.dataset.nav;
+    }
+  });
+}, {rootMargin:'-45% 0px -45% 0px'});
+sections.forEach(s=> io.observe(s));
+
+const bio = new IntersectionObserver((entries)=>{
+  entries.forEach(e=> brandBar.classList.toggle('show', !e.isIntersecting));
+}, {rootMargin:'-10% 0px 0px 0px'});
+if(heroEl) bio.observe(heroEl);
+
+/* ============================================================
+   PERSONAS
+============================================================ */
+const personaTiers = [
+  {label:'Primary — anchor the core experience', color:'#0F8A5F', people:[
+    {name:'Farmer', role:'Primary Producer', avatar:'#0F8A5F',
+     goals:'Sell at the best price, choose the right mandi',
+     pain:'Limited access to reliable prices, delayed information',
+     tech:'Low–moderate, Android-first',
+     env:'Outdoor, bright sun, patchy internet',
+     helps:'Compare mandis before a harvest decision',
+     journey:'Sees a price is coming due → opens Zarai Mandi or a WhatsApp group → compares 2–3 nearby mandis → decides where and when to sell.',
+     needs:'A single trusted number per mandi, freshness of that number, and how it compares to last week.',
+     implications:'Large touch targets, high outdoor contrast, and a WhatsApp path that needs no app install at all.'},
+    {name:'Commission Agent', role:'Mandi Rate Reporter', avatar:'#0A5E43',
+     goals:'Submit accurate prices fast, keep credibility',
+     pain:'Auctions move rapidly, little time to enter data',
+     tech:'Moderate, speed over features',
+     env:'Crowded, loud, constant movement',
+     helps:'One-handed, large-target rapid entry',
+     journey:'Watches a lot fall → notes the price → enters it before the next lot starts, without breaking attention.',
+     needs:'The fastest possible path from observation to submission, with minimal required fields.',
+     implications:'One-handed reachable controls, auto-filled context (station, date), and a submission that confirms instantly.'},
+    {name:'Broker', role:'Cross-market Negotiator', avatar:'#2FBF71',
+     goals:'Maximize margins, track regional gaps',
+     pain:'Rapid fluctuations, negotiation uncertainty',
+     tech:'High, heavy mobile user',
+     env:'Constant travel, phone-based coordination',
+     helps:'Fast search, comparison tables, alerts',
+     journey:'Gets a lead → checks the same commodity across several mandis at once → negotiates with the gap in hand.',
+     needs:'Side-by-side, multi-mandi comparison and alerts on meaningful moves.',
+     implications:'Table-first views over cards, and notifications that respect signal over noise.'},
+    {name:'Mill Owner', role:'Procurement Manager', avatar:'#0F8A5F',
+     goals:'Minimize procurement cost across markets',
+     pain:'Supply inconsistency, seasonal volatility',
+     tech:'Moderate–high, desktop + mobile',
+     env:'Office and field both',
+     helps:'The one persona with a richer desktop dashboard',
+     journey:'Reviews sourcing options at a desk → cross-checks ex-mill and mandi rates → commits procurement across multiple markets.',
+     needs:'Historical trend context, not just today\'s number — this persona plans days ahead, not hours.',
+     implications:'The one persona where a denser, desktop-first dashboard is the right default, not an afterthought.'}
+  ]},
+  {label:'Secondary — extend the core experience', color:'#B9822E', people:[
+    {name:'Wholesaler / Dealer', role:'Bulk Distribution', avatar:'#B9822E',
+     goals:'Buy competitively, sell profitably',
+     pain:'Comparing markets at scale',
+     tech:'Moderate',
+     env:'Warehouse and market floor',
+     helps:'Inventory-aware comparison views',
+     journey:'Checks wholesale rates each morning → decides what to buy in bulk and where to move it next.',
+     needs:'Wholesale-specific rate type, kept visually distinct from mandi and retail numbers.',
+     implications:'Rate-type labeling has to be unambiguous — mixing rate types here directly costs money.'},
+    {name:'Retailer', role:'Consumer-facing Seller', avatar:'#E4B04D',
+     goals:'Protect margins, track wholesale shifts',
+     pain:'Local demand swings',
+     tech:'Moderate, mobile-first',
+     env:'Shop floor',
+     helps:'Simple daily summaries, no analytical overload',
+     journey:'Glances at wholesale movement between customers → adjusts shelf prices without leaving the counter.',
+     needs:'A quick daily summary, not a full analytical dashboard.',
+     implications:'Default views stay simple; deeper analysis is opt-in, never forced on this persona.'},
+    {name:'Exporter / Importer', role:'Cross-border Trade', avatar:'#B9822E',
+     goals:'Assess competitiveness, optimize sourcing',
+     pain:'Needs domestic context for global decisions',
+     tech:'High',
+     env:'Office, multi-market view',
+     helps:'Regional comparisons, trend visualization',
+     journey:'Benchmarks domestic prices against export targets → decides sourcing region and timing.',
+     needs:'Regional trend visualization layered on top of the same verified base data.',
+     implications:'Charts matter more here than for any other persona — this is the one comparative-trend audience.'}
+  ]},
+  {label:'Internal — produce and validate the data', color:'#0A5E43', people:[
+    {name:'Representative', role:'Field Data Collector', avatar:'#0A5E43',
+     goals:'Submit timely, accurate, verifiable data',
+     pain:'Poor connectivity, fast-moving markets',
+     tech:'Moderate, field devices',
+     env:'The gate itself',
+     helps:'Offline support, auto-fill, voice-input path',
+     journey:'Witnesses a price at the gate → chooses Sheet, App, or WhatsApp → submits with attendance and video proof.',
+     needs:'Whichever channel is fastest in that moment — connectivity dictates the choice, not preference.',
+     implications:'All three entry channels have to stay first-class — this persona is why WhatsApp exists at all.'},
+    {name:'Agronomist', role:'Data Quality Owner', avatar:'#2FBF71',
+     goals:'Ensure accuracy and commodity consistency',
+     pain:'Reviewing bulk entries, not collecting them',
+     tech:'Higher, desk-based tools',
+     env:'Office, structured sheets',
+     helps:'Validation tools, bulk review, governance',
+     journey:'Logs or reviews many rows in one sitting → keeps commodity, variety and unit naming consistent across the dataset.',
+     needs:'A structured, spreadsheet-shaped tool built for volume, not a mobile form repeated many times.',
+     implications:'This is the persona the Google Sheet channel is built for — a desk workflow deserves a desk tool.'}
+  ]}
+];
+
+(function buildPersonas(){
+  const container = document.getElementById('personaContainer');
+  if(!container) return;
+  personaTiers.forEach(tier=>{
+    const lbl = document.createElement('div');
+    lbl.className = 'persona-tier-label';
+    lbl.innerHTML = `<span class="swatch" style="background:${tier.color}"></span>${tier.label}`;
+    container.appendChild(lbl);
+    const grid = document.createElement('div');
+    grid.className = 'persona-grid';
+    tier.people.forEach(p=>{
+      const card = document.createElement('div');
+      card.className = 'persona-card';
+      card.innerHTML = `
+        <div class="p-top">
+          <div class="p-illus" style="background:${p.avatar}">${p.name.charAt(0)}</div>
+          <h4>${p.name}</h4>
+          <div class="p-role">${p.role}</div>
+        </div>
+        <div class="p-body">
+          <div class="p-row"><b>Goals</b>${p.goals}</div>
+          <div class="p-row"><b>Pain Points</b>${p.pain}</div>
+          <div class="p-row"><b>Technology</b>${p.tech}</div>
+          <div class="p-row"><b>Environment</b>${p.env}</div>
+          <div class="p-row"><b>How Zarai Mandi Helps</b>${p.helps}</div>
+        </div>
+        <button class="p-expand" type="button">More detail <span class="chev">▾</span></button>
+        <div class="p-more">
+          <div class="p-more-inner">
+            <div class="p-row"><b>Decision Journey</b>${p.journey}</div>
+            <div class="p-row"><b>Information Needs</b>${p.needs}</div>
+            <div class="p-row"><b>Design Implications</b>${p.implications}</div>
+          </div>
+        </div>`;
+      const btn = card.querySelector('.p-expand');
+      const more = card.querySelector('.p-more');
+      btn.addEventListener('click', ()=>{
+        const open = card.classList.toggle('expanded');
+        more.style.maxHeight = open ? more.scrollHeight+'px' : null;
+        btn.innerHTML = (open ? 'Less' : 'More')+' detail <span class="chev">▾</span>';
+      });
+      grid.appendChild(card);
+    });
+    container.appendChild(grid);
+    gsap.set(grid.children, {opacity:0, y:20});
+    gsap.to(grid.children, {opacity:1, y:0, duration:0.6, stagger:0.08, scrollTrigger:{trigger:grid, start:'top 88%'}});
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zarai Mandi — Primary & Secondary Flows</title>
+<style>
+  :root{
+    --ink:#1f2420; --sub:#5b6158; --muted:#8a8f85;
+    --line:#e2e2da; --bg:#fbfbf8; --card:#ffffff;
+    --teal:#0f6e56; --teal-bg:#e1f5ee; --teal-dk:#04342c;
+    --amber:#854f0b; --amber-bg:#faeeda;
+    --coral:#993c1d; --coral-bg:#faece7;
+    --blue:#185fa5; --blue-bg:#e6f1fb;
+    --gray-bg:#f1efe8;
+    --green:#3b6d11;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  .wrap{max-width:980px;margin:0 auto;padding:48px 24px 100px}
+  header.doc-header{margin-bottom:20px}
+  header.doc-header h1{font-size:28px;font-weight:600;margin:0 0 8px}
+  header.doc-header p{color:var(--sub);font-size:14.5px;margin:0}
+
+  section{margin-bottom:56px}
+  section > h2{font-size:20px;font-weight:600;margin:0 0 6px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+  section > .section-note{color:var(--sub);font-size:13.5px;margin:12px 0 24px}
+
+  .flowchart{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:32px 28px; overflow-x:auto;
+  }
+  .fc-row{display:flex;align-items:center;gap:0;min-width:max-content}
+  .fc-node{
+    border-radius:10px; padding:14px 18px; font-size:13px; font-weight:500;
+    text-align:center; min-width:120px; max-width:150px; border:1.5px solid;
+  }
+  .fc-node.endpoint{border-radius:24px; border-color:var(--coral); color:var(--coral); background:var(--coral-bg)}
+  .fc-node.decision{border-color:var(--blue); color:var(--blue); background:var(--blue-bg)}
+  .fc-node.action{border-color:var(--ink); color:var(--ink); background:var(--card)}
+  .fc-arrow{display:flex;flex-direction:column;align-items:center;padding:0 6px;flex-shrink:0}
+  .fc-arrow .line{width:32px;height:1.5px;background:var(--muted);position:relative}
+  .fc-arrow .line::after{content:"";position:absolute;right:0;top:-3px;border:4px solid transparent;border-left-color:var(--muted)}
+  .fc-arrow .lbl{font-size:10.5px;color:var(--muted);margin-top:2px;white-space:nowrap}
+
+  .fc-branch{display:flex;flex-direction:column;gap:10px;padding:0 10px}
+  .fc-branch-item{display:flex;align-items:center;gap:8px}
+  .fc-branch-item .line{width:28px;height:1.5px;background:var(--green);position:relative}
+  .fc-branch-item .line::after{content:"";position:absolute;right:0;top:-3px;border:4px solid transparent;border-left-color:var(--green)}
+  .fc-branch-item .lbl{font-size:11px;color:var(--green);font-weight:500;white-space:nowrap}
+
+  .fc-vstack{display:flex;flex-direction:column;gap:10px}
+
+  .today-app-split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media (max-width:720px){.today-app-split{grid-template-columns:1fr}}
+  .flow-col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .flow-col .fc-tag{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-bottom:12px}
+  .flow-col.today .fc-tag{color:var(--muted)}
+  .flow-col.appflow .fc-tag{color:var(--teal)}
+  .vflow{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .vflow .step{
+    background:var(--gray-bg); border-radius:8px; padding:9px 14px; font-size:13px; font-weight:500;
+  }
+  .flow-col.appflow .step{background:var(--teal-bg);color:var(--teal-dk)}
+  .vflow .varrow{display:flex;justify-content:center;color:var(--muted);font-size:13px;padding:3px 0}
+
+  .subvariant{
+    margin-top:14px; padding:12px 14px; background:var(--amber-bg); border-radius:8px;
+    font-size:12.5px; color:var(--amber);
+  }
+  .subvariant b{color:var(--amber)}
+
+  footer{margin-top:70px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc-header">
+  <h1>Zarai Mandi — primary & secondary flows</h1>
+  <p>One primary flow, shared by everyone. Four secondary flows, one per usage layer. Each shown as a filter-branch diagram (matching your hand-drawn version) and as a today-vs-app comparison.</p>
+</header>
+
+<section id="primary">
+  <h2>Primary flow — universal, all personas</h2>
+  <p class="section-note">This never changes regardless of who's using it. Same shape as your sketch: need branches into filters, resolves to a decision.</p>
+
+  <div class="flowchart">
+    <div class="fc-row">
+      <div class="fc-node endpoint">Start</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node decision">Customer needs → price</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-branch">
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">product / by-product</span></div>
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">price type</span></div>
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">stations / mandis</span></div>
+      </div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Opens WhatsApp</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Opens desired product community</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Skims and scans the prices</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Has what's needed to decide</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node endpoint">End</div>
+    </div>
+  </div>
+
+  <div class="subvariant"><b>Private-group variant:</b> after "opens desired product community," a private query inserts one extra step — "sends message to Zarai Mandi operator, waits for reply" — before skims/scans. General-group queries skip straight to scanning posted rates.</div>
+
+  <div class="today-app-split">
+    <div class="flow-col today">
+      <div class="fc-tag">Today</div>
+      <div class="vflow">
+        <div class="step">Open WhatsApp group</div><div class="varrow">↓</div>
+        <div class="step">Send msg / wait for drop</div><div class="varrow">↓</div>
+        <div class="step">Read rate</div><div class="varrow">↓</div>
+        <div class="step">Decision made</div>
+      </div>
+    </div>
+    <div class="flow-col appflow">
+      <div class="fc-tag">App</div>
+      <div class="vflow">
+        <div class="step">Open app, home loads</div><div class="varrow">↓</div>
+        <div class="step">View rate card</div><div class="varrow">↓</div>
+        <div class="step">Search commodity if needed</div><div class="varrow">↓</div>
+        <div class="step">Decision made</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="layer1">
+  <h2>Secondary flow — Layer 1 (Farmer, Retailer, Commission agent)</h2>
+  <p class="section-note">General-style. One mandi, one number. Filters barely branch — mostly a single product lookup.</p>
+  <div class="flowchart">
+    <div class="fc-row">
+      <div class="fc-node endpoint">Start</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node decision">Wants today's rate</div>
+      <div class="fc-arrow"><div class="line"></div><div class="lbl">nearest mandi</div></div>
+      <div class="fc-node action">Views rate card</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Decision made</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node endpoint">End</div>
+    </div>
+  </div>
+  <div class="today-app-split">
+    <div class="flow-col today">
+      <div class="fc-tag">Today</div>
+      <div class="vflow">
+        <div class="step">Want a second source</div><div class="varrow">↓</div>
+        <div class="step">Open another group</div><div class="varrow">↓</div>
+        <div class="step">Send msg, wait for reply</div><div class="varrow">↓</div>
+        <div class="step">Compare manually</div>
+      </div>
+    </div>
+    <div class="flow-col appflow">
+      <div class="fc-tag">App</div>
+      <div class="vflow">
+        <div class="step">On commodity page</div><div class="varrow">↓</div>
+        <div class="step">Tap nearby mandis</div><div class="varrow">↓</div>
+        <div class="step">Rate shown instantly</div><div class="varrow">↓</div>
+        <div class="step">Decision made</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="layer2">
+  <h2>Secondary flow — Layer 2 (Broker, Dealer, Wholesaler)</h2>
+  <p class="section-note">Filters stack here — multiple mandis, one or two rate types at once.</p>
+  <div class="flowchart">
+    <div class="fc-row">
+      <div class="fc-node endpoint">Start</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node decision">Wants to compare</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-branch">
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">3-5 mandis</span></div>
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">rate type(s)</span></div>
+      </div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Views comparison table</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Decision made</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node endpoint">End</div>
+    </div>
+  </div>
+  <div class="today-app-split">
+    <div class="flow-col today">
+      <div class="fc-tag">Today</div>
+      <div class="vflow">
+        <div class="step">Open 3-5 mandi groups</div><div class="varrow">↓</div>
+        <div class="step">Ask each, wait for replies</div><div class="varrow">↓</div>
+        <div class="step">Note rate-type per mandi</div><div class="varrow">↓</div>
+        <div class="step">Compare by hand, decide</div>
+      </div>
+    </div>
+    <div class="flow-col appflow">
+      <div class="fc-tag">App</div>
+      <div class="vflow">
+        <div class="step">Open commodity page</div><div class="varrow">↓</div>
+        <div class="step">Compare mandis, pick rate-type(s)</div><div class="varrow">↓</div>
+        <div class="step">All mandis in one table</div><div class="varrow">↓</div>
+        <div class="step">Decision made</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="layer3">
+  <h2>Secondary flow — Layer 3 (Stockist, Mill owner)</h2>
+  <p class="section-note">Private-style. Filters resolve into a recommendation, not just a number.</p>
+  <div class="flowchart">
+    <div class="fc-row">
+      <div class="fc-node endpoint">Start</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node decision">Should I buy/sell today?</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-branch">
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">arrival volume</span></div>
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">trend / history</span></div>
+      </div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Views hold / buy / sell signal</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Decision made</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node endpoint">End</div>
+    </div>
+  </div>
+  <div class="today-app-split">
+    <div class="flow-col today">
+      <div class="fc-tag">Today</div>
+      <div class="vflow">
+        <div class="step">Message private group</div><div class="varrow">↓</div>
+        <div class="step">Operator checks records</div><div class="varrow">↓</div>
+        <div class="step">Wait for detailed reply</div><div class="varrow">↓</div>
+        <div class="step">Get arrival, trend, hold/buy read</div>
+      </div>
+    </div>
+    <div class="flow-col appflow">
+      <div class="fc-tag">App</div>
+      <div class="vflow">
+        <div class="step">Open commodity, tap insights</div><div class="varrow">↓</div>
+        <div class="step">View arrival + trend chart</div><div class="varrow">↓</div>
+        <div class="step">See buy/hold/sell signal</div><div class="varrow">↓</div>
+        <div class="step">Decision made</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="layer4">
+  <h2>Secondary flow — Layer 4 (Exporter)</h2>
+  <p class="section-note">Private-style, multiplied across regions instead of one mandi.</p>
+  <div class="flowchart">
+    <div class="fc-row">
+      <div class="fc-node endpoint">Start</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node decision">Needs regional picture</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-branch">
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">all regions</span></div>
+        <div class="fc-branch-item"><div class="line"></div><span class="lbl">supply + pricing</span></div>
+      </div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Views regional comparison</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node action">Decision made</div>
+      <div class="fc-arrow"><div class="line"></div></div>
+      <div class="fc-node endpoint">End</div>
+    </div>
+  </div>
+  <div class="today-app-split">
+    <div class="flow-col today">
+      <div class="fc-tag">Today</div>
+      <div class="vflow">
+        <div class="step">Call contacts region by region</div><div class="varrow">↓</div>
+        <div class="step">Note each region's rate + supply</div><div class="varrow">↓</div>
+        <div class="step">Wait for all calls to finish</div><div class="varrow">↓</div>
+        <div class="step">Build picture manually</div>
+      </div>
+    </div>
+    <div class="flow-col appflow">
+      <div class="fc-tag">App</div>
+      <div class="vflow">
+        <div class="step">Open commodity, tap regional view</div><div class="varrow">↓</div>
+        <div class="step">All regions shown together</div><div class="varrow">↓</div>
+        <div class="step">Compare supply + pricing</div><div class="varrow">↓</div>
+        <div class="step">Decision made</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Zarai Mandi — flow documentation. Diagram structure validated against the original hand-drawn primary flow.</footer>
+</div>
+</body>
+</html>

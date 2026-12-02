@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Zarai Mandi V1 · FYP-I Journey: Customer App and Rep App</title>
+<link rel="icon" href="moments/logo_raf_mark.png">
+<!--
+  FYP-I journey page. Built by _source/build.py: the layout lives in _source/template.html,
+  every fact on the page lives in the DATA object that build.py writes into the <script id="data"> tag.
+  To change wording, dates or documents: edit build.py, then run  python3 build.py  from _source/.
+-->
+<style>
+:root{
+  --teal:#0B5A52; --teal-d:#073F39; --green:#0F8A5F; --green-l:#E6F3EE; --mint:#F2F8F5;
+  --gold:#B9822E; --gold-l:#FBF1DD; --ink:#16211F; --muted:#56656A; --line:#DCE6E2; --bg:#F7F9F8; --card:#fff;
+  --cust:#0F8A5F; --rep:#2F6FB3; --rep-l:#E8F0FA; --both:#B9822E;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --r:16px; --sh:0 1px 2px rgba(10,40,35,.06),0 8px 24px -12px rgba(10,40,35,.18);
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;font:16px/1.6 var(--sans);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:var(--green)} button{font:inherit}
+h1,h2,h3{font-family:var(--serif);color:var(--teal-d);line-height:1.2;margin:0}
+h2{font-size:clamp(28px,3.4vw,40px);letter-spacing:-.01em} h3{font-size:20px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+section{padding:76px 0 8px}
+.kicker{font:800 12px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+.lead{color:var(--muted);font-size:17px;max-width:780px;margin:14px 0 0}
+.num{font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.pad{padding:22px}
+.hint{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--teal);background:var(--green-l);border-radius:999px;padding:4px 12px;margin-top:14px;font-weight:600}
+
+/* app badges: one colour per app, used everywhere */
+.app{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;letter-spacing:.04em;padding:3px 9px;border-radius:999px;white-space:nowrap;text-transform:uppercase}
+.app.cust{background:#E3F4EC;color:#0B6B49}.app.rep{background:var(--rep-l);color:#215A96}.app.both{background:var(--gold-l);color:#7A5413}.app.intern{background:#F3E8FB;color:#6B3E8E}
+.ms-dot.intern{border-color:#8A55B5}.ms.intern{border-top:3px solid #8A55B5}.ms.intern b{color:#6B3E8E}.ph li.intern{border-left:4px solid #8A55B5}.legend2 i.intern{border-color:#8A55B5}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:50;background:rgba(247,249,248,.9);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:18px;height:60px}
+nav.top .brand{display:flex;align-items:center;gap:10px;font:700 15px var(--serif);color:var(--teal-d);white-space:nowrap;text-decoration:none}
+nav.top .brand img{width:30px;height:30px;border-radius:50%}
+nav.top .links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+nav.top .links::-webkit-scrollbar{display:none}
+nav.top .links a{padding:8px 11px;border-radius:999px;color:var(--muted);font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none}
+nav.top .links a:hover,nav.top .links a.on{background:var(--green-l);color:var(--teal)}
+
+/* hero */
+.hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(185,130,46,.16),transparent 60%),linear-gradient(160deg,#073F39 0%,#0B5A52 55%,#0F6D60 100%);color:#fff;padding:60px 0 0;overflow:hidden}
+.hero .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:36px;align-items:end}
+.hero .logos{display:flex;gap:12px;align-items:center;margin-bottom:24px}
+.hero .logos img{height:52px;width:52px;border-radius:50%;background:#fff;padding:3px}
+.hero .logos .word{width:auto;border-radius:10px;padding:4px 10px}
+.hero h1{color:#fff;font-size:clamp(34px,4.4vw,56px);letter-spacing:-.02em}
+.hero h1 em{font-style:normal;color:#F3D08F}
+.hero .sub{font-size:18px;color:rgba(255,255,255,.88);margin:18px 0 0;max-width:640px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:20px 0 0;color:rgba(255,255,255,.78);font-size:14px}
+.hero .meta b{color:#fff}
+.team-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.team-chips span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 12px;font-size:13.5px}
+.team-chips b{color:#F3D08F;font-weight:600;margin-left:6px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 0}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font-weight:700;font-size:14.5px;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:#F3D08F;color:#3C2A0A}
+.btn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.3)}
+.btn.ghost:hover{background:rgba(255,255,255,.18)}
+.btn.out{background:#fff;color:var(--teal);border-color:var(--line)}
+.btn.out:hover{border-color:var(--green)}
+.btn.solid{background:var(--teal);color:#fff}
+.btn.sm{height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+.phones{display:flex;gap:14px;justify-content:center;align-items:flex-end}
+.phones figure{margin:0;text-align:center;color:rgba(255,255,255,.85);font-size:12.5px;font-weight:700;letter-spacing:.04em}
+.phones img{width:200px;border-radius:22px 22px 0 0;border:6px solid #0A2F2B;border-bottom:0;display:block;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);margin-top:8px}
+.phones figure:first-child img{width:180px}
+
+/* how-to strip + stats */
+.howto{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:26px}
+.howto div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--muted)}
+.howto b{display:block;color:var(--teal-d);font-size:15px;margin-bottom:2px}
+.howto i{font-style:normal;display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#fff;font-weight:800;font-size:12px;align-items:center;justify-content:center;margin-right:6px}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:12px}
+.stat{padding:16px 16px 14px}
+.stat .v{font:700 28px/1 var(--serif);color:var(--teal-d)}
+.stat .l{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.35}
+
+/* solution diagram */
+.flow{display:grid;grid-template-columns:1fr 70px 1.1fr 70px 1fr;align-items:stretch;margin-top:30px}
+.node{padding:20px;cursor:pointer;text-align:left;border:2px solid var(--line);background:#fff;border-radius:var(--r);box-shadow:var(--sh);transition:border-color .15s,transform .15s}
+.node:hover{transform:translateY(-2px)}
+.node.on{border-color:var(--teal)}
+.node .ic{font-size:26px} .node h3{margin-top:6px;font-size:19px} .node p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.node .who{margin-top:10px}
+.arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--gold);font-size:12px;font-weight:700;text-align:center;line-height:1.3}
+.arrow span{font-size:28px;line-height:1}
+.detail{margin-top:16px;padding:20px 24px;display:grid;grid-template-columns:1.3fr 1fr;gap:26px}
+.detail ul{list-style:none;padding:0!important;display:flex;flex-wrap:wrap;gap:8px}.detail li{margin:0!important;background:var(--mint);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;font-weight:600;color:var(--teal-d)}
+.detail ul{margin:10px 0 0;padding-left:20px} .detail li{margin:5px 0}
+.detail .side{border-left:1px solid var(--line);padding-left:24px;font-size:14px;color:var(--muted)}
+.detail .side b{color:var(--ink)}
+
+/* segmented switch */
+.seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-top:24px;box-shadow:var(--sh)}
+.seg button{border:0;background:none;padding:10px 18px;border-radius:10px;font-weight:700;color:var(--muted);cursor:pointer;font-size:15px}
+.seg button.on{background:var(--teal);color:#fff}
+.seg button.on.rep{background:var(--rep)}
+.jintro{margin-top:18px;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+.jintro p{margin:0;color:var(--teal-d);font-size:17px;font-weight:700}
+
+/* timeline */
+.tl{position:relative;margin-top:18px;overflow-x:auto;padding:8px 0}
+.tl-inner{position:relative;height:420px;margin:0 72px;min-width:900px}
+.tl-axis{position:absolute;left:-40px;right:-40px;top:206px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--gold),var(--green),var(--teal))}
+.tl-month{position:absolute;top:216px;font-size:12px;color:var(--muted);font-weight:800;letter-spacing:.08em;text-transform:uppercase;transform:translateX(-50%)}
+.tl-band{position:absolute;top:198px;height:20px;border-radius:10px 0 0 10px;background:rgba(185,130,46,.18);border:1px dashed var(--gold)}
+.tl-band span{position:absolute;top:-20px;left:8px;font-size:11.5px;font-weight:700;color:var(--gold);white-space:nowrap}
+.ms-dot{position:absolute;top:201px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#fff;border:3px solid var(--green);z-index:2}
+.ms-dot.rep{border-color:var(--rep)}.ms-dot.both{border-color:var(--teal)}
+.ms-dot.key{background:var(--gold)}
+.ms-stem{position:absolute;width:2px;margin-left:-1px;background:#C9D8D3}
+.ms{position:absolute;width:136px;margin-left:-68px;text-align:center;font-size:12px;line-height:1.35;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px;box-shadow:var(--sh);z-index:1}
+.ms b{display:block;color:var(--teal);font-size:11.5px;letter-spacing:.04em}
+.ms.rep{border-top:3px solid var(--rep)}.ms.cust{border-top:3px solid var(--cust)}.ms.both{border-top:3px solid var(--teal)}.ms.rep b{color:var(--rep)}
+.legend2{display:flex;gap:18px;flex-wrap:wrap;margin-top:20px;font-size:13.5px;font-weight:700;color:var(--muted)}.legend2 i{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid var(--cust);margin-right:6px;vertical-align:-1px}.legend2 i.rep{border-color:var(--rep)}.legend2 i.both{border-color:var(--teal)}.legend2 i.key{border-color:var(--gold);background:var(--gold)}
+.ph li.rep{border-left:4px solid var(--rep)}.ph li.cust{border-left:4px solid var(--cust)}.ph li.both{border-left:4px solid var(--teal)}
+.ms.key{border-color:#E6C68E;background:#FFFCF5}
+
+/* phases */
+.phases{display:grid;gap:12px;margin-top:16px}
+.ph{display:grid;grid-template-columns:92px 1fr;overflow:hidden}
+.ph .side{background:var(--teal);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:16px 8px}
+.ph .side .p{font:700 26px var(--serif)} .ph .side .c{font-size:11.5px;opacity:.85;text-align:center}
+.ph .body{padding:16px 22px}
+.ph .hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;cursor:pointer;border:0;background:none;width:100%;text-align:left;padding:0}
+.ph .hd h3{font-size:21px}
+.ph .hd .dates{color:var(--gold);font-weight:700;font-size:13.5px}
+.ph .hd .chev{margin-left:auto;color:var(--teal);font-size:13px;font-weight:700}
+.ph .sum{color:var(--muted);margin:6px 0 0}
+.ph .more{display:none;margin-top:12px}
+.ph.open .more{display:block}
+.ph ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px} .ph li{background:var(--mint);border:1px solid var(--line);border-radius:10px;padding:5px 11px;font-size:13.5px;font-weight:600;color:var(--teal-d)}
+.mix{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:12px;max-width:420px;background:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--mint);border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--teal);cursor:pointer;text-decoration:none}
+.chip:hover{border-color:var(--green)}
+.chip.doc{background:var(--gold-l);border-color:#EED9B0;color:#6B4A12}
+.sub-h{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.mini{max-height:220px;overflow:auto;border-top:1px solid var(--line)}
+.mini div{display:grid;grid-template-columns:70px 70px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.mini code{font:12px ui-monospace,Menlo,monospace;color:var(--muted)}
+
+/* documents */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}
+.tab{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer}
+.tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.docs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:18px}
+.doc{display:flex;flex-direction:column;overflow:hidden;transition:transform .15s,box-shadow .15s}
+.doc:hover{transform:translateY(-3px);box-shadow:0 18px 40px -18px rgba(10,40,35,.35)}
+.doc .th{aspect-ratio:3/2;background:#EEF3F1;overflow:hidden;cursor:pointer;position:relative;border:0;border-bottom:1px solid var(--line);padding:0;width:100%}
+.doc .th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.doc .th .app{position:absolute;left:10px;top:10px}
+.doc .th.figma{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1E1E1E,#3a3a3a);color:#fff;font:700 22px var(--serif);text-decoration:none}
+.doc .in{padding:16px 16px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.doc h3{font-size:18px}
+.doc .when{font-size:12.5px;color:var(--gold);font-weight:700}
+.doc p{margin:0;color:var(--muted);font-size:14px;flex:1}
+.doc .act{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
+/* payments */
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:28px}
+.pay .card{padding:24px}
+.pay h3{display:flex;align-items:center;gap:10px}
+.pay .dir{font-size:13px;color:var(--muted);margin-top:4px}
+.rules{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.rules td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.rules td:first-child{color:var(--muted);width:44%;padding-right:12px}
+.rules td b{color:var(--ink)}
+.wallets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.wallets span{border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-weight:700;font-size:13.5px;background:var(--mint);color:var(--teal)}
+.note{margin-top:14px;font-size:13.5px;color:var(--muted);background:var(--bg);border-radius:12px;padding:12px 14px}
+
+/* deck */
+.deck{margin-top:28px;display:grid;grid-template-columns:1fr 200px;gap:16px;align-items:start}
+.deck .stage{position:relative;border-radius:14px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:var(--sh)}
+.deck .stage img{width:100%;display:block;aspect-ratio:16/9;object-fit:contain;background:#fff}
+.deck .nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(7,63,57,.75);color:#fff;font-size:22px;cursor:pointer}
+.deck .nav.l{left:12px}.deck .nav.r{right:12px}
+.deck .count{position:absolute;right:12px;bottom:12px;background:rgba(7,63,57,.8);color:#fff;font-size:12px;padding:4px 10px;border-radius:999px}
+.deck .strip{display:grid;gap:8px;max-height:520px;overflow:auto;padding-right:4px}
+.deck .strip img{width:100%;border-radius:8px;border:2px solid transparent;cursor:pointer;display:block}
+.deck .strip img.on{border-color:var(--gold)}
+
+/* research, findings, gallery */
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:18px}
+.rc{padding:18px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit}
+.rc .k{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--green)}
+.rc h3{font-size:17.5px} .rc p{margin:0;color:var(--muted);font-size:14px;flex:1}
+.rc .foot{font-size:12.5px;color:var(--gold);font-weight:700;text-align:right}
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:26px}
+.fact{padding:18px} .fact .v{font:700 32px/1 var(--serif);color:var(--green)} .fact .l{margin-top:8px;color:var(--muted);font-size:14px}
+.fact .so{margin-top:8px;font-size:13px;color:var(--teal);font-weight:600}
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.fig{overflow:hidden;cursor:zoom-in;margin:0}
+.fig img{width:100%;display:block}
+.fig .cap{padding:10px 14px;font-size:13.5px;color:var(--muted);border-top:1px solid var(--line)}
+.fig .cap b{color:var(--ink)}
+.gal{columns:4 230px;column-gap:16px;margin-top:18px}
+.gal .fig{break-inside:avoid;margin-bottom:16px}
+
+/* tables */
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:24px}
+.search{flex:1;min-width:220px;height:40px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:#fff}
+.search:focus{outline:2px solid var(--green);border-color:transparent}
+.tbl{margin-top:14px;max-height:560px;overflow:auto}
+table.data{width:100%;border-collapse:collapse;font-size:14px}
+.data th{position:sticky;top:0;background:#EEF4F1;text-align:left;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal);padding:10px 12px;border-bottom:1px solid var(--line);z-index:1}
+.data td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.data td b,.data td code{white-space:nowrap}
+.data tr:hover td{background:#FAFCFB}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--mint);color:var(--teal);white-space:nowrap}
+.count{color:var(--muted);font-size:13px;margin-top:8px}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+.mem{padding:22px}
+.mem .av{width:54px;height:54px;border-radius:50%;background:linear-gradient(150deg,var(--teal),var(--green));color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px var(--serif)}
+.mem h3{margin-top:14px} .mem .id{color:var(--gold);font-weight:700;font-size:13px} .mem p{color:var(--muted);font-size:14px;margin:10px 0 0}
+.moments{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.moments .fig img{aspect-ratio:4/3;object-fit:cover}
+.partners{display:flex;gap:14px;align-items:center}
+.partners img{height:52px}
+footer{margin-top:70px;background:var(--teal-d);color:rgba(255,255,255,.75);padding:34px 0;font-size:13.5px}
+footer b{color:#fff}
+.lockpill{position:absolute;right:10px;top:10px;background:#073F39;color:#fff;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px}.lockpill.inline{position:static;background:var(--gold-l);color:#6B4A12;display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:10px;font-size:12.5px}
+.lockbox{margin-top:18px;padding:12px 14px;border-radius:12px;background:var(--gold-l);color:#6B4A12;font-weight:700;font-size:14px}
+.totop{position:fixed;right:20px;bottom:20px;width:44px;height:44px;border-radius:50%;border:0;background:var(--teal);color:#fff;font-size:20px;cursor:pointer;box-shadow:var(--sh);opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.totop.on{opacity:1;pointer-events:auto}
+
+/* document viewer: summary on the left, the PDF on the right */
+.modal{position:fixed;inset:0;background:rgba(5,25,22,.72);display:none;z-index:100;padding:20px}
+.modal.on{display:flex}
+.modal .box{margin:auto;width:min(1320px,100%);height:min(94vh,100%);background:#fff;border-radius:16px;display:grid;grid-template-columns:330px 1fr;overflow:hidden}
+.modal aside{padding:22px;overflow:auto;border-right:1px solid var(--line);background:#FAFCFB}
+.modal aside h3{font-size:22px;margin-top:10px}
+.modal aside .when{color:var(--gold);font-weight:700;font-size:13px;margin-top:6px}
+.modal aside p{color:var(--muted);font-size:14.5px}
+.modal aside ul{list-style:none;padding:0;font-size:14px;margin:6px 0 0} .modal aside li{margin:6px 0;padding:7px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;font-weight:600}
+.modal aside .acts{display:grid;gap:8px;margin-top:18px}
+.modal .viewer{display:flex;flex-direction:column;min-width:0}
+.modal .bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.modal .x{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer}
+.modal iframe{flex:1;border:0;width:100%}
+.lb{position:fixed;inset:0;background:rgba(5,25,22,.9);display:none;z-index:110;align-items:center;justify-content:center;flex-direction:column;padding:24px;cursor:zoom-out}
+.lb.on{display:flex}
+.lb img{max-width:96vw;max-height:82vh;border-radius:10px;background:#fff}
+.lb .cap{color:#fff;margin-top:12px;font-size:15px;text-align:center;max-width:900px}
+
+@media (max-width:960px){
+  .hero .grid{grid-template-columns:1fr}.phones{display:none}
+  .howto{grid-template-columns:1fr 1fr}.stats{grid-template-columns:repeat(3,1fr)}.fgrid{grid-template-columns:repeat(2,1fr)}
+  .flow{grid-template-columns:1fr}.arrow{padding:8px 0}.arrow span{transform:rotate(90deg)}
+  .detail,.pay,.figs{grid-template-columns:1fr}.detail .side{border-left:0;padding-left:0}
+  .team{grid-template-columns:1fr}.moments{grid-template-columns:repeat(2,1fr)}
+  .deck{grid-template-columns:1fr}.deck .strip{grid-template-columns:repeat(4,1fr);max-height:none}
+  .modal .box{grid-template-columns:1fr;grid-template-rows:auto 1fr}.modal aside{max-height:34vh}
+}
+@media print{nav.top,.modal,.lb,.btns,.totop{display:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="top"><div class="wrap">
+  <a class="brand" href="#top"><img src="moments/logo_raf_mark.png" alt="">Zarai Mandi · FYP-I</a>
+  <div class="links">
+    <a href="#solution">The solution</a><a href="#journeys">Journeys</a><a href="#documents">Documents</a><a href="#payments">Payments</a>
+    <a href="#deck">Defence deck</a><a href="#research">Research</a><a href="#findings">Findings</a><a href="#gallery">Screens</a>
+    <a href="#worklog">Work log</a><a href="#commits">Commits</a><a href="#team">Team</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap grid">
+  <div style="padding-bottom:54px">
+    <div class="logos">
+      <img src="moments/logo_fast_nu.png" alt="FAST NUCES">
+      <img src="moments/logo_zarai_mandi.png" alt="Zarai Mandi">
+      <img class="word" src="moments/logo_raf_wordmark.png" alt="Regenerative Agriculture Framework">
+    </div>
+    <div class="kicker" style="color:#F3D08F">Final Year Project · FYP-I · BS Computer Science · FAST NUCES Karachi</div>
+    <h1>Regenerative Agriculture Framework using <em>AI-enabled</em> Techniques</h1>
+    <p class="sub"><b>Rep App</b> → <b>Admin approval</b> → <b>Customer App</b><br>Mandi rates, from the field to the phone. Urdu · English · voice.</p>
+    <div class="meta"><span><b>13 Jul – 30 Nov 2026</b></span><span>Industry partner <b>Zarai Mandi / PAR</b></span><span>Supervisor <b>Dr. Muhammad Farrukh Shahid</b></span></div>
+    <div class="team-chips"><span>Muhammad Zohib<b>23K-0602</b></span><span>Syed Muhammad Rayyan<b>23K-0624</b></span><span>Syed Ali Haider Baqri<b>23K-0848</b></span></div>
+    <div class="btns">
+      <a class="btn pri" href="https://zmcustomerfacealpha.vercel.app" target="_blank" rel="noopener">▶ Live Customer App</a>
+      <a class="btn ghost" href="https://zmcustomerfacealpha.vercel.app/rep.html" target="_blank" rel="noopener">▶ Live Rep App</a>
+      <a class="btn ghost" href="https://zmcustomerfacealpha.vercel.app/admin" target="_blank" rel="noopener">▶ Admin panel</a>
+      <a class="btn ghost" href="#documents">All documents</a>
+    </div>
+  </div>
+  <div class="phones">
+    <figure>REP APP<img src="screens/rep_home.jpg" alt="Rep App: Today screen"></figure>
+    <figure>CUSTOMER APP<img src="screens/live_customer_app.jpg" alt="Customer App" style="object-fit:cover;object-position:center;aspect-ratio:9/16"></figure>
+  </div>
+</div></header>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+</div>
+
+<!-- SOLUTION -->
+<section id="solution"><div class="wrap">
+  <div class="kicker">The solution</div>
+  <h2>One system, three parts</h2>
+  <span class="hint">👆 Click a box</span>
+  <div class="flow" id="flow"></div>
+  <div class="card detail" id="flowDetail"></div>
+</div></section>
+
+<!-- JOURNEYS -->
+<section id="journeys"><div class="wrap">
+  <div class="kicker">The journey</div>
+  <h2>One project, 20 weeks</h2>
+  <div class="legend2"><span><i class="cust"></i>Customer App</span><span><i class="rep"></i>Rep App</span><span><i class="both"></i>Both</span><span><i class="intern"></i>Internship</span><span><i class="key"></i>Big milestone</span></div>
+  <div class="tl"><div class="tl-inner" id="tl"></div></div>
+  <h3 style="margin-top:22px;font-size:22px">P0 – P9</h3>
+  <div class="phases" id="phaseList"></div>
+</div></section>
+
+<!-- DOCUMENTS -->
+<section id="documents"><div class="wrap">
+  <div class="kicker">Document library</div>
+  <h2>Document library</h2>
+<span class="hint">📄 Click a cover for a summary + the PDF</span>
+  <div class="filters" id="docTabs"></div>
+  <div class="docs" id="docGrid"></div>
+</div></section>
+
+<!-- PAYMENTS -->
+<section id="payments"><div class="wrap">
+  <div class="kicker">Payments &amp; HR policy</div>
+  <h2>Money in, money out</h2>
+  <div class="pay" id="pay"></div>
+</div></section>
+
+<!-- DECK -->
+<section id="deck"><div class="wrap">
+  <div class="kicker">Proposal defence</div>
+  <h2>Proposal defence deck</h2>
+<span class="hint">← → to browse</span>
+  <div class="deck">
+    <div class="stage"><img id="slideImg" alt="Slide"><button class="nav l" id="prev" aria-label="Previous slide">‹</button><button class="nav r" id="next" aria-label="Next slide">›</button><span class="count" id="slideCount"></span></div>
+    <div class="strip" id="strip"></div>
+  </div>
+</div></section>
+
+<!-- RESEARCH -->
+<section id="research"><div class="wrap">
+  <div class="kicker">Research artefacts</div>
+  <h2>Research behind the screens</h2>
+<span class="hint">↗ Each opens in a new tab</span>
+  <div class="filters" id="resTabs"></div>
+  <div class="rgrid" id="resGrid"></div>
+</div></section>
+
+<!-- FINDINGS -->
+<section id="findings"><div class="wrap">
+  <div class="kicker">What the evidence said</div>
+  <h2>Finding → design decision</h2>
+  <div class="fgrid" id="facts"></div>
+  <div class="figs" id="findFigs"></div>
+</div></section>
+
+<!-- GALLERY -->
+<section id="gallery"><div class="wrap">
+  <div class="kicker">Screens &amp; diagrams</div>
+  <h2>Screens &amp; diagrams</h2>
+<span class="hint">🔍 Click to enlarge · rep details blurred</span>
+  <div class="filters" id="galTabs"></div>
+  <div class="gal" id="gal"></div>
+</div></section>
+
+<!-- WORK LOG -->
+<section id="worklog"><div class="wrap">
+  <div class="kicker">Work log · outside git</div>
+  <h2>70 tasks outside git</h2>
+  <div class="tools"><input class="search" id="wSearch" placeholder="Search the work log, e.g. “rep”, “UAT”, “pricing”…"></div>
+  <div class="filters" id="wTabs" style="margin-top:12px"></div>
+  <div class="card tbl"><table class="data"><thead><tr><th style="width:74px">ID</th><th style="width:112px">Date</th><th style="width:110px">App</th><th style="width:90px">Type</th><th>Work done</th></tr></thead><tbody id="wBody"></tbody></table></div>
+  <div class="count" id="wCount"></div>
+</div></section>
+
+<!-- COMMITS -->
+<section id="commits"><div class="wrap">
+  <div class="kicker">Commit explorer</div>
+  <h2>181 commits · 2 repos</h2>
+  <div class="tools"><input class="search" id="cSearch" placeholder="Search commit messages, e.g. “voice”, “rep”, “map”…"></div>
+  <div class="filters" id="cTabs" style="margin-top:12px"></div>
+  <div class="card tbl"><table class="data"><thead><tr><th style="width:112px">Date</th><th style="width:150px">Repository</th><th style="width:84px">Commit</th><th style="width:100px">Type</th><th>Message</th></tr></thead><tbody id="cBody"></tbody></table></div>
+  <div class="count" id="cCount"></div>
+</div></section>
+
+<!-- TEAM -->
+<section id="team"><div class="wrap">
+  <div class="kicker">People</div>
+  <h2>Team &amp; partners</h2>
+  <div class="team">
+    <div class="card mem"><div class="av">MZ</div><h3>Muhammad Zohib</h3><div class="id">23K-0602 · Group leader</div><p>Customer App · research · journeys · prototype</p></div>
+    <div class="card mem"><div class="av">SR</div><h3>Syed Muhammad Rayyan</h3><div class="id">23K-0624 · Data, catalogue &amp; API</div><p>Data · API · ZM Database · Rep App</p></div>
+    <div class="card mem"><div class="av">AH</div><h3>Syed Ali Haider Baqri</h3><div class="id">23K-0848 · Research, quality &amp; voice</div><p>Competitors · testing · voice / TTS</p></div>
+  </div>
+  <div class="card pad" style="margin-top:16px;display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:260px"><h3 style="font-size:18px">Supervisor · Dr. Muhammad Farrukh Shahid</h3><p style="margin:6px 0 0;color:var(--muted)">Partner: Zarai Mandi / PAR · MoU with FAST-NUCES</p></div>
+    <div class="partners"><img src="moments/logo_fast_nu.png" alt="FAST NUCES"><img src="moments/logo_zarai_mandi.png" alt="Zarai Mandi"><img src="moments/logo_raf_mark.png" alt="Project mark"></div>
+  </div>
+  <div class="moments" id="moments"></div>
+</div></section>
+
+<footer><div class="wrap"><b>Zarai Mandi V1 · FYP-I</b> · FAST NUCES Karachi · Jul – Nov 2026</div></footer>
+<button class="totop" id="totop" aria-label="Back to top">↑</button>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box">
+  <aside id="mSide"></aside>
+  <div class="viewer"><div class="bar"><span id="mBar"></span><button class="x" id="mClose" aria-label="Close">×</button></div><iframe id="mFrame" title="Document viewer"></iframe></div>
+</div></div>
+<div class="lb" id="lb"><img id="lbImg" alt=""><div class="cap" id="lbCap"></div></div>
+
+<script type="application/json" id="data">{"commits": [{"d": "2026-08-24", "h": "2f5985f", "m": "feat: home screen changes", "r": "ZM_Revamping"}, {"d": "2026-08-29", "h": "96f472d", "m": "Update ZM App Prototype: Onboarding flow, rate card translations, subscription tiers, and UI fixes", "r": "ZM_Revamping"}, {"d": "2026-09-01", "h": "944a1d4", "m": "feat: link customer face to onboarding", "r": "ZM_Revamping"}, {"d": "2026-09-02", "h": "08cbfc7", "m": "feat: refine onboarding flow and profile", "r": "ZM_Revamping"}, {"d": "2026-09-03", "h": "b2237b7", "m": "feat: altered video section", "r": "ZM_Revamping"}, {"d": "2026-09-03", "h": "8f7c2eb", "m": "Update Zarai Mandi app with updated reels comments, subscription gate, and vercel config", "r": "ZM_Revamping"}, {"d": "2026-09-03", "h": "3bd9126", "m": "Add root vercel.json for automatic build", "r": "ZM_Revamping"}, {"d": "2026-09-04", "h": "05e9430", "m": "Remove node_modules", "r": "ZM_Revamping"}, {"d": "2026-09-04", "h": "a217fea", "m": "fix: comments section", "r": "ZM_Revamping"}, {"d": "2026-09-04", "h": "6f94d03", "m": "Remove historical data notice modal from market prices screen", "r": "ZM_Revamping"}, {"d": "2026-09-08", "h": "47c1965", "m": "fix: visuals", "r": "ZM_Revamping"}, {"d": "2026-09-08", "h": "57e8c84", "m": "add trends in table", "r": "ZM_Revamping"}, {"d": "2026-09-08", "h": "c3a6977", "m": "add: graphs", "r": "ZM_Revamping"}, {"d": "2026-09-09", "h": "80ee131", "m": "fix: table", "r": "ZM_Revamping"}, {"d": "2026-09-09", "h": "9d8cc0c", "m": "fix: graphs in table", "r": "ZM_Revamping"}, {"d": "2026-09-09", "h": "e1d2d39", "m": "fix: table size", "r": "ZM_Revamping"}, {"d": "2026-09-09", "h": "1a28ee8", "m": "LOCATION BASED DESIGN MODS", "r": "ZM_Revamping"}, {"d": "2026-09-09", "h": "4045e71", "m": "Changed cards background images", "r": "ZM_Revamping"}, {"d": "2026-09-10", "h": "4e797c7", "m": "URDU AND LOCATIONAL UPDATES", "r": "ZM_Revamping"}, {"d": "2026-09-10", "h": "4e52718", "m": "fix: homescreen", "r": "ZM_Revamping"}, {"d": "2026-09-10", "h": "5aef727", "m": "fix: tables row on 3rd screen", "r": "ZM_Revamping"}, {"d": "2026-09-10", "h": "9fab735", "m": "BUTTON LAYOUT AND TBALE CHANGES", "r": "ZM_Revamping"}, {"d": "2026-09-10", "h": "6ed722b", "m": "fix: location filters", "r": "ZM_Revamping"}, {"d": "2026-09-10", "h": "abd3f47", "m": "fix: voice and added delay", "r": "ZM_Revamping"}, {"d": "2026-09-11", "h": "37e3f4e", "m": "fix: subscribe issues", "r": "ZM_Revamping"}, {"d": "2026-09-11", "h": "11e60ea", "m": "fix: subscribe issues", "r": "ZM_Revamping"}, {"d": "2026-09-11", "h": "efc7a4e", "m": "voice changes", "r": "ZM_Revamping"}, {"d": "2026-09-11", "h": "89a6b92", "m": "feat: custom mandi map pins, ripple animation, unified table scroll, brown arrival graph, floating map modal, and navbar icon centering", "r": "ZM_Revamping"}, {"d": "2026-09-15", "h": "c608a04", "m": "feat: add unified multi-service startup, urdu-tts backend integration, and launchers", "r": "ZM_Revamping"}, {"d": "2026-09-15", "h": "cdf3c7f", "m": "feat: complete 40k real commodity data integration, binance-style trend charts, full 31-day history, and navigation crash fixes", "r": "ZM_Revamping"}, {"d": "2026-09-15", "h": "0ffe2c2", "m": "perf: implement pre-indexed lookups and memoization for zero-lag instant screen navigation across all 40k records", "r": "ZM_Revamping"}, {"d": "2026-09-16", "h": "af4e371", "m": "fix: data integration", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "051c953", "m": "Revamp Screen 2 & 3: single national by-product cards, dynamic attributes, date header, and location filter", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "43c1833", "m": "Fix Screen 2 2-line date badge, Screen 3 MultiLocSheet, and vertical category resolution", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "3dc0ef8", "m": "Implement Zarai Mandi Mandatory & Optional Attributes Policy, strict calculation filtering, and on- scroll animated counters", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "981eecb", "m": "Optimize ByProductNationalCard size to compact layout, enlarge crop icons, and refine real data calculations", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "b622c29", "m": "Update ByProduct cards to 2-column grid layout with static prices and animated markets count only", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "5f7d802", "m": "Position special attribute on top of rate count, enlarge crop icons, support dashed defaults and dynamic recalculation in Screen 3", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "4e14744", "m": "Fix Screen 3 white screen by wiring initialMoisture and attrMoisture state in ProductRatesScreen", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "dbb7e3d", "m": "Fix screen transition between 2nd and 3rd screen with full parameter and state binding", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "2f1fb27", "m": "Revamp by-product cards to white background, high contrast green/black fonts, Bags unit, and Locations label", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "3e17f08", "m": "Revamp by-product cards with larger readable sizing, full Bags text without truncation, count only for Locations, white background with subtle concentric rings motif, and large crop illustrations", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "c2ca1bd", "m": "Show by-product cards in 2x2 grid form fitting 4 cards on screen at once with clear Bags display and count-only locations", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "16adc75", "m": "Increase ByProduct card size and pill gaps, enlarge crop icons, and make 6-attribute options in Screen 3 collapsible by default", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "52c61af", "m": "Fix inline graph horizontal scroll, match card design, and compact trends filters with quarterly weekly breakdown", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "32b7c94", "m": "Purge MT units, lock in-table graph from horizontal scroll, and ensure consistent byproduct arrivals", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "eda3094", "m": "Make Screen 3 dynamically responsive to date and attribute changes with Excel data", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "f3ce67e", "m": "Synchronize date filtering and card stats across Screen 2 and Screen 3 with interactive date picker", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "0e97750", "m": "Show Mandi-District-Province triad in revolving strip and expose Rate Type in collapsed attributes bar", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "6aadd7a", "m": "Slow down revolving strip animation to 50s for comfortable readability", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "5587c56", "m": "Make Rate Type button match attribute buttons and remove duplicated rate type from expanded specs grid", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "6b9c16f", "m": "Fix arrow placement and row alignments in upper view of Screen 3", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "7d3a4cf", "m": "Align 50/50 attribute columns and update revolving strip scope behavior for Pakistan and Mandi", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "2494e08", "m": "Update attributes layout with variety below spec and quality/condition on top, remove redundant total bags text", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "b759a1e", "m": "Move special attribute to tile 4, move locations below total arrival, remove +rates badge, full width title", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "425aa32", "m": "Keep locations as separate tile below total arrival, remove market text and spec text", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "12fb8b9", "m": "Ensure consistent card sizes, fixed tile heights, and eliminate awkward vertical spaces", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "8dab1c4", "m": "Fix Total Arrival and Type button spacing and vertical alignment", "r": "ZM_Revamping"}, {"d": "2026-09-17", "h": "9863290", "m": "Add cleaned Zarai Mandi app (traced from source, unused files pruned)", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-17", "h": "5c64b1a", "m": "Add Postgres market API and wire real commodity data into the app", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "7040005", "m": "Add moisture and origin columns to 3rd screen tables, dynamic trend calculations, single-select location filter, and realistic timestamps", "r": "ZM_Revamping"}, {"d": "2026-09-18", "h": "17b420b", "m": "Fix inline mandi price/arrival graphs with real DB records, fix Popcorn and historical date fallback, and restore Wheat byproduct arrivals", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "3fed163", "m": "Fix arrival and unit columns, herbal data matching, card line wrapping, and overview card units", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "d7b4bb1", "m": "Enhance location filter: single selection, default All Pakistan, and dynamic revolving strip with mandi triad", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "caf4686", "m": "Enlarge by-product icons and optimize badge motif centering on Screen 2 cards", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "76aa1cc", "m": "Fix by-product icon mappings for Cotton, Sesame, Maize and all commodities, and enlarge card icons", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "8e25356", "m": "feat: enhance screen 2 timestamp, screen 3 table columns, expanded map mandi sidebar, and professional financial trends graphs", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-18", "h": "35b2808", "m": "fix(trends): remove duplicate top timeframe dropdown, show pure percentage format without negative/positive signs or extra values, and sync selected rate type from card/overview", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "2ca7eba", "m": "Fix table row expand default orientation to portrait, expand button default to landscape, and fix graph dimensions in portrait table view", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "296325e", "m": "Keep landscape orientation on row click if already expanded, place price/arrival switchers above granularity filters, and add granularity filters to trends arrival card", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "c33b797", "m": "Enhance byproduct card market coverage badge with active mandis count and CTA to explore detailed rates", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "30f8ad8", "m": "Refine byproduct card market coverage cell to clean non-redundant modern design with live pulse indicator", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "6b1486d", "m": "Add chevron arrow indicator beside Active locations to show clickability", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "6eb2389", "m": "fix: special attribute", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "f1df00f", "m": "chore: add root .gitignore and remove unused typo assets", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "f91a770", "m": "fix: graphs", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-24", "h": "293da6d", "m": "fix: filters", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-25", "h": "f4d2011", "m": "fix: scroll", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-25", "h": "419d129", "m": "fix: subscriptions", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-25", "h": "27a035d", "m": "feat: add compare screen functionality, device preview, and comparison API", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-25", "h": "27bf4a2", "m": "fix: by-products card on 2nd screen", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-25", "h": "17fe69e", "m": "feat: enhance graph axes visibility, date ticker, rounded strip, and byproduct naming", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "80fd6d3", "m": "fix(charts): remove right-side Y-axis, enlarge wave curves, and default table row graph to portrait with expand toggle", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "a23c920", "m": "Enhance graph UI, compare layout, rate type chips animation and color palette", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "2b351df", "m": "Apply authentic agricultural color scheme and robust benchmark rate fallback", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "979bafa", "m": "Update rate header layout: remove large price line, move trend pct beside commodity name, and place period stats below", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "88f0b0f", "m": "Position trend pct at extreme right, format full date without day of week, and display /40Kg in period stat cards", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "380adfc", "m": "Align Arrival Trends view layout and card styling consistently with Price Trends", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "4d6ac22", "m": "Add realistic candlestick chart with min-max wicks and single toggle button", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "5516f9c", "m": "Fix timeframe dropdown horizontal overflow by aligning right and preventing container overflow", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "a8ca4cf", "m": "Hide All option in rate filter for single graph view, show in compare mode", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-28", "h": "8307e8a", "m": "Fix Arrival Trends bags label positioning and synchronize data between Screen 2 cards, Product Rates overview, and trends section", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-29", "h": "e4f06c7", "m": "feat(backend): add 1-year commodity prices dataset, support configurable SQLITE_PATH, and enhance SQLite ETL with location fill validation and atomic swap", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-09-29", "h": "0f789e4", "m": "Align rates and arrivals across By-Products, Overview, Trends, and Mandi graph views", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-01", "h": "a1c53cc", "m": "Fix mandiLocation import errors, update ZaraiMandiMap types, and add modular product rates components", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-01", "h": "57368f5", "m": "Fix imports and type definitions for MandiDetailSheet and ZaraiMandiMap", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-01", "h": "99a0289", "m": "Update product rates attributes positioning, refactor Zarai Reels (tabs, export, UI cleanup), and update attribute labeling", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-01", "h": "d9b6508", "m": "feat: add 1D trends filter, station-wise arrival breakdown, product rates enhancements, and map updates", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-02", "h": "c8ab904", "m": "Fix responsive dimensions, navbar scroll clearance, date calendar portal, and subtitle formatting", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-02", "h": "600c3d5", "m": "fix(map): ensure filter rail labels and values are fully visible without truncation", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-02", "h": "e8fb83e", "m": "fix: update new/old attribute label to Crop and refine byproduct attribute mappings", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-02", "h": "bb27104", "m": "feat(product-rates): refine trends chart y-axis, 1D view, table rate filter, and quality column", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-02", "h": "342d8c7", "m": "fix(reels, dev): update reels layout, compare styles, and server watch scripts", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-02", "h": "90e6df0", "m": "Keep by-product name visible and blur only metrics section on no-data cards", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-05", "h": "0e17267", "m": "feat(account): extract and modularize AccountCenter component and update HomeScreen", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-09", "h": "217365c", "m": "feat: unify by-product names and attributes, add tester screens, Urdu and icon fixes", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-09", "h": "2d91f6e", "m": "feat(map): add road routing, drive time estimation and straight-line fallback", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-09", "h": "c96d275", "m": "feat: year of market data, card rate/attribute filters, consistent rates across screens", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-15", "h": "2639722", "m": "fix(customer-face): preserve location scope for favorited byproducts", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-15", "h": "7c07f6b", "m": "feat(home): add dual home screen experience with variant switch, 3D carousel, and product rail", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-15", "h": "060b24a", "m": "feat: vertical rate counts API, FavoriteCardsRow component, product rates filter & location refinements", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-15", "h": "65933ae", "m": "refactor(app): modularize HomeScreen, Billing, CompleteProfile and Onboarding flows", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-15", "h": "e3a6809", "m": "refactor(onboarding): streamline onboarding flow, add dedicated i18n, archive unused steps", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "9d008fb", "m": "feat(byproducts): add sidebar filter tester variant and extract rateAttributeCards hook", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "a462e79", "m": "fix(rates,map,home): map detail sheet header cut, neutral rate column button, shorter empty message, remove favorites see all", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "b7f9fe4", "m": "Update Urdu price formatting", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "4cb06f8", "m": "Urdu fixes", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "440cbc9", "m": "fix: home screen search bar", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "b52d032", "m": "fix: product rates screen filter", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "8283ad2", "m": "fix: remove compare and minor changes", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "b7b39d2", "m": "feat: account pages, legal & account deletion, modal complete profile, Vercel-ready API", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-16", "h": "c72e7e2", "m": "deploy: Vercel projects for app and API (final-yappers)", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-19", "h": "c00b495", "m": "feat: fertilizer brands, Settings/Entertainment nav, chart and filter fixes, safe deploy", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-19", "h": "fd069e9", "m": "fix: nine rate types, Settings tab no longer reopens, orange company, consistent nav", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-19", "h": "2cad2b1", "m": "feat(filters): explain when an attribute has one value for the rate and day", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-19", "h": "eabe0e8", "m": "fix(account): legal pages open at section 1 without the summary; drop attribute-sheet note", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-21", "h": "7954758", "m": "feat(voice): Urdu voice from a pre-made Uzma voice pack, played in the browser", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-21", "h": "c2c7e43", "m": "chore: clean the repo of unused code, files and dependencies", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-21", "h": "4277316", "m": "fix(voice): retry the voice pack list once and let phones cache clips", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-21", "h": "a76862b", "m": "fix: voice can be switched on in Urdu, plays in silent mode; hide testing controls", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-21", "h": "114fa61", "m": "perf: voice never stalls behind images; shrink app images 38.9 MB -> 4.5 MB", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-21", "h": "d833568", "m": "fix: filter sidebar is the default by-product screen; nothing covers its Filters button", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-26", "h": "b1f4eb3", "m": "fix: Urdu voice for mandi rows, search hints from bought products, consistent expand icon, arrival units", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-26", "h": "b30b1ed", "m": "fix(tables): Urdu tables read right to left; compact rows; bag size in the header", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "da9dfb6", "m": "feat: UAT feedback round — favourites, star, filters, back button, price position, swipe hint", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "586862f", "m": "fix: Urdu numbers first, map labels/buttons/font, solid filter bar, swipe-back hint, rank text", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "bac37d8", "m": "refactor: one by-product screen and one Home; full names everywhere; short price rank", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "2eeecd7", "m": "feat: friendlier favourites empty state, rate-only filter hint, bilingual search", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "142ee17", "m": "chore(home): hide the Browse products button in the favourites empty state", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "6e6b01e", "m": "chore(home): remove the commented-out Browse products button", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-27", "h": "c3e0609", "m": "fix: no font swaps, layout jumps or flashes on first open", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-28", "h": "21da4fb", "m": "feat: district/province filtering, fertilizer company filter, consistent card numbers", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-28", "h": "ae52640", "m": "fix(fertilizer): drop 'Pvt.' cleanly from company names", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-28", "h": "a9b5d6b", "m": "Fixed the Price Overview card to reflect the selected location filter and implemented additional UI improvements.", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-10-28", "h": "64df4f4", "m": "fix(product-rates): align no-data message spacing and layout between overview card and table section", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-03", "h": "9fe6084", "m": "fix: UAT feedback round - plan picker, profile name, wallet field, counts, word splits", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-03", "h": "f8f8739", "m": "docs: add UAT feedback workbook with replies, remove replies text file", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-05", "h": "2b56020", "m": "fix(api): hide price rows with no station from rate lists", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-10", "h": "a335196", "m": "feat: every product sold on its own at PKR 2,000; Livestock removed", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-11", "h": "d2d5270", "m": "feat(icons): new PNG product icons on Home, All Products and Complete Profile", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-12", "h": "3bdfa88", "m": "feat: Edible Oils group (Mustard + each oil), Fruits and Vegetables moved up", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "a78f0d5", "m": "feat: Paddy Process filter, clean moisture data, hide empty rate cards", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "2fcf158", "m": "feat: first-visit app tour (English/Urdu), replay from Settings; Crops group renamed Grains (اناج)", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "9572b54", "m": "feat: app tour walks through every screen (profile, View All, product, rates, trends, videos, account) and returns Home", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "69ecda8", "m": "feat: per-screen tips — each screen shows its own short tour the first time it opens; Settings > App Tour shows them again", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "32b2a57", "m": "feat: screen tips show all of a screen's parts at once with labels, one 'Got it' per screen", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "7d023fe", "m": "feat: opt-in step-by-step tutorial — asks once, then walks every button and filter on each screen with try-it steps", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "705e9c2", "m": "feat: tutorial opens each screen with a numbered overview — tap any part to learn it, or choose step- by-step guidance", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "315ab39", "m": "feat: per-product free trial from View All, Back returns to View All, paddy moisture in 4 bands", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "f3f5bd8", "m": "feat: Account → Subscriptions shows free trials — trials left, each product's trial (active with time left, or used), link to try another", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-13", "h": "cb75852", "m": "feat: tutorial trimmed to the main path — Home (products, favourites, menu bar) → product cards → rates, 11 steps; other screens left to explore", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-16", "h": "01c8292", "m": "feat: products from the final pricing sheet; Agri-Inputs; fertilizer cards show type (company)", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-18", "h": "54733a5", "m": "feat: agri-input bag icons, Grains order, Gourd icon, one-line Home names", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-18", "h": "2bc9ea9", "m": "feat: product cards screen header shows the product's new PNG icon", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-20", "h": "55a7f21", "m": "feat: Dried Apricot and Coconut icons; plan step uses the new product icons", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-20", "h": "13c7088", "m": "feat: landscape mandi sheet, two-line product names, simpler Complete Profile header", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-27", "h": "0ecc4eb", "m": "feat: Pear product icon", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-27", "h": "c5e7e3a", "m": "feat: Soyabean, Broccoli, Onion and Rocket Seed icons; updated Grapes icon", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-27", "h": "7399acf", "m": "feat: new P4 rep app at /rep.html, linked to the customer app's sign-up", "r": "ZM-CLEAN-BBUILD", "rep": 1}, {"d": "2026-11-27", "h": "e2d44f1", "m": "fix(deploy): live check reads every script the page loads (two-page build splits the API address into a shared chunk)", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-27", "h": "88441dd", "m": "feat: Become a Representative can open the rep app now, skipping the rep sign-up", "r": "ZM-CLEAN-BBUILD", "rep": 1}, {"d": "2026-11-29", "h": "edef712", "m": "docs: FYP-I documents (final report, SRS, SDS, templates and diagrams) in fyp/", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-30", "h": "ba7b516", "m": "fix(api): say which database setting was used and why it failed", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-30", "h": "cf36acb", "m": "docs: journey log and tracker say 'first internship term (3 Aug – 26 Sep)'", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-30", "h": "f06a831", "m": "feat: backend served from the app project at /api on its Supabase database", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-30", "h": "dc22160", "m": "feat: backend deployable on Vercel; rep-sent rates show live on the customer rates screen", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-30", "h": "ec634b1", "m": "feat: integrate accounts and rep PostgreSQL backend with frontend fallback", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-11-30", "h": "d1715d6", "m": "docs: development journey log and tracker (team version) in fyp/", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-12-01", "h": "5aaf4a0", "m": "chore: keep the local admin login file out of Git", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-12-01", "h": "2e537cf", "m": "feat: admin panel and one Postgres database — rep rates wait for approval, then reach every customer view", "r": "ZM-CLEAN-BBUILD"}, {"d": "2026-12-02", "h": "fa05160", "m": "fix(admin): rates come only from the rep app — 'Add a rate' becomes 'Live rates'", "r": "ZM-CLEAN-BBUILD"}], "work": [{"id": "W-001", "d": "2026-07-13", "t": "Meeting", "w": "Project kick-off at the PAR office with PAR (founder, COO), Zarai Mandi (Abdul Rafay) and Sir Farrukh: PAR's data and business model, build on the existing platform, joint work with Habib University; NDA, MoU and BRD to follow", "app": "both"}, {"id": "W-002", "d": "2026-07-27", "t": "Research", "w": "All Zarai Mandi data sources consolidated into one internal website", "app": "both"}, {"id": "W-003", "d": "2026-07-27", "t": "Design", "w": "First draft of the product overview and brand guidelines", "app": "cust"}, {"id": "W-004", "d": "2026-07-27", "t": "Design", "w": "Brand guidelines finalised (colours, type, icons, accessibility rules)", "app": "cust"}, {"id": "W-005", "d": "2026-07-27", "t": "Research", "w": "Personas finalised: primary (farmer, commission agent, broker, mill owner), secondary (wholesaler/dealer, retailer, exporter/importer), internal (rep, agronomist)", "app": "both"}, {"id": "W-006", "d": "2026-07-27", "t": "Research", "w": "Primary and secondary workflows sketched; role of verticals in the apps defined", "app": "both"}, {"id": "W-007", "d": "2026-07-27", "t": "Research", "w": "Competitor analysis of similar products, features and components", "app": "cust"}, {"id": "W-008", "d": "2026-08-03", "t": "Meeting", "w": "Internship offered and started at Zarai Mandi (Tech department, hybrid schedule); onboarding and KPI briefing with Abdul Raafey Shoukat and Syed Hamza", "app": "both"}, {"id": "W-009", "d": "2026-08-05", "t": "Design", "w": "Feature experiments: WhatsApp-like views, stock view, card view, favourite mandis; scrollable crop revisions", "app": "cust"}, {"id": "W-010", "d": "2026-08-05", "t": "Research", "w": "Competitor features ranked by usability; feature tree and library; Pakistani competitors; pricing comparison; app-store review analysis", "app": "cust"}, {"id": "W-011", "d": "2026-08-05", "t": "Data", "w": "User-traffic analysis on the primary flows, aligned with the workflows", "app": "cust"}, {"id": "W-012", "d": "2026-08-05", "t": "Data", "w": "Random sample of about 230 clients analysed to finalise primary and secondary flows", "app": "cust"}, {"id": "W-013", "d": "2026-08-05", "t": "Docs", "w": "Verticals documented as a UML diagram with ZM engineering; vision and scope revised; user classes separated from personas", "app": "both"}, {"id": "W-014", "d": "2026-08-10", "t": "Design", "w": "Components library of the existing prototype", "app": "cust"}, {"id": "W-015", "d": "2026-08-10", "t": "Data", "w": "Onboarding need assessments classified into 56 customer-journey combinations with percentages; compared with the 230-client sample", "app": "cust"}, {"id": "W-016", "d": "2026-08-10", "t": "Docs", "w": "Data hierarchy documented as a tree diagram; user-review and pricing-model documents improved", "app": "cust"}, {"id": "W-017", "d": "2026-08-10", "t": "Design", "w": "Prototype (Figma Make) re-prioritised for the top journeys: deeper product views, verticals removed from navigation, time-based trends, restructured navigation", "app": "cust"}, {"id": "W-018", "d": "2026-08-18", "t": "Data", "w": "Customers classified by number of products and by-products required; distribution used to prioritise screens", "app": "cust"}, {"id": "W-019", "d": "2026-08-18", "t": "Design", "w": "Home simplified (table moved to deeper view), art detailing, onboarding reviewed and connected", "app": "cust"}, {"id": "W-020", "d": "2026-08-18", "t": "Design", "w": "Complete Urdu version of the prototype", "app": "cust"}, {"id": "W-021", "d": "2026-08-24", "t": "Dev", "w": "Prototype moved from Figma Make into a GitHub repository (ZM_Revamping)", "app": "cust"}, {"id": "W-022", "d": "2026-08-29", "t": "Research", "w": "Research on Pakistani daily-rate platforms, onboarding and free-trial scope", "app": "cust"}, {"id": "W-023", "d": "2026-08-29", "t": "Docs", "w": "Customer Need Analysis document finalised and presented to management", "app": "cust"}, {"id": "W-024", "d": "2026-08-29", "t": "Design", "w": "Design research: card views, map navigation, home layouts, navigation bars, mobile UI libraries", "app": "cust"}, {"id": "W-025", "d": "2026-08-29", "t": "Design", "w": "Consistent customer/rep onboarding and pricing flows with free trial and customisable plans; Accounts & Profile simplified", "app": "both"}, {"id": "W-026", "d": "2026-08-29", "t": "Design", "w": "Interactive Pakistan map with province nodes and theming; voice features (speaker icons, TTS, Urdu voice-over); Compare module wireframes", "app": "cust"}, {"id": "W-027", "d": "2026-08-29", "t": "Design", "w": "Product icons, Islamic/lunar calendar; prototype converted into an editable Figma design", "app": "cust"}, {"id": "W-028", "d": "2026-09-12", "t": "Data", "w": "One month of product data collected and integrated into the prototype", "app": "cust"}, {"id": "W-029", "d": "2026-09-12", "t": "Data", "w": "Mandatory fields per by-product identified (hierarchy in Excel); Mandatory & Optional Attributes and Card Policy document", "app": "both"}, {"id": "W-030", "d": "2026-09-12", "t": "Research", "w": "Stock-market chart research for price-trend views", "app": "cust"}, {"id": "W-031", "d": "2026-09-12", "t": "Review", "w": "By-product card structure finalised across several management review rounds", "app": "cust"}, {"id": "W-032", "d": "2026-09-19", "t": "Data", "w": "One month and one year of data analysed for rate availability and attribute fill rates per by-product", "app": "cust"}, {"id": "W-033", "d": "2026-09-19", "t": "Data", "w": "Proposed subscription model: by-products by available months and price-driving attribute", "app": "cust"}, {"id": "W-034", "d": "2026-09-19", "t": "Design", "w": "Landscape table, date on cards, key columns on the left, Baithak section", "app": "cust"}, {"id": "W-035", "d": "2026-09-26", "t": "Meeting", "w": "Internship extended (26 Sep) until January 2027; the Final Year Project continues alongside it with Zarai Mandi as industry partner", "app": "both"}, {"id": "W-036", "d": "2026-09-26", "t": "Research", "w": "Competitor analysis extended to FAST Trade, Waqas Consultancy, Fawad Consultancy, Pak Commodities, Kissan Zone", "app": "cust"}, {"id": "W-037", "d": "2026-09-26", "t": "Data", "w": "April–September customers tiered by revenue, frequency and profession", "app": "cust"}, {"id": "W-038", "d": "2026-09-26", "t": "Review", "w": "Attribute mismatch between data and Operations reported; management chose Operations' attributes", "app": "both"}, {"id": "W-039", "d": "2026-09-26", "t": "Design", "w": "Special attribute on rate cards; Trends section; revamped map; Compare requirements defined", "app": "cust"}, {"id": "W-040", "d": "2026-10-03", "t": "Meeting", "w": "Meetings with management and sales on Market Summary, Ghalla Mandi updates and Contact Sales", "app": "cust"}, {"id": "W-041", "d": "2026-10-03", "t": "Data", "w": "Location-wise and profession-wise revenue files; province-wise by-product mapping from one year of data; by-products cross-checked between Vertical and Crop Card sheets", "app": "cust"}, {"id": "W-042", "d": "2026-10-08", "t": "Data", "w": "Commodity price sheet names aligned with the app's by-product names (e.g. Phutti grades); special attribute per by-product corrected; fertilizer icons; multi-select filters on the by-product screen", "app": "cust"}, {"id": "W-043", "d": "2026-10-09", "t": "Data", "w": "One year of real prices (23 Sep 2025 – 23 Sep 2026) prepared and loaded; by-product names and special attributes mapped from the verticals sheet; separate cards per attribute value (e.g. New / Old crop)", "app": "cust"}, {"id": "W-044", "d": "2026-10-09", "t": "Dev", "w": "Mandi detail sheet: swipeable price/arrival trends with the mandi's table; 6M and 1Y ranges on real data", "app": "cust"}, {"id": "W-045", "d": "2026-10-10", "t": "Data", "w": "Customer persona analysis with management (profession, location, products, revenue, seasons, retention, feedback); six months of data cleaned", "app": "cust"}, {"id": "W-046", "d": "2026-10-10", "t": "Research", "w": "Urdu TTS models for Pakistani languages researched", "app": "cust"}, {"id": "W-047", "d": "2026-10-12", "t": "Dev", "w": "Favourites keep the location they were saved with", "app": "cust"}, {"id": "W-048", "d": "2026-10-15", "t": "Dev", "w": "Home variants merged into one search and profile section; filter-rail calendar; Urdu onboarding; Onboarding, Complete Profile and Billing split into modules; unused images removed", "app": "cust"}, {"id": "W-049", "d": "2026-10-16", "t": "Review", "w": "Locked in review: Home, filter side panel, deeper view, map, trends, reels; Compare moved to archive and removed from the nav bar", "app": "cust"}, {"id": "W-050", "d": "2026-10-16", "t": "Dev", "w": "Product and by-product search; mandi table column filters; account and profile as full pages; nav bar expanded", "app": "cust"}, {"id": "W-051", "d": "2026-10-16", "t": "Deploy", "w": "App and API deployed as separate Vercel projects (final-yappers) with the database", "app": "cust"}, {"id": "W-052", "d": "2026-10-17", "t": "Data", "w": "Customer sheet of 436 customers verified; 10 days of representative data collected for the Rep App design", "app": "rep"}, {"id": "W-053", "d": "2026-10-19", "t": "Dev", "w": "Nine rate types in the filter rail; attribute deselect fix; legal pages cleaned", "app": "cust"}, {"id": "W-054", "d": "2026-10-21", "t": "Dev", "w": "Urdu voice experiments; Urdu voice pack integrated; deployment stability and performance improved; Rep App design cleaned up and prototyped", "app": "rep"}, {"id": "W-055", "d": "2026-10-23", "t": "UAT", "w": "UAT of the Customer App with all Zarai Mandi teams; feedback gathered", "app": "cust"}, {"id": "W-056", "d": "2026-10-27", "t": "UAT", "w": "UAT round 1 feedback applied (filters bar, price rank text, favourites empty state, swipe hint)", "app": "cust"}, {"id": "W-057", "d": "2026-10-27", "t": "Dev", "w": "Market API: Node.js/Express on SQLite with a Python ETL over one year of real rates (404,493 records) and Zarai Mandi's card policy", "app": "cust"}, {"id": "W-058", "d": "2026-11-03", "t": "UAT", "w": "UAT round 2 triaged (fix now vs. in the production app) and applied: plan picker, profile name, wallet field, counts, two-day trial of all products", "app": "cust"}, {"id": "W-059", "d": "2026-11-03", "t": "Docs", "w": "UAT feedback workbook (Zarai Mandi, PAR and a 36-item QA/audit list) with replies and status", "app": "cust"}, {"id": "W-060", "d": "2026-11-05", "t": "Dev", "w": "Mirpur Khas 'Unknown' location traced to price rows without a station; such rows hidden from rate lists; deployed", "app": "cust"}, {"id": "W-061", "d": "2026-11-06", "t": "Data", "w": "Pricing template sheet created (vertical, product, by-product, pricing)", "app": "cust"}, {"id": "W-062", "d": "2026-11-10", "t": "Data", "w": "Product sheet restructured: Fruits, Vegetables and Fertilizer split per product; Livestock and Mills removed; counts before/after; gourds and cauliflower/cabbage grouped; applied to the prototype and deployed", "app": "cust"}, {"id": "W-063", "d": "2026-11-16", "t": "Data", "w": "Final pricing sheet mapped into the app; Agri-Inputs vertical; fertilizer cards as 'Urea (Company)' with brand from the Fast uni sheet; deployed", "app": "cust"}, {"id": "W-064", "d": "2026-11-20", "t": "Dev", "w": "Complete Profile: two-line product names, short 'Rs 2,000 per product' header, demo removed; landscape mandi detail sheet; deployed", "app": "cust"}, {"id": "W-065", "d": "2026-11-23", "t": "Dev", "w": "First Rep App integration from a shared src folder, with livestock rates kept rep-only; unused and duplicate files removed (later replaced by the P4 version)", "app": "rep"}, {"id": "W-066", "d": "2026-11-26", "t": "Design", "w": "Editable Figma design of the whole customer app built in a separate file: 42 screens in 6 sections with components and colour variables", "app": "cust"}, {"id": "W-067", "d": "2026-11-27", "t": "Dev", "w": "New P4 Rep App from the team's zip integrated at /rep.html with the customer app's icons and group names; quick switch to the rep app; committed, pushed and deployed", "app": "rep"}, {"id": "W-068", "d": "2026-11-27", "t": "Docs", "w": "FYP-I Final Report, SRS v1.1 and SDS v1.1 submitted", "app": "both"}, {"id": "W-069", "d": "2026-11-29", "t": "Docs", "w": "FYP-I documents and diagrams pushed to fyp/; internship reports prepared", "app": "both"}, {"id": "W-070", "d": "2026-11-30", "t": "Docs", "w": "Development journey log and tracker compiled from both repositories and the work log", "app": "both"}], "stats": [["3", "live apps"], ["181", "commits"], ["70", "tasks outside git"], ["404,493", "real price records"], ["82 + 31", "requirements"], ["10", "documents"]], "flow": [{"app": "rep", "icon": "📱", "name": "Rep App", "short": "Reps send daily rates + video", "out": "rates → waiting for approval", "points": ["WhatsApp sign-up · wallet · CNIC", "82 product forms", "Offline outbox", "Earnings, records, payslips", "Full Urdu"], "who": "Field reps · Ops", "status": "Live at /rep.html", "links": [{"t": "Live Rep App", "href": "https://zmcustomerfacealpha.vercel.app/rep.html"}, {"t": "Figma", "href": "https://www.figma.com/design/AThv7BFHqy0aA6t9D2B6Yi/Untitled?node-id=0-1&p=f&t=u9VqBrZZhzJMSg9p-0"}, {"t": "HR pay rules", "doc": "hr"}]}, {"app": "both", "icon": "🗄️", "name": "Admin Panel & ZM Database", "short": "Admin approves every rep rate before customers see it", "out": "approved rates", "points": ["Rate approvals: approve, fix or send back", "Live rates + activity log", "Reps & stations · CNIC checks", "Payments · videos · feedback", "Price, trials & feature switches", "404,493 price records · one Postgres DB"], "who": "Zarai Mandi admins · Ops · HR", "status": "Live at /admin (sign-in required)", "links": [{"t": "Admin panel", "href": "https://zmcustomerfacealpha.vercel.app/admin"}, {"t": "Card policy", "doc": "card"}, {"t": "SDS", "doc": "sds"}]}, {"app": "cust", "icon": "🌾", "name": "Customer App", "short": "Rates, trends, maps · Urdu voice", "points": ["Rates by mandi · 9 rate types", "Trends 6M / 1Y · Pakistan map", "Urdu voice pack", "PKR 2,000 / product · free trial", "2 UAT rounds"], "who": "Farmers · traders · mills · B2B", "status": "Live · tested with ZM & PAR", "links": [{"t": "Live Customer App", "href": "https://zmcustomerfacealpha.vercel.app"}, {"t": "SRS", "doc": "srs"}]}], "journey": {"milestones": [{"d": "2026-07-13", "t": "Kick-off at PAR", "app": "both", "key": 1}, {"d": "2026-07-27", "t": "Personas incl. reps", "app": "both"}, {"d": "2026-08-03", "t": "Internship offered", "app": "intern"}, {"d": "2026-08-24", "t": "First commit · internship extended", "app": "both", "key": 1}, {"d": "2026-09-12", "t": "Mandatory fields per product", "app": "rep"}, {"d": "2026-09-15", "t": "40k real records", "app": "cust"}, {"d": "2026-09-26", "t": "Internship extended to Jan 2027", "app": "intern"}, {"d": "2026-09-29", "t": "SQLite ETL", "app": "both"}, {"d": "2026-10-09", "t": "1 year of prices", "app": "both", "key": 1}, {"d": "2026-10-17", "t": "Real rep + pay data", "app": "rep"}, {"d": "2026-10-21", "t": "Rep App prototyped", "app": "rep"}, {"d": "2026-10-23", "t": "UAT round 1", "app": "cust", "key": 1}, {"d": "2026-11-03", "t": "UAT round 2", "app": "cust"}, {"d": "2026-11-13", "t": "Pricing + app tour", "app": "cust"}, {"d": "2026-11-23", "t": "Rep App integrated", "app": "rep"}, {"d": "2026-11-27", "t": "Rep App live · docs submitted", "app": "both", "key": 1}, {"d": "2026-12-01", "t": "Admin panel live · approval flow", "app": "both", "key": 1}], "phases": [{"id": "P0", "name": "Research & prototype", "from": "2026-07-13", "to": "2026-08-23", "dates": "13 Jul – 23 Aug", "sum": "Workflow, personas, Figma Make prototype", "points": [["Kick-off · NDA · MoU", "both"], ["Existing rep → staff → customer chain mapped", "both"], ["Personas incl. reps", "both"], ["Shared customer / rep onboarding", "both"], ["Brand + design kit", "cust"], ["EN / UR prototype", "cust"]], "docs": ["proposal", "deck"], "research": ["overview", "workflow", "layers", "personas2", "journey2", "brand", "kit"]}, {"id": "P1", "name": "Prototype → code", "from": "2026-08-24", "to": "2026-09-04", "dates": "24 Aug – 4 Sep", "sum": "React + Vite, auto-deploy", "points": [["Internship extended", "both"], ["Core screens coded", "cust"], ["Vercel on every push", "both"]], "research": ["flows", "arch"], "docs": []}, {"id": "P2", "name": "Fields, tables, voice", "from": "2026-09-05", "to": "2026-09-14", "dates": "8 – 12 Sep", "sum": "Mandatory fields per product · trends · Urdu voice", "points": [["Mandatory vs optional fields", "rep"], ["Trend graphs", "cust"], ["Nearest mandi", "cust"], ["First Urdu voice", "cust"]], "docs": []}, {"id": "P3", "name": "Real data & card policy", "from": "2026-09-15", "to": "2026-09-17", "dates": "15 – 17 Sep", "sum": "40k real records · 468-entry card policy", "points": [["Card data policy", "both"], ["Mock data replaced", "cust"], ["By-product cards rebuilt", "cust"], ["Clean repo", "both"]], "research": ["need"], "docs": ["card"]}, {"id": "P4", "name": "Forms & rate screens", "from": "2026-09-18", "to": "2026-09-30", "dates": "18 – 29 Sep", "sum": "Ops attributes for rep forms · ETL pipeline", "points": [["Internship extended to Jan 2027", "both"], ["Ops attributes chosen for forms", "rep"], ["Verticals field sheet", "rep"], ["Rate screen polish", "cust"], ["SQLite ETL", "both"]], "docs": ["verticals"], "research": ["verticals"]}, {"id": "P5", "name": "Data, accounts & deploy", "from": "2026-10-01", "to": "2026-10-20", "dates": "1 – 19 Oct", "sum": "1 year of prices · real rep pay data · live", "points": [["404,493 price records", "both"], ["6 reps · 3 provinces · pay sheet", "rep"], ["Sign-up + subscriptions", "cust"], ["App + API on Vercel", "both"]], "docs": ["hr"]}, {"id": "P6", "name": "Rep prototype, voice & UAT 1", "from": "2026-10-21", "to": "2026-11-02", "dates": "21 – 28 Oct", "sum": "Rep App prototype 4 · voice pack · UAT", "points": [["Rep App: simple & transparent", "rep"], ["Urdu voice pack", "cust"], ["8× lighter images", "cust"], ["21 reviewers (ZM + PAR)", "cust"]], "links": [{"t": "Rep App Figma", "href": "https://www.figma.com/design/AThv7BFHqy0aA6t9D2B6Yi/Untitled?node-id=0-1&p=f&t=u9VqBrZZhzJMSg9p-0"}], "docs": []}, {"id": "P7", "name": "UAT 2 & pricing", "from": "2026-11-03", "to": "2026-11-22", "dates": "3 – 20 Nov", "sum": "PKR 2,000 / product · tour · trial", "points": [["Round 2 fixes", "cust"], ["Location fix", "cust"], ["App tour · Agri-Inputs", "cust"]], "docs": []}, {"id": "P8", "name": "Rep App live & documents", "from": "2026-11-23", "to": "2026-11-30", "dates": "23 – 30 Nov", "sum": "/rep.html live · SRS · SDS · Report", "points": [["Rep App at /rep.html", "rep"], ["Wallet + CNIC sign-up", "rep"], ["HR pay rules in SRS", "rep"], ["42-screen Figma", "cust"], ["SRS · SDS · Report", "both"], ["Log + tracker", "both"]], "docs": ["srs", "sds", "report", "hr", "log", "tracker"], "links": [{"t": "Live Rep App", "href": "https://zmcustomerfacealpha.vercel.app/rep.html"}, {"t": "Live Customer App", "href": "https://zmcustomerfacealpha.vercel.app"}]}, {"id": "P9", "name": "Admin panel & approval flow", "from": "2026-11-30", "to": "2026-12-02", "dates": "30 Nov – 2 Dec", "sum": "Rep rate → admin approval → customer", "points": [["One Postgres database for both apps", "both"], ["Admin panel at /admin", "both"], ["Rep rates wait for approval", "rep"], ["Approved rates reach every customer view", "cust"], ["Live rates · payments · settings", "both"]], "links": [{"t": "Admin panel", "href": "https://zmcustomerfacealpha.vercel.app/admin"}, {"t": "Live Rep App", "href": "https://zmcustomerfacealpha.vercel.app/rep.html"}, {"t": "Live Customer App", "href": "https://zmcustomerfacealpha.vercel.app"}], "docs": []}]}, "docs": [{"id": "proposal", "app": "both", "short": "Proposal", "title": "Proposal", "when": "Jul 2026", "pages": 18, "pdf": "docs/01_Proposal.pdf", "thumb": "thumbs/01_Proposal.jpg", "desc": "Problem, goals, plan", "inside": ["Problem", "RQ-1 – RQ-4", "Literature", "Scope + plan"]}, {"id": "deck", "app": "both", "short": "Defence deck", "title": "Defence Deck", "when": "Defence", "pages": 16, "pdf": "docs/02_Proposal_Defence_Deck.pdf", "thumb": "thumbs/02_Proposal_Defence_Deck.jpg", "desc": "16 defence slides", "inside": ["Team + achievements", "Problem", "RQ-1 – RQ-4", "V1 → V2 roadmap"]}, {"id": "srs", "app": "both", "short": "SRS", "title": "SRS v1.2", "when": "Nov 2026", "pages": 55, "pdf": "docs/03_SRS_v1.2.pdf", "thumb": "thumbs/03_SRS_v1.2.jpg", "desc": "What both apps must do", "inside": ["82 FR + 31 NFR", "29 use cases", "20 business rules", "Rep pay rules · p. 13", "Rep App reqs · pp. 41–43"]}, {"id": "sds", "app": "both", "short": "SDS", "title": "SDS v1.2", "when": "Nov 2026", "pages": 49, "pdf": "docs/04_SDS_v1.2.pdf", "thumb": "thumbs/04_SDS_v1.2.jpg", "desc": "How it’s built", "inside": ["Architecture", "Rep → Customer sequence · p. 27", "Pay data model · p. 32", "Rep App design §5.7 · pp. 41–43"]}, {"id": "report", "app": "both", "short": "Final Report", "title": "FYP-I Final Report", "when": "27 Nov 2026", "pages": 52, "pdf": "docs/05_FYP-I_Final_Report.pdf", "thumb": "thumbs/05_FYP-I_Final_Report.jpg", "desc": "The full FYP-I account", "inside": ["Research + method", "Implementation", "UAT results", "FYP-II plan"]}, {"id": "log", "app": "both", "short": "Journey log", "title": "Journey Log", "when": "30 Nov 2026", "pages": 13, "pdf": "docs/06_Development_Journey_Log.pdf", "thumb": "thumbs/06_Development_Journey_Log.jpg", "desc": "The build, phase by phase", "inside": ["Milestones", "9 phases", "Rep App phase"]}, {"id": "tracker", "app": "both", "short": "Tracker", "title": "Development Tracker", "when": "30 Nov 2026", "pages": 14, "pdf": "docs/07_Development_Tracker.pdf", "thumb": "thumbs/07_Development_Tracker.jpg", "desc": "Every commit + task", "inside": ["172 commits", "70 tasks", "Totals by type"]}, {"id": "hr", "app": "rep", "short": "HR pay rules", "title": "Rep Payment Rules (HR)", "when": "Zarai Mandi HR", "pages": 2, "pdf": "", "thumb": "thumbs/08_Rep_Payment_Rules_HR_Policy.jpg", "desc": "How reps get paid", "inside": ["Rs 50 / vertical · station · video-day", "No pay: dry fruits, fertilizer, livestock, kiryana", "Absent after 5 PM · late −50%", "No fixed pay (except Agrons)"], "locked": "Internal Zarai Mandi document · shared with the project team and available on request"}, {"id": "card", "app": "both", "short": "Card policy", "title": "Card Data Policy", "when": "16 Sep 2026", "pages": 59, "pdf": "", "thumb": "thumbs/09_Card_Data_Policy.jpg", "desc": "Which fields make a valid price", "inside": ["468 catalogue entries", "Price + arrival rules", "Card behaviour"], "locked": "Internal Zarai Mandi document · shared with the project team and available on request"}, {"id": "verticals", "app": "rep", "short": "Verticals sheet", "title": "Verticals Field Sheet", "when": "Sep 2026", "pages": 58, "pdf": "", "thumb": "thumbs/10_Verticals_Fields_Sheet.jpg", "desc": "Fields behind each rep form", "inside": ["Price types", "Variety · colour · moisture", "Units + arrivals"], "locked": "Internal Zarai Mandi document · shared with the project team and available on request"}], "figmaLinks": [{"figma": "https://www.figma.com/design/AThv7BFHqy0aA6t9D2B6Yi/Untitled?node-id=0-1&p=f&t=u9VqBrZZhzJMSg9p-0", "app": "rep", "title": "Rep App Figma", "when": "Prototype 4", "desc": "The Rep App design file"}], "payments": [{"app": "cust", "icon": "💳", "title": "Customers → Zarai Mandi", "dir": "Subscriptions", "wallets": ["JazzCash", "Easypaisa", "Bank"], "rules": [["Price", "<b>PKR 2,000<\/b> / product / month"], ["Pay by wallet", "<b>89.5%<\/b>"], ["One-month plans", "<b>73.1%<\/b>"], ["Trial", "Free · all products"], ["V1", "Manual confirmation"], ["Production", "Gateway API"]], "note": "", "links": [{"t": "SRS", "doc": "srs"}]}, {"app": "rep", "icon": "👛", "title": "Zarai Mandi → Reps", "dir": "Monthly pay · HR policy", "wallets": ["JazzCash", "Easypaisa", "NayaPay"], "rules": [["Vertical / station", "<b>Rs 50<\/b> each"], ["Video", "<b>Rs 50<\/b> / day"], ["Absent", "No report by <b>5 PM<\/b>"], ["Late", "<b>−50%<\/b>"], ["Fixed pay", "None (except Agrons)"], ["Not paid", "Dry fruits · fertilizer · livestock · kiryana"]], "note": "", "links": [{"t": "HR pay rules", "doc": "hr"}, {"t": "SDS", "doc": "sds"}]}], "slides": ["slides/slide_01.jpg", "slides/slide_02.jpg", "slides/slide_03.jpg", "slides/slide_04.jpg", "slides/slide_05.jpg", "slides/slide_06.jpg", "slides/slide_07.jpg", "slides/slide_08.jpg", "slides/slide_09.jpg", "slides/slide_10.jpg", "slides/slide_11.jpg", "slides/slide_12.jpg", "slides/slide_13.jpg", "slides/slide_14.jpg", "slides/slide_15.jpg", "slides/slide_16.jpg"], "research": [{"id": "overview", "href": "research/ZM_product_overview_v1.html", "app": "both", "kind": "Product", "title": "Product overview", "desc": "Offer + verticals"}, {"id": "workflow", "href": "research/ZM_ExistingWorkflow.html", "app": "both", "kind": "Process", "title": "Existing workflow", "desc": "Rep → staff → customer"}, {"id": "layers", "href": "research/ZM_Request_Layers.html", "app": "both", "kind": "Process", "title": "Request layers", "desc": "Where requests slow down"}, {"id": "requests", "href": "research/ZM_requestsV2.html", "app": "cust", "kind": "Process", "title": "Customer requests", "desc": "What customers ask for"}, {"id": "need", "href": "research/ZM_Customer_Need_Analysis.html", "app": "cust", "kind": "Analysis", "title": "Need analysis", "desc": "975 needs → 56 combos"}, {"id": "personas1", "href": "research/ZM_mandiPersonas_v1.html", "app": "both", "kind": "Personas", "title": "Personas v1", "desc": "First cut"}, {"id": "personas2", "href": "research/ZM_mandiPersonas_v2.html", "app": "both", "kind": "Personas", "title": "Personas v2", "desc": "Goals · literacy · devices"}, {"id": "journey1", "href": "research/ZM_CustomerJourney_v1.html", "app": "cust", "kind": "Journeys", "title": "Journey v1", "desc": "Discovery → first rate"}, {"id": "journey2", "href": "research/ZM_CustomerJourney_v2.html", "app": "cust", "kind": "Journeys", "title": "Journey v2", "desc": "Pain points mapped"}, {"id": "flows", "href": "research/ZM_Flows_v1.html", "app": "cust", "kind": "Flows", "title": "Flows v1", "desc": "First screen flows"}, {"id": "flowsfinal", "href": "research/ZM_Flows_Total_and_Current_FINAL.html", "app": "cust", "kind": "Flows", "title": "Total vs V1 flows", "desc": "Full set vs delivered"}, {"id": "arch", "href": "research/ZM_ArchitectureFlow_v1.html", "app": "both", "kind": "Architecture", "title": "Architecture flow", "desc": "Rep → DB → Customer"}, {"id": "verticals", "href": "research/Verticals-Products-Flow.html", "app": "both", "kind": "Architecture", "title": "Verticals flow", "desc": "Verticals → products"}, {"id": "uiresearch", "href": "research/ZM_ProductWorkflow_and_UIResearch_v1.html", "app": "cust", "kind": "Design", "title": "UI research", "desc": "Low-literacy, Urdu-first"}, {"id": "brand", "href": "research/ZM_brand_guidlines_v1.html", "app": "both", "kind": "Design", "title": "Brand guidelines", "desc": "Colour · type · voice"}, {"id": "kit", "href": "research/ZM_designKit_and_Discoveries.html", "app": "cust", "kind": "Design", "title": "Design kit", "desc": "Components"}, {"id": "inspo", "href": "research/ZM_appInspiration.html", "app": "cust", "kind": "Design", "title": "App inspiration", "desc": "Reference apps"}], "facts": [["436", "paying customers analysed", "real personas"], ["32.9%", "farmers", "Urdu + voice"], ["89.5%", "pay by wallet", "wallets first"], ["73.1%", "one-month plans", "monthly default"], ["64.6%", "revenue from returners", "favourites"], ["51 / 36%", "Punjab / Sindh", "location-first"], ["82", "rep product forms", "one price is enough"], ["21", "UAT reviewers", "2 fix rounds"]], "findFigs": [{"src": "img/persona_value.jpg", "cap": "Value by persona", "locked": 1}, {"src": "img/persona_regions.jpg", "cap": "Customers by region", "locked": 1}, {"src": "img/persona_behaviour.jpg", "cap": "Subscription behaviour", "locked": 1}, {"src": "img/persona_feedback.jpg", "cap": "What feedback asked for", "locked": 1}], "gallery": [{"g": "Admin panel", "src": "screens/admin_dashboard.jpg", "cap": "Dashboard"}, {"g": "Admin panel", "src": "screens/admin_approvals.jpg", "cap": "Rate approvals"}, {"g": "Admin panel", "src": "screens/admin_live-rates.jpg", "cap": "Live rates"}, {"g": "Admin panel", "src": "screens/admin_settings.jpg", "cap": "App settings"}, {"g": "Admin panel", "src": "screens/admin_payments.jpg", "cap": "Payments"}, {"g": "Admin panel", "src": "screens/admin_updates.jpg", "cap": "Updates & announcements"}, {"g": "Rep App screens", "src": "screens/rep_home.jpg", "cap": "Today"}, {"g": "Rep App screens", "src": "screens/rep_forms.jpg", "cap": "Forms"}, {"g": "Rep App screens", "src": "screens/rep_form.jpg", "cap": "Rate form"}, {"g": "Rep App screens", "src": "screens/rep_records.jpg", "cap": "Records"}, {"g": "Rep App screens", "src": "screens/rep_payslip.jpg", "cap": "Payslip"}, {"g": "Rep App screens", "src": "screens/rep_videos.jpg", "cap": "Mandi video"}, {"g": "Rep App screens", "src": "screens/rep_obRole.jpg", "cap": "Sign-up: role"}, {"g": "Rep App screens", "src": "screens/rep_obProfile.jpg", "cap": "Sign-up: wallet"}, {"g": "Rep App screens", "src": "screens/rep_home_ur.jpg", "cap": "Today · Urdu"}, {"g": "Customer App screens", "src": "screens/live_customer_app.jpg", "cap": "Live app"}, {"g": "Customer App screens", "src": "screens/figma_home.jpg", "cap": "Home"}, {"g": "Customer App screens", "src": "screens/figma_signup.jpg", "cap": "Sign-up"}, {"g": "Customer App screens", "src": "screens/figma_account.jpg", "cap": "Account"}, {"g": "Customer App screens", "src": "screens/figma_ent_subscribe.jpg", "cap": "Enterprise plan"}, {"g": "Customer App screens", "src": "img/grid_rates.jpg", "cap": "Rate screens"}, {"g": "Customer App screens", "src": "img/grid_urdu.jpg", "cap": "Urdu screens"}, {"g": "Customer App screens", "src": "img/ent_sub.jpg", "cap": "Enterprise subscription"}, {"g": "Rep App diagrams", "src": "img/rep_nav.jpg", "cap": "Navigation"}, {"g": "Rep App diagrams", "src": "img/rep_onboarding.jpg", "cap": "Onboarding"}, {"g": "Rep App diagrams", "src": "img/rep_today_forms.jpg", "cap": "Today + forms"}, {"g": "Rep App diagrams", "src": "img/rep_records.jpg", "cap": "Records"}, {"g": "Rep App diagrams", "src": "img/usecase_rep.jpg", "cap": "Use cases"}, {"g": "Rep App diagrams", "src": "img/erd_rep.jpg", "cap": "ERD"}, {"g": "Rep App diagrams", "src": "img/seq_rep_sync.jpg", "cap": "Send & sync"}, {"g": "Rep App diagrams", "src": "img/state_rep.jpg", "cap": "Record states"}, {"g": "Architecture", "src": "img/solution_block.jpg", "cap": "Solution"}, {"g": "Architecture", "src": "img/as_built.jpg", "cap": "As built"}, {"g": "Architecture", "src": "img/context.jpg", "cap": "Context"}, {"g": "Architecture", "src": "img/layers.jpg", "cap": "Layers"}, {"g": "Architecture", "src": "img/components.jpg", "cap": "Components"}, {"g": "Architecture", "src": "img/deployment.jpg", "cap": "Deployment"}, {"g": "Architecture", "src": "img/pipeline.jpg", "cap": "Data pipeline"}, {"g": "Architecture", "src": "img/dfd0.jpg", "cap": "DFD 0"}, {"g": "Architecture", "src": "img/dfd1.jpg", "cap": "DFD 1"}, {"g": "Architecture", "src": "img/erd.jpg", "cap": "ERD"}, {"g": "Architecture", "src": "img/classes.jpg", "cap": "Classes"}, {"g": "Customer App diagrams", "src": "img/usecase.jpg", "cap": "Use cases"}, {"g": "Customer App diagrams", "src": "img/navigation.jpg", "cap": "Navigation"}, {"g": "Customer App diagrams", "src": "img/seq_login.jpg", "cap": "Login"}, {"g": "Customer App diagrams", "src": "img/seq_rates.jpg", "cap": "View rates"}, {"g": "Customer App diagrams", "src": "img/seq_publish.jpg", "cap": "Publish rates"}, {"g": "Customer App diagrams", "src": "img/seq_tts.jpg", "cap": "Urdu voice"}, {"g": "Customer App diagrams", "src": "img/activity_lookup.jpg", "cap": "Rate lookup"}, {"g": "Customer App diagrams", "src": "img/activity_pay.jpg", "cap": "Payment"}, {"g": "Customer App diagrams", "src": "img/state_obs.jpg", "cap": "Observation states"}, {"g": "Customer App diagrams", "src": "img/state_sub.jpg", "cap": "Subscription states"}, {"g": "Project", "src": "img/gantt.jpg", "cap": "Gantt"}, {"g": "Project", "src": "img/research_process.jpg", "cap": "Research process"}, {"g": "Project", "src": "img/chart_flows.jpg", "cap": "Flows"}, {"g": "Project", "src": "img/chart_revenue.jpg", "cap": "Revenue", "locked": 1}], "moments": [{"src": "moments/mou_group.jpg", "cap": "MoU"}, {"src": "moments/mou_signing.jpg", "cap": "Signing"}, {"src": "moments/meeting.jpg", "cap": "Partner meeting"}, {"src": "moments/team.jpg", "cap": "Team"}]}</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD = (d, yr = true) => { const [y, m, dd] = d.split('-'); return `${+dd} ${MON[+m-1]}${yr ? ' ' + y : ''}`; };
+const APPN = {cust:'Customer App', rep:'Rep App', both:'Both apps', intern:'Internship'};
+const appBadge = a => `<span class="app ${a}">${APPN[a]}</span>`;
+
+/* a row of filter buttons; calls onPick(value) */
+function filterTabs(el, values, label, onPick, start = 'All') {
+  let sel = start;
+  const draw = () => { el.innerHTML = values.map(v => `<button class="tab${v === sel ? ' on' : ''}" data-v="${esc(v)}">${esc(label(v))}</button>`).join('');
+    el.querySelectorAll('.tab').forEach(b => b.onclick = () => { sel = b.dataset.v; draw(); onPick(sel); }); };
+  draw(); onPick(sel);
+}
+
+/* ---------- commit types ---------- */
+const ctype = m => { const l = m.toLowerCase();
+  if (/^feat/.test(l)) return 'Feature'; if (/^(fix|bugfix)/.test(l)) return 'Fix'; if (/^chore|^remove node/.test(l)) return 'Chore';
+  if (/^perf/.test(l)) return 'Performance'; if (/^refactor/.test(l)) return 'Refactor'; if (/^docs/.test(l)) return 'Docs'; if (/^deploy/.test(l)) return 'Deploy';
+  return /^(add|implement|enhance|revamp|show|make|update|apply|optimi|increase|position|move|keep|align|synchron|slow|ensure|purge|changed|location|urdu|button|voice|remove|hide)/.test(l) ? 'Feature' : 'Fix'; };
+DATA.commits.forEach(c => c.t = ctype(c.m));
+const TCOL = {Feature:'#0F8A5F',Fix:'#B9822E',Chore:'#8A9A96',Performance:'#2F6FB3',Refactor:'#6B5BA8',Docs:'#0B5A52',Deploy:'#B42318'};
+
+/* ---------- stats ---------- */
+$('#stats').innerHTML = DATA.stats.map(([v, l]) => `<div class="card stat"><div class="v num">${v}</div><div class="l">${l}</div></div>`).join('');
+
+/* ---------- document viewer ---------- */
+const DOC_BY = Object.fromEntries(DATA.docs.map(d => [d.id, d]));
+function openDoc(id) {
+  const d = DOC_BY[id]; if (!d) return;
+  $('#mSide').innerHTML = `${appBadge(d.app)}<h3>${esc(d.title)}</h3><div class="when">${esc(d.when)} · ${d.pages} pages</div>
+    <p>${esc(d.desc)}</p><div class="sub-h">What’s inside</div><ul>${d.inside.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    ${d.locked ? `<div class="lockbox">🔒 ${esc(d.locked)}</div>` : `<div class="acts"><a class="btn solid sm" href="${d.pdf}" target="_blank">Open PDF in a new tab</a><a class="btn out sm" href="${d.pdf}" download>Download PDF</a>${d.docx ? `<a class="btn out sm" href="${d.docx}" download>Download Word file</a>` : ''}</div>`}`;
+  $('#mBar').textContent = d.locked ? 'Internal document' : d.pdf.split('/').pop();
+  if (d.locked) { $('#mFrame').removeAttribute('src'); $('#mFrame').srcdoc = `<body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font:600 18px -apple-system,Segoe UI,sans-serif;color:#0B5A52;background:#F2F8F5;text-align:center;padding:30px"><div><div style="font-size:54px">🔒</div><p>${esc(d.locked)}</p></div></body>`; }
+  else { $('#mFrame').removeAttribute('srcdoc'); $('#mFrame').src = d.pdf; } $('#modal').classList.add('on'); document.body.style.overflow = 'hidden';
+}
+const closeDoc = () => { $('#modal').classList.remove('on'); $('#mFrame').src = 'about:blank'; document.body.style.overflow = ''; };
+$('#mClose').onclick = closeDoc; $('#modal').onclick = e => { if (e.target.id === 'modal') closeDoc(); };
+document.addEventListener('click', e => { const t = e.target.closest('[data-doc]'); if (t) { e.preventDefault(); e.stopPropagation(); openDoc(t.dataset.doc); } });
+
+/* ---------- solution diagram ---------- */
+(() => {
+  const N = DATA.flow;
+  $('#flow').innerHTML = N.map((n, i) => (i ? `<div class="arrow"><span>→</span>${esc(N[i-1].out)}</div>` : '') +
+    `<button class="node" data-i="${i}"><div class="ic">${n.icon}</div>${appBadge(n.app)}<h3>${esc(n.name)}</h3><p>${esc(n.short)}</p></button>`).join('');
+  const show = i => { const n = N[i];
+    $$('#flow .node').forEach((b, k) => b.classList.toggle('on', k === i));
+    $('#flowDetail').innerHTML = `<div><h3>${n.icon} ${esc(n.name)}</h3><ul>${n.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>
+      <div class="side"><p><b>👤</b> ${esc(n.who)}</p><p><b>✅</b> ${esc(n.status)}</p>
+      <div class="chips">${n.links.map(l => l.doc ? `<span class="chip doc" data-doc="${l.doc}">📄 ${esc(l.t)}</span>` : `<a class="chip" href="${l.href}" target="_blank" rel="noopener">↗ ${esc(l.t)}</a>`).join('')}</div></div>`; };
+  $$('#flow .node').forEach(b => b.onclick = () => show(+b.dataset.i)); show(0);
+})();
+
+/* ---------- journeys: timeline + phases, one app at a time ---------- */
+const RES_BY = Object.fromEntries(DATA.research.map(r => [r.id, r]));
+function drawTimeline(ms) {
+  const start = new Date('2026-07-13'), end = new Date('2026-12-08'), W = $('#tl').clientWidth, x = d => (new Date(d) - start) / (end - start) * W;
+  let h = `<div class="tl-axis"></div><div class="tl-band" style="left:${x('2026-08-03')}px;width:${W + 40 - x('2026-08-03')}px"><span>Internship at Zarai Mandi · 3 Aug → Jan 2027</span></div>`;
+  ['2026-07-15','2026-08-01','2026-09-01','2026-10-01','2026-11-01','2026-12-01'].forEach(m => h += `<div class="tl-month" style="left:${x(m)}px">${MON[+m.slice(5,7)-1]}</div>`);
+  const lanes = [{top:118,up:1},{top:250,up:0},{top:20,up:1},{top:330,up:0}];
+  ms.forEach((m, i) => { const L = lanes[i % 4], px = x(m.d), s0 = L.up ? L.top + 62 : 214, s1 = L.up ? 202 : L.top;
+    h += `<span class="ms-stem" style="left:${px}px;top:${s0}px;height:${s1 - s0}px"></span><span class="ms-dot ${m.app}${m.key ? ' key' : ''}" style="left:${px}px"></span>`;
+    h += `<div class="ms ${m.app}${m.key ? ' key' : ''}" style="left:${px}px;top:${L.top}px"><b>${fmtD(m.d, false)}</b>${esc(m.t)}</div>`; });
+  $('#tl').innerHTML = h;
+}
+addEventListener('resize', () => drawTimeline(DATA.journey.milestones));
+function drawPhases(phases) {
+  $('#phaseList').innerHTML = phases.map((p, i) => {
+    const cs = DATA.commits.filter(c => c.d >= p.from && c.d <= p.to), ws = DATA.work.filter(w => w.d >= p.from && w.d <= p.to);
+    const apps = [...new Set(p.points.map(x => x[1]))].filter(a => a !== 'both');
+    const tc = {}; cs.forEach(c => tc[c.t] = (tc[c.t] || 0) + 1);
+    const mix = cs.length ? Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span title="${t}: ${n}" style="width:${n / cs.length * 100}%;background:${TCOL[t]}"></span>`).join('') : '';
+    const chips = (p.docs || []).map(id => DOC_BY[id] ? `<span class="chip doc" data-doc="${id}">📄 ${esc(DOC_BY[id].short)}</span>` : '').join('')
+      + (p.research || []).map(id => RES_BY[id] ? `<a class="chip" href="${RES_BY[id].href}" target="_blank" rel="noopener">🔎 ${esc(RES_BY[id].title)}</a>` : '').join('')
+      + (p.links || []).map(l => `<a class="chip" href="${l.href}" target="_blank" rel="noopener">↗ ${esc(l.t)}</a>`).join('');
+    return `<article class="card ph${i === 0 ? ' open' : ''}">
+      <div class="side"><span class="p">${p.id}</span><span class="c">${cs.length ? `${cs.length} commit${cs.length === 1 ? '' : 's'}` : 'no code yet'}<br>${ws.length} task${ws.length === 1 ? '' : 's'}</span></div>
+      <div class="body"><button class="hd"><h3>${esc(p.name)}</h3><span class="dates">${esc(p.dates)}</span>${apps.map(appBadge).join(' ')}<span class="chev">${i === 0 ? 'Hide ▲' : 'Open ▼'}</span></button>
+        <p class="sum">${esc(p.sum)}</p>${mix ? `<div class="mix">${mix}</div>` : ''}
+        <div class="more"><ul>${p.points.map(([x, a]) => `<li class="${a}">${esc(x)}</li>`).join('')}</ul>
+          ${chips ? `<div class="sub-h">Documents &amp; research</div><div class="chips">${chips}</div>` : ''}
+          ${cs.length ? `<div class="sub-h">Commits</div><div class="mini">${cs.map(c => `<div><span>${fmtD(c.d, false)}</span><code>${c.h}</code><span>${esc(c.m)}${c.rep ? ' ' + appBadge('rep') : ''}</span></div>`).join('')}</div>` : ''}
+        </div></div></article>`; }).join('');
+  $$('.ph .hd').forEach(h => h.onclick = () => { const ph = h.closest('.ph'); ph.classList.toggle('open'); h.querySelector('.chev').textContent = ph.classList.contains('open') ? 'Hide ▲' : 'Open ▼'; });
+}
+drawTimeline(DATA.journey.milestones); drawPhases(DATA.journey.phases);
+
+/* ---------- documents ---------- */
+const docCard = d => d.figma
+  ? `<article class="card doc"><a class="th figma" href="${d.figma}" target="_blank" rel="noopener"><span class="app ${d.app}" style="position:absolute;left:10px;top:10px">${APPN[d.app]}</span>Figma ↗</a>
+     <div class="in"><span class="when">${esc(d.when)}</span><h3>${esc(d.title)}</h3><p>${esc(d.desc)}</p><div class="act"><a class="btn out sm" href="${d.figma}" target="_blank" rel="noopener">Open in Figma ↗</a></div></div></article>`
+  : `<article class="card doc"><button class="th" data-doc="${d.id}" aria-label="Open ${esc(d.title)}"><img src="${d.thumb}" alt="" loading="lazy">${appBadge(d.app)}${d.locked ? '<span class="lockpill">🔒 Internal</span>' : ''}</button>
+     <div class="in"><span class="when">${esc(d.when)} · ${d.pages} pages</span><h3>${esc(d.title)}</h3><p>${esc(d.desc)}</p>
+     <div class="act"><button class="btn solid sm" data-doc="${d.id}">${d.locked ? 'Summary' : 'Open'}</button>${d.locked ? '<span class="lockpill inline">🔒 On request</span>' : `<a class="btn out sm" href="${d.pdf}" download>PDF</a>`}${d.docx ? `<a class="btn out sm" href="${d.docx}" download>Word</a>` : ''}</div></div></article>`;
+const ALLDOCS = [...DATA.docs, ...DATA.figmaLinks];
+filterTabs($('#docTabs'), ['All', 'both', 'cust', 'rep', 'intern'].filter(v => v === 'All' || ALLDOCS.some(d => d.app === v)), v => v === 'All' ? `All · ${ALLDOCS.length}` : `${APPN[v]} · ${ALLDOCS.filter(d => d.app === v).length}`,
+  v => $('#docGrid').innerHTML = ALLDOCS.filter(d => v === 'All' || d.app === v).map(docCard).join(''));
+
+/* ---------- payments ---------- */
+$('#pay').innerHTML = DATA.payments.map(p => `<div class="card">${appBadge(p.app)}<h3 style="margin-top:10px">${p.icon} ${esc(p.title)}</h3><div class="dir">${esc(p.dir)}</div>
+  <div class="wallets">${p.wallets.map(w => `<span>${esc(w)}</span>`).join('')}</div>
+  <table class="rules">${p.rules.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</table>
+  ${p.note ? `<div class="note">${p.note}</div>` : ''}<div class="chips">${p.links.map(l => `<span class="chip doc" data-doc="${l.doc}">📄 ${esc(l.t)}</span>`).join('')}</div></div>`).join('');
+
+/* ---------- deck ---------- */
+let si = 0; const SL = DATA.slides;
+const showSlide = i => { si = (i + SL.length) % SL.length; $('#slideImg').src = SL[si]; $('#slideCount').textContent = `${si + 1} / ${SL.length}`;
+  $$('#strip img').forEach((im, k) => im.classList.toggle('on', k === si)); };
+$('#strip').innerHTML = SL.map((s, i) => `<img src="${s}" alt="Slide ${i + 1}" loading="lazy" data-i="${i}">`).join('');
+$$('#strip img').forEach(im => im.onclick = () => showSlide(+im.dataset.i));
+$('#prev').onclick = () => showSlide(si - 1); $('#next').onclick = () => showSlide(si + 1); showSlide(0);
+
+/* ---------- research ---------- */
+filterTabs($('#resTabs'), ['All', 'both', 'cust', 'rep'].filter(v => v === 'All' || DATA.research.some(r => r.app === v)), v => v === 'All' ? 'All' : APPN[v], v =>
+  $('#resGrid').innerHTML = DATA.research.filter(r => v === 'All' || r.app === v).map(r => `<a class="card rc" href="${r.href}" target="_blank" rel="noopener">
+    <span class="k">${esc(r.kind)}${appBadge(r.app)}</span><h3>${esc(r.title)}</h3><p>${esc(r.desc)}</p><span class="foot">Open ↗</span></a>`).join(''));
+
+/* ---------- figures (findings, gallery, moments) + lightbox ---------- */
+const figHtml = f => `<figure class="card fig" data-src="${f.src}" data-cap="${esc(f.cap)}"><img src="${f.src}" alt="${esc(f.cap)}" loading="lazy"><figcaption class="cap">${f.locked ? '🔒 ' : ''}<b>${esc(f.cap)}</b>${f.locked ? ' · internal, available on request' : ''}${f.note ? ' · ' + esc(f.note) : ''}</figcaption></figure>`;
+document.addEventListener('click', e => { const f = e.target.closest('figure.fig'); if (!f) return; $('#lbImg').src = f.dataset.src; $('#lbCap').textContent = f.dataset.cap; $('#lb').classList.add('on'); });
+$('#lb').onclick = () => $('#lb').classList.remove('on');
+$('#facts').innerHTML = DATA.facts.map(([v, l, so]) => `<div class="card fact"><div class="v num">${v}</div><div class="l">${l}</div><div class="so">→ ${so}</div></div>`).join('');
+$('#findFigs').innerHTML = DATA.findFigs.map(figHtml).join('');
+const GT = ['All', ...new Set(DATA.gallery.map(g => g.g))];
+filterTabs($('#galTabs'), GT, v => v === 'All' ? `All · ${DATA.gallery.length}` : `${v} · ${DATA.gallery.filter(g => g.g === v).length}`,
+  v => $('#gal').innerHTML = DATA.gallery.filter(g => v === 'All' || g.g === v).map(figHtml).join(''), 'Rep App screens');
+$('#moments').innerHTML = DATA.moments.map(figHtml).join('');
+
+/* ---------- searchable tables ---------- */
+function table({rows, tabsEl, searchEl, bodyEl, countEl, key, label, row}) {
+  let sel = 'All';
+  const render = () => { const q = searchEl.value.toLowerCase().trim();
+    const f = rows.filter(r => (sel === 'All' || key(r).includes(sel)) && (!q || JSON.stringify(r).toLowerCase().includes(q)));
+    bodyEl.innerHTML = f.map(row).join('') || `<tr><td colspan="5" style="color:var(--muted)">Nothing matches.</td></tr>`;
+    countEl.textContent = `${f.length} of ${rows.length} shown`; };
+  const vals = ['All', ...[...new Set(rows.flatMap(key))].sort((x, y) => (y.startsWith('app:') - x.startsWith('app:')))];
+  filterTabs(tabsEl, vals, v => v === 'All' ? 'All' : `${label(v)} · ${rows.filter(r => key(r).includes(v)).length}`, v => { sel = v; render(); });
+  searchEl.oninput = render;
+}
+table({rows: DATA.work, tabsEl: $('#wTabs'), searchEl: $('#wSearch'), bodyEl: $('#wBody'), countEl: $('#wCount'),
+  key: r => [r.t, 'app:' + r.app], label: v => v.startsWith('app:') ? APPN[v.slice(4)] : v,
+  row: r => `<tr><td><b>${r.id}</b></td><td class="num">${fmtD(r.d)}</td><td>${appBadge(r.app)}</td><td><span class="pill">${r.t}</span></td><td>${esc(r.w)}</td></tr>`});
+table({rows: DATA.commits, tabsEl: $('#cTabs'), searchEl: $('#cSearch'), bodyEl: $('#cBody'), countEl: $('#cCount'),
+  key: r => [r.r, r.t], label: v => v,
+  row: r => `<tr><td class="num">${fmtD(r.d)}</td><td>${r.r}</td><td><code>${r.h}</code></td><td><span class="pill" style="background:${TCOL[r.t]}1A;color:${TCOL[r.t]}">${r.t}</span></td><td>${esc(r.m)}${r.rep ? ' ' + appBadge('rep') : ''}</td></tr>`});
+
+/* ---------- keyboard, nav highlight, back-to-top ---------- */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeDoc(); $('#lb').classList.remove('on'); }
+  const r = $('#deck').getBoundingClientRect();
+  if (r.top < innerHeight && r.bottom > 0 && !$('#modal').classList.contains('on')) { if (e.key === 'ArrowRight') showSlide(si + 1); if (e.key === 'ArrowLeft') showSlide(si - 1); }
+});
+const secs = $$('section[id]'), links = $$('nav.top .links a');
+addEventListener('scroll', () => { let cur = ''; secs.forEach(s => { if (s.getBoundingClientRect().top < 120) cur = s.id; });
+  links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + cur)); $('#totop').classList.toggle('on', scrollY > 900); }, {passive: true});
+$('#totop').onclick = () => scrollTo({top: 0, behavior: 'smooth'});
+</script>
+</body>
+</html>

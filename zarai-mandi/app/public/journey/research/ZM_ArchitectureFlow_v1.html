@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zarai Mandi — Architecture & Data Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ZARAI MANDI DESIGN SYSTEM — TOKENS
+============================================================ */
+:root{
+  --zm-primary:#0F8A5F;
+  --zm-dark:#0A5E43;
+  --zm-accent:#2FBF71;
+  --zm-light:#EAF8F2;
+  --zm-bg:#F8FAF8;
+  --zm-surface:#FFFFFF;
+  --zm-text:#1F2937;
+  --zm-text-muted:#6B7280;
+  --zm-border:#E5E7EB;
+  --zm-gold:#B9822E;
+  --zm-gold-bright:#E4B04D;
+  --zm-gold-light:#FBF1DD;
+  --zm-success:#16A34A;
+  --zm-warning:#F59E0B;
+  --zm-error:#DC2626;
+  --zm-shadow-sm:0 1px 3px rgba(15,138,95,.06), 0 1px 2px rgba(0,0,0,.04);
+  --zm-shadow:0 4px 16px rgba(15,138,95,.08), 0 2px 6px rgba(0,0,0,.04);
+  --zm-shadow-lg:0 12px 36px rgba(15,138,95,.12), 0 4px 12px rgba(0,0,0,.06);
+  --zm-radius:16px;
+  --zm-radius-sm:10px;
+  --zm-radius-xs:6px;
+  --font-head:'Poppins', sans-serif;
+  --font-body:'Inter', -apple-system, sans-serif;
+  --ease:cubic-bezier(.16,.8,.24,1);
+}
+
+/* ============================================================
+   RESET & BASE
+============================================================ */
+*{box-sizing:border-box; margin:0; padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--zm-bg);
+  color:var(--zm-text);
+  font-family:var(--font-body);
+  font-size:15px;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4,h5,h6{font-family:var(--font-head); line-height:1.25; letter-spacing:-.02em}
+img{max-width:100%; border-radius:var(--zm-radius-sm)}
+a{color:inherit; text-decoration:none}
+::selection{background:var(--zm-primary); color:#fff}
+
+/* ============================================================
+   LAYOUT SHELLS
+============================================================ */
+.section{
+  position:relative;
+  padding:100px 24px;
+  max-width:1180px;
+  margin:0 auto;
+}
+.section-tight{padding-top:70px; padding-bottom:70px}
+.center{text-align:center; margin-left:auto; margin-right:auto}
+
+/* ============================================================
+   TYPOGRAPHY COMPONENTS
+============================================================ */
+.eyebrow{
+  display:inline-flex; align-items:center; gap:8px;
+  font-family:var(--font-body);
+  font-size:12px; font-weight:700;
+  letter-spacing:.15em; text-transform:uppercase;
+  color:var(--zm-primary); margin-bottom:16px;
+}
+.eyebrow::before{
+  content:''; width:20px; height:2px;
+  background:var(--zm-accent); display:inline-block; border-radius:2px;
+}
+h2.title{
+  font-family:var(--font-head);
+  font-size:clamp(26px,4vw,44px);
+  font-weight:700;
+  letter-spacing:-.025em;
+  margin:0 0 16px;
+  color:var(--zm-text);
+}
+p.lede{
+  font-size:17px;
+  color:var(--zm-text-muted);
+  max-width:640px;
+  margin:0 0 52px;
+  line-height:1.7;
+}
+
+/* ============================================================
+   PROGRESS + RAIL NAV
+============================================================ */
+#topProgress{
+  position:fixed; top:0; left:0; height:3px;
+  background:linear-gradient(90deg,var(--zm-primary),var(--zm-accent));
+  width:0%; z-index:999; transition:width .1s linear;
+  border-radius:0 2px 2px 0;
+}
+
+#railNav{
+  position:fixed; right:22px; top:50%; transform:translateY(-50%);
+  z-index:900; display:flex; flex-direction:column; gap:10px;
+}
+#railNav a{
+  width:8px; height:8px; border-radius:50%;
+  background:var(--zm-border); display:block;
+  position:relative; transition:.25s var(--ease);
+}
+#railNav a.active{background:var(--zm-primary); transform:scale(1.7)}
+#railNav a::after{
+  content:attr(data-label);
+  position:absolute; right:20px; top:50%; transform:translateY(-50%);
+  font-size:11px; font-weight:600;
+  color:#fff; background:var(--zm-dark);
+  padding:5px 10px; border-radius:6px;
+  white-space:nowrap; opacity:0; pointer-events:none; transition:.2s;
+}
+#railNav a:hover::after{opacity:1}
+@media(max-width:900px){#railNav{display:none}}
+
+/* ============================================================
+   BRAND BAR (sticky top, appears after hero)
+============================================================ */
+#brandBar{
+  position:fixed; top:0; left:0; right:0; z-index:950;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 24px;
+  opacity:0; transform:translateY(-100%);
+  transition:.35s var(--ease); pointer-events:none;
+}
+#brandBar.show{opacity:1; transform:translateY(0); pointer-events:auto}
+#brandBar .bb-inner{
+  display:flex; align-items:center; justify-content:space-between;
+  width:100%; max-width:1180px; margin:0 auto;
+  background:rgba(10,94,67,.92);
+  backdrop-filter:blur(12px);
+  border-radius:14px; padding:10px 20px;
+  border:1px solid rgba(47,191,113,.25);
+  box-shadow:0 4px 20px rgba(10,94,67,.25);
+}
+#brandBar .wm{font-family:var(--font-head); font-weight:800; font-size:15px; color:#fff; letter-spacing:-.01em}
+#brandBar .wm span{color:var(--zm-accent)}
+#brandBar .section-label{font-size:11.5px; color:rgba(255,255,255,.65); font-weight:600; letter-spacing:.04em}
+
+/* ============================================================
+   HERO
+============================================================ */
+#hero{
+  position:relative;
+  min-height:100vh;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(150deg, var(--zm-dark) 0%, #0C7050 40%, var(--zm-primary) 75%, #1A9B6F 100%);
+  overflow:hidden;
+}
+#heroCanvas{position:absolute; inset:0; width:100%; height:100%}
+.hero-inner{
+  position:relative; z-index:3;
+  text-align:center; padding:0 24px; max-width:860px;
+}
+.hero-kicker{
+  font-family:var(--font-body);
+  font-size:12px; letter-spacing:.3em; text-transform:uppercase;
+  color:rgba(234,248,242,.8); font-weight:700; margin-bottom:24px;
+  opacity:0;
+}
+.hero-title{
+  font-family:var(--font-head);
+  font-size:clamp(40px,8vw,88px);
+  font-weight:800; color:#fff; margin:0;
+  letter-spacing:-.03em; line-height:.98;
+  opacity:0;
+}
+.hero-title .accent{
+  background:linear-gradient(90deg,var(--zm-accent),#B9F2D5);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero-sub{
+  font-size:clamp(15px,2vw,19px);
+  color:rgba(234,248,242,.75);
+  margin:28px auto 0; max-width:580px;
+  font-weight:400; line-height:1.7; opacity:0;
+}
+.hero-scroll{
+  position:absolute; bottom:36px; left:50%; transform:translateX(-50%);
+  z-index:3; color:rgba(234,248,242,.55);
+  font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+  display:flex; flex-direction:column; align-items:center; gap:10px; opacity:0;
+}
+.hero-scroll .line{
+  width:1px; height:34px;
+  background:linear-gradient(var(--zm-accent),transparent);
+  animation:scrollpulse 1.8s ease-in-out infinite;
+}
+/* Hero decorative radial */
+.hero-radial{
+  position:absolute; inset:0; z-index:1;
+  background:radial-gradient(ellipse 70% 60% at 50% 40%, rgba(47,191,113,.18) 0%, transparent 70%);
+}
+@keyframes scrollpulse{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* ============================================================
+   REVEAL UTILITY
+============================================================ */
+.reveal{opacity:0; transform:translateY(24px)}
+
+/* ============================================================
+   CARDS
+============================================================ */
+.card{
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius);
+  box-shadow:var(--zm-shadow);
+  padding:28px;
+}
+.card-hover{
+  transition:.25s var(--ease);
+}
+.card-hover:hover{
+  border-color:var(--zm-accent);
+  box-shadow:var(--zm-shadow-lg);
+  transform:translateY(-3px);
+}
+
+/* ============================================================
+   SECTION DIVIDER
+============================================================ */
+.section-separator{
+  height:1px;
+  background:linear-gradient(90deg, transparent, var(--zm-border), transparent);
+  max-width:1180px;
+  margin:0 auto;
+}
+
+/* ============================================================
+   VERTICAL FLOW DIAGRAM (problem / solution)
+============================================================ */
+.vflow{display:flex; flex-direction:column; align-items:center; gap:0; margin:20px 0}
+.vflow .vnode{
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-sm);
+  padding:20px 30px; text-align:center;
+  min-width:260px;
+  box-shadow:var(--zm-shadow-sm);
+  position:relative;
+}
+.vflow .vnode h4{margin:0 0 4px; font-size:16px; font-weight:700; color:var(--zm-text)}
+.vflow .vnode p{margin:0; font-size:13.5px; color:var(--zm-text-muted)}
+.vflow .vconnector{
+  width:2px; height:44px;
+  background:linear-gradient(var(--zm-accent),var(--zm-border));
+  position:relative;
+}
+.vflow .vconnector::after{
+  content:''; position:absolute; bottom:-1px; left:50%; transform:translateX(-50%);
+  width:8px; height:8px; border-radius:50%;
+  background:var(--zm-gold-bright);
+  box-shadow:0 0 0 4px rgba(185,130,46,.15);
+}
+.vflow.problem .vnode{border-left:4px solid var(--zm-error)}
+.vflow.solution .vnode{border-left:4px solid var(--zm-primary)}
+
+/* ============================================================
+   HORIZONTAL STAGE FLOW (ecosystem)
+============================================================ */
+.hstage{display:flex; align-items:stretch; gap:0; overflow-x:auto; padding:10px 0 26px}
+.hstage .stage{
+  flex:1; min-width:190px;
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-sm);
+  padding:22px 18px; text-align:center;
+  position:relative;
+  box-shadow:var(--zm-shadow-sm);
+}
+.hstage .stage .n{
+  width:34px; height:34px; border-radius:50%;
+  background:var(--zm-primary); color:#fff;
+  font-weight:800; font-size:14px;
+  display:flex; align-items:center; justify-content:center;
+  margin:0 auto 12px;
+}
+.hstage .stage h4{margin:0 0 6px; font-size:15px; font-weight:700}
+.hstage .stage p{margin:0; font-size:12.5px; color:var(--zm-text-muted)}
+.hstage .arrow{
+  display:flex; align-items:center; justify-content:center;
+  min-width:34px; color:var(--zm-border); font-size:20px;
+}
+
+/* ============================================================
+   GEO TREE
+============================================================ */
+.geotree{display:flex; flex-direction:column; align-items:center; gap:6px}
+.geotree .level{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; position:relative; padding:8px 0}
+.geotree .lnode{
+  background:var(--zm-primary); color:#fff;
+  padding:11px 22px; border-radius:var(--zm-radius-xs);
+  font-size:13.5px; font-weight:700;
+  box-shadow:0 4px 14px rgba(15,138,95,.25);
+}
+.geotree .level:nth-child(2) .lnode{background:#158A6A}
+.geotree .level:nth-child(3) .lnode{background:#2FBF71; font-weight:600}
+.geotree .level:nth-child(4) .lnode{background:#5BCCA0; font-weight:600; font-size:12.5px}
+.geotree .level:nth-child(5) .lnode{background:var(--zm-gold-bright); color:var(--zm-text); font-size:12px}
+.geotree .connect{width:2px; height:22px; background:var(--zm-border)}
+
+/* ============================================================
+   DIAGRAM WRAP & STEP CAPTIONS
+============================================================ */
+.diagram-wrap{
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius);
+  padding:24px 12px;
+  box-shadow:var(--zm-shadow);
+}
+.diagram-wrap svg{width:100%; height:auto; display:block}
+.step-caption{
+  display:flex; gap:14px; align-items:flex-start;
+  margin-top:18px; padding:18px 20px;
+  background:var(--zm-light);
+  border-radius:var(--zm-radius-sm);
+  border-left:3px solid var(--zm-accent);
+}
+.step-caption .num{
+  width:28px; height:28px; border-radius:50%;
+  background:var(--zm-primary); color:#fff;
+  font-size:14px; font-weight:800;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0;
+}
+.step-caption p{margin:2px 0 0; font-size:13.8px; color:var(--zm-text-muted); line-height:1.6}
+
+/* ============================================================
+   NINE-STEP LIST
+============================================================ */
+.loop-list{counter-reset:step; list-style:none; padding:0}
+.loop-list li{
+  counter-increment:step;
+  position:relative; padding:14px 16px 14px 52px;
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-sm);
+  font-size:13.5px; color:var(--zm-text-muted);
+  box-shadow:var(--zm-shadow-sm);
+  transition:.2s;
+}
+.loop-list li:hover{border-color:var(--zm-accent); box-shadow:var(--zm-shadow)}
+.loop-list li::before{
+  content:counter(step);
+  position:absolute; left:12px; top:50%; transform:translateY(-50%);
+  width:28px; height:28px; border-radius:50%;
+  background:var(--zm-primary); color:#fff;
+  font-weight:800; font-size:12px;
+  display:flex; align-items:center; justify-content:center;
+}
+.loop-list li b{color:var(--zm-text)}
+
+/* ============================================================
+   COMMODITY ACCORDION
+============================================================ */
+.commodity-tree{display:flex; flex-direction:column; gap:10px}
+.vertical-row{
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-sm);
+  overflow:hidden;
+  transition:.2s;
+}
+.vertical-row:hover{border-color:var(--zm-accent)}
+.vertical-head{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 20px; cursor:pointer; user-select:none;
+}
+.vertical-head h4{
+  margin:0; font-size:15px; font-weight:700;
+  display:flex; align-items:center; gap:10px; color:var(--zm-text);
+}
+.vertical-head .dot{width:10px; height:10px; border-radius:50%}
+.vertical-head .chev{
+  transition:transform .3s var(--ease);
+  color:var(--zm-text-muted);
+  font-size:12px;
+}
+.vertical-row.open .chev{transform:rotate(180deg)}
+.vertical-row.open .vertical-head{background:var(--zm-light)}
+.vertical-body{max-height:0; overflow:hidden; transition:max-height .4s var(--ease)}
+.vertical-body-inner{padding:0 20px 18px; display:flex; flex-direction:column; gap:10px}
+.commodity-item{background:var(--zm-bg); border-radius:var(--zm-radius-xs); padding:12px 16px; border:1px solid var(--zm-border)}
+.commodity-item .cname{font-weight:700; font-size:13.5px; margin-bottom:4px; color:var(--zm-text)}
+.commodity-item .cattrs{font-size:12px; color:var(--zm-text-muted)}
+.commodity-item .cattrs b{color:var(--zm-text)}
+
+/* ============================================================
+   RATE TYPE CARDS
+============================================================ */
+.rate-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px}
+.rate-card{
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius);
+  padding:24px; cursor:pointer;
+  transition:.25s var(--ease); position:relative;
+  box-shadow:var(--zm-shadow-sm);
+}
+.rate-card:hover{
+  border-color:var(--zm-accent);
+  box-shadow:var(--zm-shadow-lg);
+  transform:translateY(-3px);
+}
+.rate-card .rt-icon{
+  width:40px; height:40px; border-radius:var(--zm-radius-xs);
+  display:flex; align-items:center; justify-content:center;
+  margin-bottom:14px; font-size:20px;
+}
+.rate-card h4{margin:0 0 10px; font-size:15.5px; font-family:var(--font-head)}
+.rate-card .rt-row{font-size:12.5px; margin-bottom:6px; color:var(--zm-text-muted)}
+.rate-card .rt-row b{color:var(--zm-text); font-weight:600}
+
+/* ============================================================
+   PERSONA CARDS
+============================================================ */
+.persona-tier-label{
+  font-size:12px; font-weight:800; letter-spacing:.13em; text-transform:uppercase;
+  margin:44px 0 16px; display:flex; align-items:center; gap:10px; color:var(--zm-text-muted);
+}
+.persona-tier-label:first-child{margin-top:0}
+.persona-tier-label .swatch{width:12px; height:12px; border-radius:3px}
+.persona-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px}
+.persona-card{
+  background:var(--zm-surface);
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius);
+  overflow:hidden;
+  box-shadow:var(--zm-shadow-sm);
+  transition:.2s;
+}
+.persona-card:hover{box-shadow:var(--zm-shadow); border-color:var(--zm-accent)}
+.persona-card .p-top{padding:20px 20px 14px; border-bottom:1px solid var(--zm-border)}
+.persona-card .p-illus{
+  width:48px; height:48px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; color:#fff; font-weight:800; margin-bottom:12px;
+}
+.persona-card h4{margin:0; font-size:16px; font-family:var(--font-head)}
+.persona-card .p-role{font-size:12px; color:var(--zm-text-muted); margin-top:2px; font-weight:600}
+.persona-card .p-body{padding:14px 20px 20px; font-size:12.8px; color:var(--zm-text-muted)}
+.persona-card .p-row{margin-bottom:10px}
+.persona-card .p-row b{
+  display:block; font-size:10.5px; text-transform:uppercase;
+  letter-spacing:.07em; color:var(--zm-text); margin-bottom:3px; font-weight:700;
+}
+.persona-card .p-more{max-height:0; overflow:hidden; transition:max-height .4s var(--ease)}
+.persona-card .p-more-inner{padding:0 20px 18px; font-size:12.8px; color:var(--zm-text-muted)}
+.persona-card .p-expand{
+  width:100%; border:none; border-top:1px solid var(--zm-border);
+  background:var(--zm-surface); padding:12px;
+  font-size:12px; font-weight:700; font-family:var(--font-body);
+  color:var(--zm-primary); cursor:pointer; transition:.2s;
+}
+.persona-card .p-expand:hover{background:var(--zm-light)}
+.persona-card.expanded .p-expand .chev{transform:rotate(180deg)}
+.persona-card .p-expand .chev{display:inline-block; transition:transform .3s var(--ease)}
+.persona-card .p-tier-chip{
+  font-size:9.5px; font-weight:800; text-transform:uppercase;
+  letter-spacing:.05em; padding:3px 8px; border-radius:10px; margin-left:auto;
+}
+
+/* ============================================================
+   PYRAMID
+============================================================ */
+.pyramid{display:flex; flex-direction:column; align-items:center; gap:4px; margin:20px 0 10px}
+.pyramid .tier{
+  color:#fff; text-align:center; padding:20px; border-radius:var(--zm-radius-xs);
+  font-weight:700; position:relative;
+  display:flex; flex-direction:column; justify-content:center;
+}
+.pyramid .tier .tt{font-size:15px}
+.pyramid .tier .ts{font-size:12px; font-weight:500; opacity:.85; margin-top:4px}
+.pyramid .tier.t1{width:38%; background:var(--zm-dark)}
+.pyramid .tier.t2{width:62%; background:var(--zm-primary)}
+.pyramid .tier.t3{width:86%; background:var(--zm-text-muted)}
+
+/* ============================================================
+   JOURNEY
+============================================================ */
+.journey{display:flex; gap:0; overflow-x:auto; padding:14px 0 30px}
+.journey .jstep{flex:1; min-width:180px; position:relative; padding:0 16px; text-align:center}
+.journey .jstep .jcircle{
+  width:52px; height:52px; border-radius:50%;
+  background:var(--zm-surface); border:2px solid var(--zm-primary);
+  color:var(--zm-primary);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:800; margin:0 auto 14px; font-size:17px;
+  position:relative; z-index:2;
+}
+.journey .jstep.done .jcircle{background:var(--zm-primary); color:#fff}
+.journey .jstep::before{
+  content:''; position:absolute; top:26px; left:-50%; width:100%; height:2px;
+  background:var(--zm-border); z-index:1;
+}
+.journey .jstep:first-child::before{display:none}
+.journey .jstep h5{margin:0 0 4px; font-size:13.5px; font-family:var(--font-head)}
+.journey .jstep p{margin:0; font-size:11.8px; color:var(--zm-text-muted)}
+
+/* ============================================================
+   INSIGHT CARDS
+============================================================ */
+.insight-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px}
+.insight-card{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-sm); padding:20px;
+  box-shadow:var(--zm-shadow-sm);
+}
+.insight-card .ic{font-size:22px; margin-bottom:12px}
+.insight-card h5{margin:0 0 6px; font-size:14.5px; font-family:var(--font-head)}
+.insight-card p{margin:0; font-size:12.5px; color:var(--zm-text-muted)}
+
+/* ============================================================
+   PRINCIPLE CARDS
+============================================================ */
+.principle-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px}
+.principle-card{
+  background:linear-gradient(150deg, var(--zm-surface), var(--zm-bg));
+  border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius);
+  padding:28px; position:relative; overflow:hidden;
+  box-shadow:var(--zm-shadow-sm);
+}
+.principle-card .pnum{
+  position:absolute; top:14px; right:20px;
+  font-size:38px; font-weight:800; color:var(--zm-border);
+  font-family:var(--font-head);
+}
+.principle-card h4{margin:0 0 10px; font-size:17px; position:relative; font-family:var(--font-head)}
+.principle-card p{margin:0; font-size:13px; color:var(--zm-text-muted); position:relative}
+
+/* ============================================================
+   COLOR SWATCHES
+============================================================ */
+.color-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:18px}
+.color-card{
+  border-radius:var(--zm-radius); overflow:hidden;
+  border:1px solid var(--zm-border);
+  background:var(--zm-surface);
+  box-shadow:var(--zm-shadow-sm);
+}
+.color-card .swatch{height:96px; position:relative}
+.color-card .hex{
+  position:absolute; bottom:10px; left:14px;
+  color:#fff; font-weight:700; font-size:14px;
+  font-family:var(--font-head);
+}
+.color-card .info{padding:14px 16px}
+.color-card .info h5{margin:0 0 4px; font-size:14px; font-family:var(--font-head)}
+.color-card .info .role{
+  font-size:11px; color:var(--zm-text-muted);
+  text-transform:uppercase; letter-spacing:.05em;
+  font-weight:700; margin-bottom:8px;
+}
+.color-card .info p{margin:0; font-size:12.5px; color:var(--zm-text-muted)}
+
+/* ============================================================
+   TYPOGRAPHY SHOWCASE
+============================================================ */
+.type-block{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius); padding:28px; margin-bottom:16px;
+  box-shadow:var(--zm-shadow-sm);
+}
+.type-block .tlabel{
+  font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+  color:var(--zm-text-muted); font-weight:700; margin-bottom:12px;
+}
+.type-demo-head{font-family:var(--font-head); font-weight:700; font-size:34px; color:var(--zm-text); margin:0}
+.type-demo-body{font-family:var(--font-body); font-size:16px; color:var(--zm-text); max-width:560px; margin:0}
+.type-demo-num{font-family:var(--font-head); font-variant-numeric:tabular-nums; font-size:30px; font-weight:600; color:var(--zm-primary)}
+table.type-table{width:100%; border-collapse:collapse; font-size:14px}
+table.type-table th{
+  text-align:left; font-size:11px; text-transform:uppercase;
+  letter-spacing:.05em; color:var(--zm-text-muted);
+  padding:8px 10px; border-bottom:2px solid var(--zm-border);
+}
+table.type-table td{
+  padding:10px; border-bottom:1px solid var(--zm-border);
+  font-variant-numeric:tabular-nums;
+}
+
+/* ============================================================
+   ICON SHOWCASE
+============================================================ */
+.icon-compare{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+.icon-panel{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius); padding:24px; text-align:center;
+  box-shadow:var(--zm-shadow-sm);
+}
+.icon-panel .irow{display:flex; justify-content:center; gap:18px; margin:18px 0 6px; flex-wrap:wrap}
+.icon-panel .icon-item{display:flex; flex-direction:column; align-items:center; gap:8px; width:64px}
+.icon-panel .icon-glyph{
+  width:52px; height:52px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:24px;
+}
+.icon-panel.outlined .icon-glyph{
+  background:var(--zm-surface); border:1.5px solid var(--zm-border);
+  filter:grayscale(.35) opacity(.75);
+}
+.icon-panel.filled .icon-glyph{
+  background:var(--zm-light); border:1.5px solid var(--zm-accent);
+}
+.icon-panel .icon-cap{font-size:10.5px; color:var(--zm-text-muted); font-weight:600; line-height:1.3}
+.icon-panel h5{margin:0; font-size:13px; color:var(--zm-text-muted); text-transform:uppercase; letter-spacing:.05em}
+
+/* ============================================================
+   LAYOUT SYSTEM DEMO
+============================================================ */
+.layout-demo-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0}
+.layout-demo-grid .cell{
+  background:var(--zm-light); border:1px dashed var(--zm-accent);
+  border-radius:var(--zm-radius-xs); height:44px;
+}
+.layout-cards-demo{display:flex; gap:12px; flex-wrap:wrap}
+.layout-cards-demo .mini{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-xs); padding:12px 16px;
+  font-size:12.5px; flex:1; min-width:120px;
+}
+.layout-table-demo{width:100%; border-collapse:collapse; font-size:13px}
+.layout-table-demo th{
+  background:var(--zm-primary); color:#fff;
+  padding:8px 10px; text-align:left; font-size:11.5px;
+}
+.layout-table-demo td{padding:8px 10px; border-bottom:1px solid var(--zm-border)}
+.layout-table-demo tr:nth-child(even) td{background:var(--zm-bg)}
+.layout-responsive{display:flex; gap:56px; align-items:flex-end; flex-wrap:wrap; padding-top:34px}
+.rframe{border:2px solid var(--zm-text); border-radius:var(--zm-radius-xs); background:var(--zm-surface); padding:8px; position:relative}
+.rframe .lbl{position:absolute; top:-30px; left:0; font-size:11.5px; color:var(--zm-text-muted); font-weight:700; white-space:nowrap}
+.rframe .lbl b{color:var(--zm-text)}
+.rframe.mobile{width:110px; height:200px}
+.rframe.desktop{width:280px; height:160px}
+.rframe .rf-inner{
+  background:var(--zm-bg); width:100%; height:100%;
+  border-radius:var(--zm-radius-xs); padding:10px;
+  display:flex; flex-direction:column; gap:6px;
+}
+.rframe .rf-inner div{background:var(--zm-light); border-radius:3px; height:14px}
+
+/* ============================================================
+   ACCESSIBILITY INTERACTIVE
+============================================================ */
+.a11y-panel{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius); padding:28px;
+  display:grid; grid-template-columns:1fr 1fr; gap:28px;
+  box-shadow:var(--zm-shadow);
+}
+@media(max-width:760px){.a11y-panel{grid-template-columns:1fr}}
+.a11y-controls{display:flex; flex-direction:column; gap:14px}
+.toggle-row{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 16px; background:var(--zm-bg);
+  border-radius:var(--zm-radius-xs); border:1px solid var(--zm-border);
+}
+.toggle-row span{font-size:13.5px; font-weight:600}
+.switch{
+  position:relative; width:44px; height:24px;
+  background:var(--zm-border); border-radius:20px;
+  cursor:pointer; transition:.25s;
+}
+.switch::after{
+  content:''; position:absolute; top:2px; left:2px;
+  width:20px; height:20px; background:#fff;
+  border-radius:50%; transition:.25s;
+}
+.switch.on{background:var(--zm-primary)}
+.switch.on::after{transform:translateX(20px)}
+.a11y-demo{
+  border-radius:var(--zm-radius-sm); padding:20px; transition:.3s;
+  background:var(--zm-bg); display:flex; flex-direction:column;
+  gap:10px; justify-content:center;
+}
+.a11y-demo.low-contrast{background:#eef0f2}
+.a11y-demo .price-row{
+  display:flex; justify-content:space-between; align-items:center;
+  background:var(--zm-surface); padding:12px 16px;
+  border-radius:var(--zm-radius-xs); font-size:14px; font-weight:600;
+  border:1px solid var(--zm-border);
+}
+.a11y-demo.low-contrast .price-row{background:#f4f5f6; color:#b7bec7}
+.a11y-demo .up{color:var(--zm-success); display:flex; align-items:center; gap:5px}
+.a11y-demo .down{color:var(--zm-error); display:flex; align-items:center; gap:5px}
+.a11y-demo.colorblind .up,.a11y-demo.colorblind .down{filter:grayscale(1)}
+.a11y-demo.outdoor{background:#fdf9e9; box-shadow:inset 0 0 60px rgba(255,255,255,.9)}
+.a11y-demo.outdoor .price-row{background:#fffef8; font-weight:800}
+.touch-compare{display:flex; gap:20px; align-items:center; margin-top:6px}
+.touch-compare .tbtn{
+  border-radius:var(--zm-radius-xs); display:flex;
+  align-items:center; justify-content:center;
+  font-size:11px; font-weight:700;
+}
+.touch-compare .tbtn{background:#FDECEC; color:var(--zm-error)}
+.touch-compare .tbtn.big{background:var(--zm-light); color:var(--zm-primary)}
+.touch-compare .tsmall{width:28px; height:28px}
+.touch-compare .tbig{width:48px; height:48px}
+
+/* ============================================================
+   TRUST FLOW
+============================================================ */
+.trust-flow{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.trust-node{
+  flex:1; min-width:150px; text-align:center;
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius-sm); padding:22px 14px;
+  position:relative; box-shadow:var(--zm-shadow-sm);
+  transition:.2s;
+}
+.trust-node:hover{border-color:var(--zm-accent); box-shadow:var(--zm-shadow)}
+.trust-node .tn-icon{
+  width:44px; height:44px; border-radius:50%; margin:0 auto 12px;
+  display:flex; align-items:center; justify-content:center;
+  color:#fff; font-weight:800;
+}
+.trust-node h5{margin:0 0 6px; font-size:14.5px; font-family:var(--font-head)}
+.trust-node p{margin:0; font-size:11.8px; color:var(--zm-text-muted)}
+.trust-arrow{color:var(--zm-border); font-size:20px}
+
+/* ============================================================
+   VISION
+============================================================ */
+.vision-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px}
+.vision-card{
+  background:var(--zm-dark); color:#fff;
+  border-radius:var(--zm-radius); padding:26px 22px; text-align:center;
+  transition:.2s;
+}
+.vision-card:hover{background:var(--zm-primary); transform:translateY(-2px)}
+.vision-card .vicon{font-size:26px; margin-bottom:12px}
+.vision-card h5{margin:0 0 6px; font-size:15px; font-family:var(--font-head)}
+.vision-card p{margin:0; font-size:12px; color:rgba(234,248,242,.7)}
+
+
+
+/* ============================================================
+   MISC / UTIL
+============================================================ */
+.dim{color:var(--zm-text-muted)}
+.tag{
+  display:inline-block; font-size:11px; font-weight:700;
+  padding:4px 11px; border-radius:20px;
+  text-transform:uppercase; letter-spacing:.04em;
+}
+
+/* ============================================================
+   RESEARCH SUPPORT CARDS
+============================================================ */
+.research-support{
+  margin-top:18px; padding:18px 20px;
+  background:var(--zm-light);
+  border-left:3px solid var(--zm-accent);
+  border-radius:0 var(--zm-radius-sm) var(--zm-radius-sm) 0;
+}
+.research-support .rs-label{
+  font-size:10.5px; font-weight:800; text-transform:uppercase;
+  letter-spacing:.1em; color:var(--zm-primary); margin-bottom:9px;
+  display:flex; align-items:center; gap:7px;
+}
+.research-support .rs-label::before{
+  content:'✓'; display:inline-flex; width:15px; height:15px;
+  border-radius:50%; background:var(--zm-primary); color:#fff;
+  font-size:9px; align-items:center; justify-content:center;
+}
+.research-support ul{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:7px}
+.research-support li{
+  font-size:12.3px; color:var(--zm-text-muted);
+  padding-left:15px; position:relative; line-height:1.5;
+}
+.research-support li::before{
+  content:'—'; position:absolute; left:0;
+  color:var(--zm-accent); font-weight:700;
+}
+.research-support li b{color:var(--zm-text); font-weight:700}
+.research-grid-2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+@media(max-width:700px){.research-grid-2{grid-template-columns:1fr}}
+
+/* ============================================================
+   WHY-THIS-DECISION BLOCKS
+============================================================ */
+.decision-block{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius); padding:28px; margin-bottom:16px;
+  box-shadow:var(--zm-shadow-sm);
+}
+.decision-block .db-head{display:flex; align-items:center; gap:12px; margin-bottom:14px}
+.decision-block .db-swatch{width:32px; height:32px; border-radius:var(--zm-radius-xs); flex-shrink:0}
+.decision-block h4{margin:0; font-size:17px; font-family:var(--font-head)}
+.decision-factor-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:6px}
+.decision-factor{background:var(--zm-bg); border-radius:var(--zm-radius-xs); padding:12px 14px; border:1px solid var(--zm-border)}
+.decision-factor .df-label{
+  font-size:10.5px; text-transform:uppercase;
+  letter-spacing:.07em; font-weight:800; color:var(--zm-text-muted); margin-bottom:4px;
+}
+.decision-factor .df-text{font-size:12.5px; color:var(--zm-text)}
+
+/* ============================================================
+   PRODUCT PHILOSOPHY
+============================================================ */
+.philosophy-flow{display:flex; flex-direction:column; align-items:center; gap:0; margin:30px 0}
+.philosophy-flow .pf-node{
+  background:var(--zm-surface); border:2px solid var(--zm-border);
+  border-radius:var(--zm-radius); padding:22px 34px; text-align:center;
+  min-width:280px; position:relative; transition:.3s;
+}
+.philosophy-flow .pf-node.active{border-color:var(--zm-accent); box-shadow:var(--zm-shadow)}
+.philosophy-flow .pf-node .pf-tag{
+  font-size:10.5px; text-transform:uppercase; letter-spacing:.08em;
+  font-weight:800; color:var(--zm-primary); margin-bottom:6px;
+}
+.philosophy-flow .pf-node h4{margin:0 0 4px; font-size:18px; font-family:var(--font-head)}
+.philosophy-flow .pf-node p{margin:0; font-size:13px; color:var(--zm-text-muted)}
+.philosophy-flow .pf-connector{width:2px; height:38px; background:var(--zm-border)}
+.not-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:30px}
+.not-card{
+  background:var(--zm-bg); border-radius:var(--zm-radius-sm);
+  padding:20px; text-align:center; position:relative;
+  border:1px solid var(--zm-border);
+}
+.not-card .nc-x{color:var(--zm-error); font-size:22px; font-weight:800; margin-bottom:8px}
+.not-card h5{margin:0 0 4px; font-size:14.5px; text-decoration:line-through; color:var(--zm-text-muted)}
+.not-card.yes{background:var(--zm-light); border:2px solid var(--zm-accent)}
+.not-card.yes .nc-x{color:var(--zm-primary)}
+.not-card.yes h5{text-decoration:none; color:var(--zm-primary); font-weight:800}
+.not-card p{margin:6px 0 0; font-size:12px; color:var(--zm-text-muted)}
+
+/* ============================================================
+   DATA ENTRY CHANNELS
+============================================================ */
+.channel-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:10px}
+@media(max-width:900px){.channel-grid{grid-template-columns:1fr}}
+.channel-card{
+  background:var(--zm-surface); border:1px solid var(--zm-border);
+  border-radius:var(--zm-radius); padding:24px;
+  box-shadow:var(--zm-shadow); transition:.2s;
+}
+.channel-card:hover{border-color:var(--zm-accent)}
+.channel-card .ch-head{display:flex; align-items:center; gap:12px; margin-bottom:8px}
+.channel-card .ch-icon{
+  width:42px; height:42px; border-radius:var(--zm-radius-xs);
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; color:#fff;
+}
+.channel-card h4{margin:0; font-size:15.5px; font-family:var(--font-head)}
+.channel-card .ch-who{font-size:11.5px; color:var(--zm-text-muted); margin-bottom:14px}
+.channel-track{
+  position:relative; height:56px; background:var(--zm-bg);
+  border-radius:var(--zm-radius-xs); margin-bottom:12px; overflow:hidden;
+  border:1px solid var(--zm-border);
+}
+.channel-track .ct-stop{
+  position:absolute; top:50%; transform:translateY(-50%);
+  font-size:9.5px; font-weight:800; color:var(--zm-text-muted);
+  text-align:center; width:44px;
+}
+.channel-track .ct-dot{position:absolute; width:9px; height:9px; border-radius:50%; top:50%; margin-top:-4.5px}
+.channel-card .ch-desc{font-size:12.3px; color:var(--zm-text-muted); margin:0}
+.channel-card .ch-when{
+  margin-top:10px; padding-top:10px;
+  border-top:1px dashed var(--zm-border);
+  font-size:11.8px; color:var(--zm-text-muted);
+}
+.channel-card .ch-when b{color:var(--zm-text)}
+
+/* ============================================================
+   NODE DETAIL PANEL (ARCHITECTURE)
+============================================================ */
+.arch-legend{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px}
+.arch-legend button{
+  border:1px solid var(--zm-border); background:var(--zm-surface);
+  color:var(--zm-text-muted); font-size:12px; font-weight:700;
+  font-family:var(--font-body);
+  padding:8px 16px; border-radius:20px; cursor:pointer; transition:.2s;
+}
+.arch-legend button.on{background:var(--zm-primary); border-color:var(--zm-primary); color:#fff}
+.arch-legend button:hover:not(.on){border-color:var(--zm-accent); color:var(--zm-primary)}
+.arc-node{cursor:pointer}
+.node-detail{
+  margin-top:16px; background:var(--zm-light);
+  border-radius:var(--zm-radius-sm); padding:20px 24px;
+  min-height:96px; transition:.2s;
+  border:1px solid var(--zm-border);
+}
+.node-detail .nd-title{
+  font-size:15px; font-weight:800; color:var(--zm-text);
+  margin-bottom:12px; display:flex; align-items:center; gap:8px;
+  font-family:var(--font-head);
+}
+.node-detail .nd-title .swatch{width:12px; height:12px; border-radius:3px}
+.node-detail .nd-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px}
+.node-detail .nd-item b{
+  display:block; font-size:10.5px; text-transform:uppercase;
+  letter-spacing:.05em; color:var(--zm-text-muted); margin-bottom:3px;
+}
+.node-detail .nd-item span{font-size:12.8px; color:var(--zm-text)}
+.node-detail .nd-hint{font-size:11.5px; color:var(--zm-text-muted); font-style:italic}
+
+/* ============================================================
+   TABLES
+============================================================ */
+.zm-table-wrap{overflow-x:auto; border-radius:var(--zm-radius); border:1px solid var(--zm-border)}
+.zm-table{width:100%; border-collapse:collapse; font-size:14px}
+.zm-table thead th{
+  background:var(--zm-light); color:var(--zm-primary);
+  padding:12px 14px; text-align:left; font-size:12px;
+  font-weight:700; letter-spacing:.04em;
+  border-bottom:2px solid var(--zm-border);
+}
+.zm-table tbody td{
+  padding:12px 14px; border-bottom:1px solid var(--zm-border);
+  color:var(--zm-text);
+}
+.zm-table tbody tr:last-child td{border-bottom:none}
+.zm-table tbody tr:nth-child(even) td{background:var(--zm-bg)}
+.zm-table tbody tr:hover td{background:var(--zm-light)}
+
+/* ============================================================
+   CALLOUT BOXES
+============================================================ */
+.callout{border-radius:var(--zm-radius-sm); padding:16px 20px; margin:16px 0}
+.callout-info{background:var(--zm-light); border-left:3px solid var(--zm-primary)}
+.callout-warning{background:var(--zm-gold-light); border-left:3px solid var(--zm-gold)}
+.callout-error{background:#FDECEC; border-left:3px solid var(--zm-error)}
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+@media(max-width:640px){
+  .section{padding:70px 18px}
+  .a11y-panel{padding:20px}
+  .icon-compare{grid-template-columns:1fr}
+  h2.title{font-size:28px}
+}
+</style>
+</head>
+<body>
+
+<div id="topProgress"></div>
+<nav id="railNav"></nav>
+<div id="brandBar">
+  <div class="bb-inner">
+    <div class="wm">Zarai<span>Mandi</span></div>
+    <div class="section-label" id="sectionLabel"></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     HERO
+============================================================ -->
+<section id="hero" data-nav="Overview">
+  <canvas id="heroCanvas"></canvas>
+  <div class="hero-radial"></div>
+  <div class="hero-inner">
+    <div class="hero-kicker">Architecture &amp; Data Flow</div>
+    <h1 class="hero-title">One <span class="accent">backbone.</span><br>Every price.</h1>
+    <p class="hero-sub">Whichever channel a price enters — spreadsheet, app, or WhatsApp — it crosses the same backbone before it reaches anyone downstream.</p>
+  </div>
+  <div class="hero-scroll">
+    <span>Scroll</span>
+    <div class="line"></div>
+  </div>
+</section>
+
+<div class="section-separator"></div>
+
+<!-- ============================================================
+     ARCHITECTURE
+============================================================ -->
+<section class="section" id="architecture" data-nav="Architecture">
+  <div class="eyebrow reveal">System Architecture</div>
+  <h2 class="title reveal">One backbone. No shortcuts, no second copy.</h2>
+  <p class="lede reveal">Whichever door a price walks in through, it crosses the exact same backbone before it reaches anyone downstream. Click any box below to see what it does, what feeds it, and what depends on it.</p>
+
+  <div class="arch-legend reveal" id="archLegend">
+    <button class="on" data-layer="all">Full System</button>
+    <button data-layer="collection">1 · Collection</button>
+    <button data-layer="validation">2 · Validation</button>
+    <button data-layer="sync">3 · Synchronization</button>
+    <button data-layer="distribution">4 · Distribution</button>
+  </div>
+
+  <div class="diagram-wrap reveal" id="archDiagram">
+    <svg viewBox="0 0 960 420" id="archSvg">
+      <defs>
+        <marker id="am" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#6B7280"/></marker>
+      </defs>
+      <path class="arc-edge" data-layer="collection" d="M190,45 C220,45 220,135 250,135" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="collection" d="M190,135 L250,135" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="collection" d="M190,225 C220,225 220,135 250,135" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="validation" d="M400,135 L460,135" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="validation" d="M600,135 L660,135" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="sync" d="M765,170 C765,200 610,190 610,220" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="distribution" d="M340,290 C300,290 260,300 220,330" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+      <path class="arc-edge" data-layer="distribution" d="M540,290 C600,290 660,300 715,330" stroke="#E5E7EB" stroke-width="2" marker-end="url(#am)" fill="none"/>
+
+      <g class="arc-node" data-layer="collection" data-i="0"><rect x="10" y="10" width="180" height="70" rx="12" fill="#0F8A5F"/><text x="100" y="40" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">Agron Google Sheet</text><text x="100" y="58" text-anchor="middle" fill="#EAF8F2" font-size="10">agronomist · bulk rows</text></g>
+      <g class="arc-node" data-layer="collection" data-i="1"><rect x="10" y="100" width="180" height="70" rx="12" fill="#B9822E"/><text x="100" y="130" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">Representative App</text><text x="100" y="148" text-anchor="middle" fill="#FBF1DD" font-size="10">gate witness · form entry</text></g>
+      <g class="arc-node" data-layer="collection" data-i="2"><rect x="10" y="190" width="180" height="70" rx="12" fill="#0A5E43"/><text x="100" y="220" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">WhatsApp Entry</text><text x="100" y="238" text-anchor="middle" fill="#EAF8F2" font-size="10">no internet / touch-phone</text></g>
+
+      <g class="arc-node" data-layer="collection" data-i="3"><rect x="250" y="100" width="150" height="70" rx="12" fill="#2FBF71"/><text x="325" y="130" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">AgriInfo</text><text x="325" y="148" text-anchor="middle" fill="#EAF8F2" font-size="10">receives all channels</text></g>
+      <g class="arc-node" data-layer="validation" data-i="4"><rect x="460" y="100" width="140" height="70" rx="12" fill="#0F8A5F"/><text x="530" y="130" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">PAR</text><text x="530" y="148" text-anchor="middle" fill="#EAF8F2" font-size="10">duplicated · pending review</text></g>
+      <g class="arc-node" data-layer="validation" data-i="5"><rect x="660" y="100" width="210" height="70" rx="12" fill="#B9822E"/><text x="765" y="130" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">Admin Approval</text><text x="765" y="148" text-anchor="middle" fill="#FBF1DD" font-size="10">reviewed before publishing</text></g>
+      <g class="arc-node" data-layer="sync" data-i="6"><rect x="270" y="220" width="340" height="70" rx="14" fill="#0A5E43"/><text x="440" y="250" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">Zarai Mandi Database</text><text x="440" y="268" text-anchor="middle" fill="#EAF8F2" font-size="10">single source of truth — duplicated in once, never twice</text></g>
+      <g class="arc-node" data-layer="distribution" data-i="7"><rect x="90" y="330" width="260" height="70" rx="12" fill="#2FBF71"/><text x="220" y="360" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">Customer App</text><text x="220" y="378" text-anchor="middle" fill="#EAF8F2" font-size="10">reads live from ZM DB</text></g>
+      <g class="arc-node" data-layer="distribution" data-i="8"><rect x="560" y="330" width="310" height="70" rx="12" fill="#0F8A5F"/><text x="715" y="360" text-anchor="middle" fill="#fff" font-weight="700" font-size="13">Periscope → WhatsApp Groups</text><text x="715" y="378" text-anchor="middle" fill="#EAF8F2" font-size="10">General &amp; Exclusive, per commodity</text></g>
+    </svg>
+  </div>
+
+  <div class="node-detail reveal" id="nodeDetail">
+    <div class="nd-title"><span class="swatch" style="background:var(--zm-primary)"></span>Agron Google Sheet</div>
+    <div class="nd-grid">
+      <div class="nd-item"><b>Purpose</b><span>Let an agronomist log many prices fast, in a structured row</span></div>
+      <div class="nd-item"><b>Input</b><span>Date, Station, By-Product, Variety, Min/Max price, Unit, Arrival</span></div>
+      <div class="nd-item"><b>Output</b><span>Rows that feed straight into AgriInfo, same shape as any other channel</span></div>
+      <div class="nd-item"><b>If it failed</b><span>High-volume, multi-commodity days would have no fast path</span></div>
+    </div>
+  </div>
+
+  <div class="step-caption reveal">
+    <div class="num">→</div>
+    <div><p>Whichever door a price enters — <b>Agron Sheet, Representative App, or WhatsApp</b> — it reaches <b>AgriInfo</b> the same way → is duplicated into <b>PAR</b> → waits for <b>Admin Approval</b> → is duplicated once more into the <b>Zarai Mandi Database</b>, the single source of truth → the <b>Customer App</b> and <b>Periscope's WhatsApp groups</b> both read that exact same record, with no second copy anywhere.</p></div>
+  </div>
+</section>
+
+<div class="section-separator"></div>
+
+<!-- ============================================================
+     DATA FLOW
+============================================================ -->
+<section class="section" id="dataflow" data-nav="Data Flow">
+  <div class="eyebrow reveal">Watching a Price Travel</div>
+  <h2 class="title reveal">From a gate to a phone screen.</h2>
+  <p class="lede reveal">Follow a single commodity price as it moves from raw observation to something a farmer three districts away can read.</p>
+  <div class="diagram-wrap reveal" style="padding:34px 20px 20px">
+    <svg viewBox="0 0 900 160" id="flowSvg">
+      <path id="flowPath" d="M40,80 C180,10 260,150 400,80 S620,10 760,80" stroke="#E5E7EB" stroke-width="3" fill="none"/>
+      <g id="flowLabels">
+        <text x="40" y="115" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F2937">Commodity</text>
+        <text x="270" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F2937">Representative</text>
+        <text x="500" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F2937">Verification</text>
+        <text x="640" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F2937">Database</text>
+        <text x="800" y="115" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F2937">Customer</text>
+      </g>
+    </svg>
+  </div>
+  <ol class="loop-list" id="nineStepList" style="counter-reset:step; list-style:none; padding:0; margin:26px 0 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px"></ol>
+</section>
+
+<div class="section-separator"></div>
+
+<!-- ============================================================
+     WHATSAPP FLOW
+============================================================ -->
+<section class="section" id="whatsappflow" data-nav="WhatsApp Flow">
+  <div class="eyebrow reveal">Simulating One Channel in Detail</div>
+  <h2 class="title reveal">Why WhatsApp exists in this pipeline.</h2>
+  <p class="lede reveal">In mandis with poor internet or a touch-phone-only representative, WhatsApp isn't a fallback bolted on for convenience — it's what keeps that mandi's prices from silently disappearing from the dataset.</p>
+  <div class="diagram-wrap reveal" style="padding:34px 20px 20px">
+    <svg viewBox="0 0 900 150" id="waFlowSvg">
+      <path id="waFlowPath" d="M40,75 C160,20 260,130 380,75 S560,20 680,75 S840,130 860,75" stroke="#E5E7EB" stroke-width="3" fill="none"/>
+      <g>
+        <text x="40" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">Representative</text>
+        <text x="220" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">WhatsApp Message</text>
+        <text x="380" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">Keyed into AgriInfo</text>
+        <text x="560" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">PAR → Admin Approval</text>
+        <text x="720" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">ZM Database</text>
+        <text x="860" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">WhatsApp Group</text>
+      </g>
+    </svg>
+  </div>
+  <div class="research-grid-2" style="margin-top:20px">
+    <div class="decision-factor"><div class="df-label">Who uses it</div><div class="df-text">Representatives at mandis with unreliable internet, or those without a smartphone able to run the Rep App.</div></div>
+    <div class="decision-factor"><div class="df-label">When it's used</div><div class="df-text">In place of the Rep App or Agron Sheet — whenever those channels aren't practical in the moment.</div></div>
+    <div class="decision-factor"><div class="df-label">Where it re-enters on the customer side</div><div class="df-text">Periscope watches the ZM Database and drops every new, approved entry into that commodity's General and Exclusive WhatsApp groups.</div></div>
+    <div class="decision-factor"><div class="df-label">Why it matters in Pakistan</div><div class="df-text">WhatsApp is the most widely reachable app in rural Pakistan — reaching representatives and customers who may never open a dedicated app at all.</div></div>
+  </div>
+  <div class="research-support reveal">
+    <div class="rs-label">Research Support</div>
+    <ul>
+      <li><b>GSMA Mobile Economy — South Asia</b> — messaging apps consistently out-reach dedicated apps in low-smartphone-penetration rural markets.</li>
+      <li><b>USDA / Agmarknet field-reporting models</b> — a low-friction fallback channel is what keeps rural reporting coverage from degrading during connectivity gaps.</li>
+    </ul>
+  </div>
+</section>
+
+<div class="section-separator"></div>
+
+<!-- ============================================================
+     SHEETS FLOW
+============================================================ -->
+<section class="section" id="sheetsflow" data-nav="Sheets Flow">
+  <div class="eyebrow reveal">Simulating a Second Channel in Detail</div>
+  <h2 class="title reveal">Why a spreadsheet is a first-class input, not a workaround.</h2>
+  <p class="lede reveal">An agronomist logging dozens of prices across commodities in one sitting needs a structured row, not a tap-through form — the sheet is the fastest path for high-volume, multi-commodity days.</p>
+  <div class="diagram-wrap reveal" style="padding:34px 20px 20px">
+    <svg viewBox="0 0 900 150" id="sheetFlowSvg">
+      <path id="sheetFlowPath" d="M40,75 C160,20 260,130 380,75 S560,20 680,75 S840,130 860,75" stroke="#E5E7EB" stroke-width="3" fill="none"/>
+      <g>
+        <text x="40" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">Agronomist</text>
+        <text x="220" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">Google Sheet Row</text>
+        <text x="380" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">Synced to AgriInfo</text>
+        <text x="560" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">PAR → Admin Approval</text>
+        <text x="720" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">ZM Database</text>
+        <text x="860" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#1F2937">Distribution</text>
+      </g>
+    </svg>
+  </div>
+  <div class="research-grid-2" style="margin-top:20px">
+    <div class="decision-factor"><div class="df-label">Row shape</div><div class="df-text">Date · Station · By-Product · Variety · Minimum &amp; Maximum Price · Price Unit · Arrival &amp; Arrival Unit.</div></div>
+    <div class="decision-factor"><div class="df-label">Who uses it</div><div class="df-text">Agronomists reviewing and logging prices in bulk, not individual field representatives.</div></div>
+    <div class="decision-factor"><div class="df-label">Same backbone, same rules</div><div class="df-text">Rows feed into AgriInfo exactly like an app submission or a WhatsApp message — no separate approval track.</div></div>
+    <div class="decision-factor"><div class="df-label">Why it matters</div><div class="df-text">This is the shape every mock dataset in the prototype already follows — the sheet isn't an edge case, it's the reference format.</div></div>
+  </div>
+  <div class="research-support reveal">
+    <div class="rs-label">Research Support</div>
+    <ul>
+      <li><b>Baymard Institute</b> — structured, tabular entry consistently outperforms multi-screen forms for repetitive, high-volume data tasks.</li>
+      <li><b>Nielsen Norman Group</b> — matching an input tool to its user's actual workflow reduces error rate far more than adding validation after the fact.</li>
+    </ul>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+/* ============================================================
+   HERO — Three.js particle field (green agriculture field)
+============================================================ */
+(function heroScene(){
+  const canvas = document.getElementById('heroCanvas');
+  if(!canvas) return;
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.z = 18;
+
+  function size(){
+    const h = document.getElementById('hero').clientHeight;
+    renderer.setSize(window.innerWidth, h);
+    camera.aspect = window.innerWidth/h;
+    camera.updateProjectionMatrix();
+  }
+  size();
+
+  const COUNT = 1800;
+  const positions = new Float32Array(COUNT*3);
+  const colors = new Float32Array(COUNT*3);
+  const cGreen = new THREE.Color(0x2FBF71);
+  const cLight = new THREE.Color(0xEAF8F2);
+  const cGold = new THREE.Color(0xE4B04D);
+  for(let i=0;i<COUNT;i++){
+    positions[i*3]   = (Math.random()-0.5)*46;
+    positions[i*3+1] = (Math.random()-0.5)*26;
+    positions[i*3+2] = (Math.random()-0.5)*30;
+    const c = Math.random();
+    const col = c<0.6?cGreen:(c<0.85?cLight:cGold);
+    colors[i*3]=col.r; colors[i*3+1]=col.g; colors[i*3+2]=col.b;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  const mat = new THREE.PointsMaterial({size:0.13, vertexColors:true, transparent:true, opacity:0.8, depthWrite:false, blending:THREE.AdditiveBlending});
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+
+  let mx=0,my=0;
+  window.addEventListener('mousemove', e=>{
+    mx = (e.clientX/window.innerWidth - 0.5);
+    my = (e.clientY/window.innerHeight - 0.5);
+  });
+
+  function animate(){
+    requestAnimationFrame(animate);
+    points.rotation.y += 0.0008;
+    points.rotation.x = my*0.12;
+    camera.position.x += (mx*2 - camera.position.x)*0.02;
+    renderer.render(scene, camera);
+  }
+  animate();
+  window.addEventListener('resize', size);
+})();
+
+/* small end-canvas ambient */
+(function endScene(){
+  const canvas = document.getElementById('endCanvas');
+  if(!canvas) return;
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  camera.position.z = 14;
+  function size(){
+    const el = document.getElementById('ending');
+    renderer.setSize(el.clientWidth, el.clientHeight);
+    camera.aspect = el.clientWidth/el.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  size();
+  const COUNT=500;
+  const positions=new Float32Array(COUNT*3);
+  for(let i=0;i<COUNT;i++){
+    positions[i*3]=(Math.random()-0.5)*40;
+    positions[i*3+1]=(Math.random()-0.5)*24;
+    positions[i*3+2]=(Math.random()-0.5)*20;
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  const mat=new THREE.PointsMaterial({size:0.1, color:0x2FBF71, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending});
+  const pts=new THREE.Points(geo,mat);
+  scene.add(pts);
+  function animate(){requestAnimationFrame(animate); pts.rotation.y+=0.0006; renderer.render(scene,camera);}
+  animate();
+  window.addEventListener('resize', size);
+})();
+
+/* ============================================================
+   HERO TEXT ENTRANCE
+============================================================ */
+gsap.set('.hero-title, .hero-sub', {y:24});
+gsap.timeline({delay:0.2})
+  .to('.hero-kicker', {opacity:1, y:0, duration:0.8, ease:'power2.out'})
+  .to('.hero-title', {opacity:1, y:0, duration:1, ease:'power3.out'}, '-=0.5')
+  .to('.hero-sub', {opacity:1, duration:0.9}, '-=0.6')
+  .to('.hero-scroll', {opacity:1, duration:0.8}, '-=0.4');
+
+/* ============================================================
+   GENERIC SCROLL REVEALS
+============================================================ */
+document.querySelectorAll('.reveal').forEach(el=>{
+  gsap.to(el, {
+    opacity:1, y:0, duration:0.8, ease:'power2.out',
+    scrollTrigger:{trigger:el, start:'top 88%'}
+  });
+});
+document.querySelectorAll('.reveal-stagger').forEach(group=>{
+  if(!group.children.length) return;
+  gsap.set(group.children, {opacity:0, y:24});
+  gsap.to(group.children, {
+    opacity:1, y:0, duration:0.7, stagger:0.1, ease:'power2.out',
+    scrollTrigger:{trigger:group, start:'top 88%'}
+  });
+});
+
+/* ============================================================
+   TOP PROGRESS BAR + BRAND BAR + RAIL NAV
+============================================================ */
+const sections = document.querySelectorAll('[data-nav]');
+const rail = document.getElementById('railNav');
+sections.forEach(s=>{
+  const a = document.createElement('a');
+  a.href = '#'+ (s.id || 'hero');
+  a.dataset.label = s.dataset.nav;
+  a.dataset.target = s.id || 'hero';
+  rail.appendChild(a);
+});
+const railLinks = rail.querySelectorAll('a');
+
+function updateProgress(){
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  document.getElementById('topProgress').style.width = (scrollTop/docHeight*100)+'%';
+}
+window.addEventListener('scroll', updateProgress);
+updateProgress();
+
+const brandBar = document.getElementById('brandBar');
+const sectionLabel = document.getElementById('sectionLabel');
+const heroEl = document.getElementById('hero');
+
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      const id = entry.target.id || 'hero';
+      railLinks.forEach(l=> l.classList.toggle('active', l.dataset.target===id));
+      sectionLabel.textContent = entry.target.dataset.nav;
+    }
+  });
+}, {rootMargin:'-45% 0px -45% 0px'});
+sections.forEach(s=> io.observe(s));
+
+const bio = new IntersectionObserver((entries)=>{
+  entries.forEach(e=> brandBar.classList.toggle('show', !e.isIntersecting));
+}, {rootMargin:'-10% 0px 0px 0px'});
+if(heroEl) bio.observe(heroEl);
+
+/* ============================================================
+   ARCHITECTURE DIAGRAM — sequential node/edge reveal on scroll
+============================================================ */
+gsap.set('#archSvg .arc-node', {opacity:0.15});
+gsap.set('#archSvg .arc-edge', {strokeDasharray:600, strokeDashoffset:600});
+ScrollTrigger.create({
+  trigger:'#archDiagram', start:'top 70%',
+  onEnter:()=>{
+    gsap.to('#archSvg .arc-node', {opacity:1, duration:0.5, stagger:0.18, ease:'power1.out'});
+    gsap.to('#archSvg .arc-edge', {strokeDashoffset:0, duration:1.4, stagger:0.18, ease:'power1.out', delay:0.2});
+  }
+});
+
+/* ---- architecture: legend filter + clickable node detail ---- */
+const nodeDetails = {
+  0:{title:'Agron Google Sheet', color:'#0F8A5F', purpose:'Let an agronomist log many prices fast, in a structured row', input:'Date, Station, By-Product, Variety, Min/Max price, Unit, Arrival', output:'Rows that feed straight into AgriInfo, same shape as any other channel', fail:'High-volume, multi-commodity days would have no fast path'},
+  1:{title:'Representative App', color:'#B9822E', purpose:'Capture a price the moment it is witnessed at the gate', input:'Live auction / negotiated sale, observed in person, plus attendance and a short video as field proof', output:'A verifiable price entry submitted straight into AgriInfo', fail:'No independently-verifiable field entry would exist at all'},
+  2:{title:'WhatsApp Entry', color:'#0A5E43', purpose:'Keep low-connectivity or touch-phone-only mandis from creating coverage gaps', input:'A plain-text price message sent by the representative', output:'Manually keyed into AgriInfo, same downstream path as any other channel', fail:'Entire mandis with poor internet would simply go dark'},
+  3:{title:'AgriInfo', color:'#2FBF71', purpose:'The single ingestion point every entry passes through once, regardless of channel', input:'Sheet rows, app submissions, and WhatsApp messages — all three, unmodified', output:'Every entry duplicated into PAR for review', fail:'Three channels would each need their own separate pipeline — no shared backbone'},
+  4:{title:'PAR', color:'#0F8A5F', purpose:'Hold every entry in a pending state until it is checked', input:'A raw duplicate of the AgriInfo record', output:'A queued entry, waiting on Admin Approval', fail:'Unverified prices could reach customers with no review step at all'},
+  5:{title:'Admin Approval', color:'#B9822E', purpose:'The one gate every price passes through — what makes the data verified, not just collected', input:'A pending PAR entry', output:'An approved record, cleared to publish', fail:'Speed would quietly replace trust as the product\u2019s actual value'},
+  6:{title:'Zarai Mandi Database', color:'#0A5E43', purpose:'The single source of truth both the Customer App and Periscope read from', input:'Approved entries, duplicated in exactly once after Admin Approval', output:'One canonical record per price, with no second independent copy', fail:'The Customer App and WhatsApp groups could quietly disagree with each other'},
+  7:{title:'Customer App', color:'#2FBF71', purpose:'Turn a verified price into a business decision', input:'Live reads from the ZM Database — no separate copy, no extra delay', output:'Commodity rates, market updates, and mandi views for every customer persona', fail:'Farmers, traders and mill owners would have no single place to compare prices'},
+  8:{title:'Periscope \u2192 WhatsApp Groups', color:'#0F8A5F', purpose:'Reach the people who may never open the app itself', input:'New-entry detection on the ZM Database, the moment a price lands', output:'A formatted message dropped into that commodity\u2019s General and Exclusive WhatsApp groups', fail:'WhatsApp-first representatives and customers would be cut off from live prices'}
+};
+function renderNodeDetail(i){
+  const d = nodeDetails[i];
+  document.getElementById('nodeDetail').innerHTML = `
+    <div class="nd-title"><span class="swatch" style="background:${d.color}"></span>${d.title}</div>
+    <div class="nd-grid">
+      <div class="nd-item"><b>Purpose</b><span>${d.purpose}</span></div>
+      <div class="nd-item"><b>Input</b><span>${d.input}</span></div>
+      <div class="nd-item"><b>Output</b><span>${d.output}</span></div>
+      <div class="nd-item"><b>If it failed</b><span>${d.fail}</span></div>
+    </div>`;
+}
+document.querySelectorAll('#archSvg .arc-node').forEach(n=>{
+  n.addEventListener('click', ()=>{
+    renderNodeDetail(n.dataset.i);
+    document.querySelectorAll('#archSvg .arc-node rect').forEach(r=>r.style.filter='none');
+    n.querySelector('rect').style.filter = 'drop-shadow(0 0 0 3px rgba(0,0,0,0))';
+  });
+});
+document.querySelectorAll('#archLegend button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#archLegend button').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    const layer = btn.dataset.layer;
+    document.querySelectorAll('#archSvg .arc-node').forEach(n=>{
+      gsap.to(n, {opacity:(layer==='all'||n.dataset.layer===layer)?1:0.15, duration:0.3});
+    });
+    document.querySelectorAll('#archSvg .arc-edge').forEach(e=>{
+      gsap.to(e, {opacity:(layer==='all'||e.dataset.layer===layer)?1:0.12, duration:0.3});
+    });
+  });
+});
+
+/* ============================================================
+   DATA FLOW — particles travelling along a path (reusable)
+============================================================ */
+function animateFlowParticles(pathId, svgId, triggerId, colors, dotCount, speed){
+  const svgns = 'http://www.w3.org/2000/svg';
+  const path = document.getElementById(pathId);
+  const svg = document.getElementById(svgId);
+  if(!path || !svg) return;
+  const len = path.getTotalLength();
+  const dots = [];
+  for(let i=0;i<dotCount;i++){
+    const c = document.createElementNS(svgns,'circle');
+    c.setAttribute('r','6');
+    c.setAttribute('fill', colors[i % colors.length]);
+    svg.appendChild(c);
+    dots.push({el:c, offset:i/dotCount});
+  }
+  let started=false;
+  function loop(t){
+    dots.forEach(d=>{
+      const pct = ((t/speed) + d.offset) % 1;
+      const pt = path.getPointAtLength(pct*len);
+      d.el.setAttribute('cx', pt.x);
+      d.el.setAttribute('cy', pt.y);
+    });
+    requestAnimationFrame(loop);
+  }
+  ScrollTrigger.create({trigger:'#'+triggerId, start:'top 80%', onEnter:()=>{ if(!started){started=true; requestAnimationFrame(loop);} }});
+}
+animateFlowParticles('flowPath','flowSvg','dataflow', ['#0F8A5F','#B9822E','#2FBF71','#0A5E43','#E4B04D'], 5, 3500);
+
+(function buildNineSteps(){
+  const steps = [
+    'A price is <b>witnessed</b> at the gate — farm gate, mandi gate, or mill gate.',
+    'It is <b>entered</b> through an Agron\u2019s Google Sheet, the Representative App, or WhatsApp.',
+    'Every channel <b>feeds into AgriInfo</b>, regardless of which one was used.',
+    'AgriInfo <b>duplicates</b> the entry into PAR.',
+    'PAR entries <b>wait for Admin Approval</b> before going any further.',
+    'Approved entries are <b>duplicated</b> into the Zarai Mandi Database.',
+    'The Customer App <b>reads the price live</b> from the ZM Database.',
+    'Periscope <b>detects the new entry</b> and formats it into a message.',
+    'The message is <b>dropped</b> into the commodity\u2019s WhatsApp group.'
+  ];
+  const list = document.getElementById('nineStepList');
+  if(!list) return;
+  list.innerHTML = steps.map(s=>`<li>${s}</li>`).join('');
+  gsap.set(list.children, {opacity:0, y:16});
+  gsap.to(list.children, {opacity:1, y:0, duration:0.5, stagger:0.06, scrollTrigger:{trigger:list, start:'top 88%'}});
+})();
+
+animateFlowParticles('waFlowPath','waFlowSvg','whatsappflow', ['#0A5E43','#2FBF71'], 3, 3000);
+animateFlowParticles('sheetFlowPath','sheetFlowSvg','sheetsflow', ['#0F8A5F','#2FBF71'], 3, 3000);
+</script>
+</body>
+</html>

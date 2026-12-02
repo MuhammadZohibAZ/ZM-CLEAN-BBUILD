@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zarai Mandi — Personas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue-deep:#161C27;
+  --blue-primary:#2C5282;
+  --blue-bright:#2B6CB0;
+  --blue-light:#4299E1;
+  --blue-pale:#EBF4FB;
+  --green:#3F6B52;
+  --green-pale:#E7F0EA;
+  --brown:#8B6A4A;
+  --brown-pale:#F2EBE3;
+  --orange:#D97706;
+  --orange-pale:#FDF0DC;
+  --yellow:#EAB308;
+  --yellow-pale:#FEF9E7;
+  --red:#DC2626;
+  --red-pale:#FDECEC;
+  --white:#FFFFFF;
+  --gray-050:#F7F8FA;
+  --gray-100:#EEF1F4;
+  --gray-300:#C9D2DC;
+  --gray-500:#8593A3;
+  --charcoal:#2D3748;
+  --black:#12161D;
+  --font-head:'IBM Plex Sans', 'Inter', sans-serif;
+  --font-body:'Inter', -apple-system, sans-serif;
+  --ease:cubic-bezier(.16,.8,.24,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--gray-050); color:var(--charcoal);
+  font-family:var(--font-body); line-height:1.6; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4,.data-num{font-family:var(--font-head)}
+.data-num{font-variant-numeric:tabular-nums; font-feature-settings:'tnum' 1}
+::selection{background:var(--blue-primary); color:#fff}
+img{max-width:100%}
+a{color:inherit}
+
+/* ---------- layout shells ---------- */
+.section{position:relative; padding:140px 24px; max-width:1180px; margin:0 auto}
+.section-tight{padding-top:90px; padding-bottom:90px}
+.eyebrow{
+  display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--blue-bright); margin-bottom:18px;
+}
+.eyebrow::before{content:''; width:22px; height:2px; background:var(--orange); display:inline-block}
+h2.title{font-size:clamp(28px,4.4vw,46px); font-weight:700; letter-spacing:-.02em; margin:0 0 18px; color:var(--black)}
+p.lede{font-size:18px; color:var(--gray-500); max-width:640px; margin:0 0 56px; line-height:1.65}
+.center{text-align:center; margin-left:auto; margin-right:auto}
+
+/* ---------- progress + nav ---------- */
+#topProgress{position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,var(--blue-bright),var(--orange)); width:0%; z-index:999; transition:width .1s linear}
+#railNav{position:fixed; right:20px; top:50%; transform:translateY(-50%); z-index:900; display:flex; flex-direction:column; gap:9px}
+#railNav a{width:8px; height:8px; border-radius:50%; background:var(--gray-300); display:block; position:relative; transition:.25s var(--ease)}
+#railNav a.active{background:var(--blue-bright); transform:scale(1.6)}
+#railNav a::after{
+  content:attr(data-label); position:absolute; right:20px; top:50%; transform:translateY(-50%);
+  font-size:11.5px; font-weight:600; color:var(--white); background:var(--black); padding:5px 10px; border-radius:6px;
+  white-space:nowrap; opacity:0; pointer-events:none; transition:.2s;
+}
+#railNav a:hover::after{opacity:1}
+@media(max-width:900px){#railNav{display:none}}
+
+#brandBar{
+  position:fixed; top:0; left:0; right:0; z-index:950; display:flex; align-items:center; justify-content:space-between;
+  padding:14px 26px; opacity:0; transform:translateY(-100%); transition:.35s var(--ease); pointer-events:none;
+}
+#brandBar.show{opacity:1; transform:translateY(0); pointer-events:auto}
+#brandBar .bb-inner{
+  display:flex; align-items:center; justify-content:space-between; width:100%; max-width:1180px; margin:0 auto;
+  background:rgba(22,28,39,.82); backdrop-filter:blur(10px); border-radius:14px; padding:9px 18px; border:1px solid rgba(255,255,255,.08);
+}
+#brandBar .wm{font-weight:800; font-size:15px; color:#fff; letter-spacing:-.01em}
+#brandBar .wm span{color:var(--blue-light)}
+#brandBar .section-label{font-size:12px; color:var(--gray-300); font-weight:600; letter-spacing:.03em}
+
+/* ---------- hero ---------- */
+#hero{
+  position:relative; height:100vh; min-height:640px; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(160deg,#12161D 0%, #1A2233 45%, #22283B 75%, #2B2440 100%);
+  overflow:hidden;
+}
+#heroCanvas{position:absolute; inset:0; width:100%; height:100%}
+.hero-inner{position:relative; z-index:3; text-align:center; padding:0 24px; max-width:900px}
+.hero-kicker{
+  font-size:12.5px; letter-spacing:.28em; text-transform:uppercase; color:var(--blue-light); font-weight:700; margin-bottom:22px;
+  opacity:0;
+}
+.hero-title{
+  font-size:clamp(46px,9vw,104px); font-weight:800; color:#fff; margin:0; letter-spacing:-.03em; line-height:.98;
+  opacity:0;
+}
+.hero-title .accent{background:linear-gradient(90deg,#4299E1,#9F7AEA); -webkit-background-clip:text; background-clip:text; color:transparent}
+.hero-sub{font-size:clamp(16px,2vw,20px); color:#B9C4D4; margin:26px auto 0; max-width:600px; font-weight:400; opacity:0}
+.hero-scroll{
+  position:absolute; bottom:36px; left:50%; transform:translateX(-50%); z-index:3; color:#9CAABF; font-size:12px;
+  letter-spacing:.1em; text-transform:uppercase; display:flex; flex-direction:column; align-items:center; gap:10px; opacity:0;
+}
+.hero-scroll .line{width:1px; height:34px; background:linear-gradient(#4299E1,transparent); animation:scrollpulse 1.8s ease-in-out infinite}
+@keyframes scrollpulse{0%,100%{opacity:.3}50%{opacity:1}}
+
+/* ---------- reveal utility ---------- */
+.reveal{opacity:0; transform:translateY(28px)}
+
+/* ---------- flow diagram (problem/solution) ---------- */
+.vflow{display:flex; flex-direction:column; align-items:center; gap:0; margin:20px 0}
+.vflow .vnode{
+  background:#fff; border:1px solid var(--gray-100); border-radius:14px; padding:20px 30px; text-align:center;
+  min-width:260px; box-shadow:0 4px 18px rgba(20,30,50,.05); position:relative;
+}
+.vflow .vnode h4{margin:0 0 4px; font-size:17px; font-weight:700; color:var(--black)}
+.vflow .vnode p{margin:0; font-size:13.5px; color:var(--gray-500)}
+.vflow .vconnector{width:2px; height:44px; background:linear-gradient(var(--blue-bright),var(--gray-300)); position:relative}
+.vflow .vconnector::after{
+  content:''; position:absolute; bottom:-1px; left:50%; transform:translateX(-50%); width:8px; height:8px;
+  border-radius:50%; background:var(--orange); box-shadow:0 0 0 4px rgba(217,119,6,.15);
+}
+.vflow.problem .vnode{border-left:4px solid var(--red)}
+.vflow.solution .vnode{border-left:4px solid var(--green)}
+
+/* ---------- horizontal stage flow (ecosystem) ---------- */
+.hstage{display:flex; align-items:stretch; gap:0; overflow-x:auto; padding:10px 0 26px}
+.hstage .stage{
+  flex:1; min-width:190px; background:#fff; border:1px solid var(--gray-100); border-radius:14px; padding:22px 18px;
+  text-align:center; position:relative; box-shadow:0 4px 16px rgba(20,30,50,.04);
+}
+.hstage .stage .n{
+  width:34px; height:34px; border-radius:50%; background:var(--blue-primary); color:#fff; font-weight:800; font-size:14px;
+  display:flex; align-items:center; justify-content:center; margin:0 auto 12px;
+}
+.hstage .stage h4{margin:0 0 6px; font-size:15.5px; font-weight:700}
+.hstage .stage p{margin:0; font-size:12.5px; color:var(--gray-500)}
+.hstage .arrow{display:flex; align-items:center; justify-content:center; min-width:34px; color:var(--gray-300); font-size:20px}
+
+/* ---------- geo tree ---------- */
+.geotree{display:flex; flex-direction:column; align-items:center; gap:6px}
+.geotree .level{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; position:relative; padding:8px 0}
+.geotree .lnode{
+  background:var(--blue-primary); color:#fff; padding:11px 22px; border-radius:10px; font-size:13.5px; font-weight:700;
+  box-shadow:0 4px 14px rgba(44,82,130,.25);
+}
+.geotree .level:nth-child(2) .lnode{background:var(--blue-bright)}
+.geotree .level:nth-child(3) .lnode{background:#4A7CB4; font-weight:600}
+.geotree .level:nth-child(4) .lnode{background:#6FA0CC; font-weight:600; font-size:12.5px}
+.geotree .level:nth-child(5) .lnode{background:var(--orange); font-size:12px}
+.geotree .connect{width:2px; height:22px; background:var(--gray-300)}
+
+/* ---------- architecture / dataflow svg wrap ---------- */
+.diagram-wrap{background:#fff; border:1px solid var(--gray-100); border-radius:18px; padding:20px 10px; box-shadow:0 8px 30px rgba(20,30,50,.06)}
+.diagram-wrap svg{width:100%; height:auto; display:block}
+.step-caption{display:flex; gap:14px; align-items:flex-start; margin-top:18px; padding:16px 18px; background:var(--gray-050); border-radius:12px}
+.step-caption .num{
+  width:26px; height:26px; border-radius:50%; background:var(--black); color:#fff; font-size:12px; font-weight:800;
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.step-caption p{margin:2px 0 0; font-size:13.8px; color:var(--gray-500)}
+
+/* ---------- nine-step journey list ---------- */
+.loop-list li{counter-increment:step; position:relative; padding:14px 16px 14px 50px; background:#fff; border:1px solid var(--gray-100); border-radius:12px; font-size:13px; color:var(--gray-500)}
+.loop-list li::before{content:counter(step); position:absolute; left:12px; top:50%; transform:translateY(-50%); width:26px; height:26px; border-radius:50%; background:var(--blue-primary); color:#fff; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center}
+.loop-list li b{color:var(--charcoal)}
+
+/* ---------- commodity accordion ---------- */
+.commodity-tree{display:flex; flex-direction:column; gap:10px}
+.vertical-row{background:#fff; border:1px solid var(--gray-100); border-radius:14px; overflow:hidden}
+.vertical-head{
+  display:flex; align-items:center; justify-content:space-between; padding:16px 20px; cursor:pointer; user-select:none;
+}
+.vertical-head h4{margin:0; font-size:15.5px; font-weight:700; display:flex; align-items:center; gap:10px}
+.vertical-head .dot{width:10px; height:10px; border-radius:50%}
+.vertical-head .chev{transition:transform .3s var(--ease); color:var(--gray-500)}
+.vertical-row.open .chev{transform:rotate(180deg)}
+.vertical-body{max-height:0; overflow:hidden; transition:max-height .4s var(--ease)}
+.vertical-body-inner{padding:0 20px 18px; display:flex; flex-direction:column; gap:10px}
+.commodity-item{background:var(--gray-050); border-radius:10px; padding:12px 16px}
+.commodity-item .cname{font-weight:700; font-size:13.8px; margin-bottom:4px}
+.commodity-item .cattrs{font-size:12.3px; color:var(--gray-500)}
+.commodity-item .cattrs b{color:var(--charcoal)}
+
+/* ---------- rate type cards ---------- */
+.rate-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px}
+.rate-card{
+  background:#fff; border:1px solid var(--gray-100); border-radius:16px; padding:22px; cursor:pointer;
+  transition:.25s var(--ease); position:relative;
+}
+.rate-card:hover{border-color:var(--blue-bright); box-shadow:0 10px 26px rgba(43,108,176,.12); transform:translateY(-3px)}
+.rate-card .rt-icon{width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; margin-bottom:14px}
+.rate-card h4{margin:0 0 10px; font-size:16px}
+.rate-card .rt-row{font-size:12.6px; margin-bottom:6px; color:var(--gray-500)}
+.rate-card .rt-row b{color:var(--charcoal); font-weight:600}
+
+/* ---------- persona cards ---------- */
+.persona-tier-label{
+  font-size:12.5px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; margin:44px 0 16px;
+  display:flex; align-items:center; gap:10px; color:var(--gray-500);
+}
+.persona-tier-label:first-child{margin-top:0}
+.persona-tier-label .swatch{width:12px; height:12px; border-radius:3px}
+.persona-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px}
+.persona-card{background:#fff; border:1px solid var(--gray-100); border-radius:16px; padding:0; overflow:hidden; box-shadow:0 4px 16px rgba(20,30,50,.04)}
+.persona-card .p-top{padding:20px 20px 14px; border-bottom:1px solid var(--gray-100)}
+.persona-card .p-illus{
+  width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:19px;
+  color:#fff; font-weight:800; margin-bottom:12px;
+}
+.persona-card h4{margin:0; font-size:16.5px}
+.persona-card .p-role{font-size:12px; color:var(--gray-500); margin-top:2px; font-weight:600}
+.persona-card .p-body{padding:14px 20px 20px; font-size:12.8px; color:var(--gray-500)}
+.persona-card .p-row{margin-bottom:10px}
+.persona-card .p-row b{display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--charcoal); margin-bottom:3px}
+
+/* ---------- pyramid ---------- */
+.pyramid{display:flex; flex-direction:column; align-items:center; gap:4px; margin:20px 0 10px}
+.pyramid .tier{
+  color:#fff; text-align:center; padding:20px; border-radius:10px; font-weight:700; position:relative;
+  display:flex; flex-direction:column; justify-content:center;
+}
+.pyramid .tier .tt{font-size:15px}
+.pyramid .tier .ts{font-size:12px; font-weight:500; opacity:.85; margin-top:4px}
+.pyramid .tier.t1{width:38%; background:var(--blue-primary)}
+.pyramid .tier.t2{width:62%; background:var(--blue-bright)}
+.pyramid .tier.t3{width:86%; background:var(--gray-500)}
+
+/* ---------- journey ---------- */
+.journey{display:flex; gap:0; overflow-x:auto; padding:14px 0 30px}
+.journey .jstep{flex:1; min-width:180px; position:relative; padding:0 16px; text-align:center}
+.journey .jstep .jcircle{
+  width:52px; height:52px; border-radius:50%; background:#fff; border:2px solid var(--blue-bright); color:var(--blue-bright);
+  display:flex; align-items:center; justify-content:center; font-weight:800; margin:0 auto 14px; font-size:17px; position:relative; z-index:2;
+}
+.journey .jstep.done .jcircle{background:var(--blue-bright); color:#fff}
+.journey .jstep::before{
+  content:''; position:absolute; top:26px; left:-50%; width:100%; height:2px; background:var(--gray-300); z-index:1;
+}
+.journey .jstep:first-child::before{display:none}
+.journey .jstep h5{margin:0 0 4px; font-size:13.5px}
+.journey .jstep p{margin:0; font-size:11.8px; color:var(--gray-500)}
+
+/* ---------- insight cards ---------- */
+.insight-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px}
+.insight-card{background:#fff; border:1px solid var(--gray-100); border-radius:14px; padding:20px}
+.insight-card .ic{font-size:22px; margin-bottom:12px}
+.insight-card h5{margin:0 0 6px; font-size:14.5px}
+.insight-card p{margin:0; font-size:12.6px; color:var(--gray-500)}
+
+/* ---------- principle cards ---------- */
+.principle-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px}
+.principle-card{
+  background:linear-gradient(150deg,#fff, var(--gray-050)); border:1px solid var(--gray-100); border-radius:16px; padding:26px;
+  position:relative; overflow:hidden;
+}
+.principle-card .pnum{position:absolute; top:14px; right:20px; font-size:38px; font-weight:800; color:var(--gray-100)}
+.principle-card h4{margin:0 0 10px; font-size:17px; position:relative}
+.principle-card p{margin:0; font-size:13px; color:var(--gray-500); position:relative}
+
+/* ---------- color swatches ---------- */
+.color-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:18px}
+.color-card{border-radius:16px; overflow:hidden; border:1px solid var(--gray-100); background:#fff}
+.color-card .swatch{height:96px; position:relative}
+.color-card .hex{position:absolute; bottom:10px; left:14px; color:#fff; font-weight:700; font-size:14px; font-family:var(--font-head)}
+.color-card .info{padding:14px 16px}
+.color-card .info h5{margin:0 0 4px; font-size:14px}
+.color-card .info .role{font-size:11px; color:var(--gray-500); text-transform:uppercase; letter-spacing:.05em; font-weight:700; margin-bottom:8px}
+.color-card .info p{margin:0; font-size:12.6px; color:var(--gray-500)}
+
+/* ---------- typography showcase ---------- */
+.type-block{background:#fff; border:1px solid var(--gray-100); border-radius:16px; padding:28px; margin-bottom:16px}
+.type-block .tlabel{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--gray-500); font-weight:700; margin-bottom:12px}
+.type-demo-head{font-family:'IBM Plex Sans',sans-serif; font-weight:700; font-size:34px; color:var(--black); margin:0}
+.type-demo-body{font-family:'Inter',sans-serif; font-size:16px; color:var(--charcoal); max-width:560px; margin:0}
+.type-demo-num{font-family:'IBM Plex Sans',sans-serif; font-variant-numeric:tabular-nums; font-size:30px; font-weight:600; color:var(--blue-primary)}
+table.type-table{width:100%; border-collapse:collapse; font-size:14px}
+table.type-table th{text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); padding:8px 10px; border-bottom:2px solid var(--gray-100)}
+table.type-table td{padding:10px; border-bottom:1px solid var(--gray-100); font-variant-numeric:tabular-nums}
+
+/* ---------- icon showcase ---------- */
+.icon-compare{display:grid; grid-template-columns:1fr 1fr; gap:20px}
+.icon-panel{background:#fff; border:1px solid var(--gray-100); border-radius:16px; padding:24px; text-align:center}
+.icon-panel .irow{display:flex; justify-content:center; gap:18px; margin:18px 0 6px; flex-wrap:wrap}
+.icon-panel .icon-item{display:flex; flex-direction:column; align-items:center; gap:8px; width:64px}
+.icon-panel .icon-glyph{width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px}
+.icon-panel.outlined .icon-glyph{background:#fff; border:1.5px solid var(--gray-300); filter:grayscale(.35) opacity(.75)}
+.icon-panel.filled .icon-glyph{background:var(--blue-pale); border:1.5px solid var(--blue-bright)}
+.icon-panel .icon-cap{font-size:10.5px; color:var(--gray-500); font-weight:600; line-height:1.3}
+.icon-panel h5{margin:0; font-size:14px; color:var(--gray-500); text-transform:uppercase; letter-spacing:.05em}
+
+/* ---------- layout system demo ---------- */
+.layout-demo-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:16px 0}
+.layout-demo-grid .cell{background:var(--blue-pale); border:1px dashed var(--blue-light); border-radius:6px; height:44px}
+.layout-cards-demo{display:flex; gap:12px; flex-wrap:wrap}
+.layout-cards-demo .mini{background:#fff; border:1px solid var(--gray-100); border-radius:10px; padding:12px 16px; font-size:12.5px; flex:1; min-width:120px}
+.layout-table-demo{width:100%; border-collapse:collapse; font-size:13px}
+.layout-table-demo th{background:var(--blue-primary); color:#fff; padding:8px 10px; text-align:left; font-size:11.5px}
+.layout-table-demo td{padding:8px 10px; border-bottom:1px solid var(--gray-100)}
+.layout-responsive{display:flex; gap:56px; align-items:flex-end; flex-wrap:wrap; padding-top:34px}
+.rframe{border:2px solid var(--charcoal); border-radius:10px; background:#fff; padding:8px; position:relative}
+.rframe .lbl{position:absolute; top:-30px; left:0; font-size:11.5px; color:var(--gray-500); font-weight:700; white-space:nowrap}
+.rframe .lbl b{color:var(--charcoal)}
+.rframe.mobile{width:110px; height:200px}
+.rframe.desktop{width:280px; height:160px}
+.rframe .rf-inner{background:var(--gray-050); width:100%; height:100%; border-radius:6px; padding:10px; display:flex; flex-direction:column; gap:6px}
+.rframe .rf-inner div{background:var(--blue-pale); border-radius:3px; height:14px}
+
+/* ---------- accessibility interactive ---------- */
+.a11y-panel{background:#fff; border:1px solid var(--gray-100); border-radius:18px; padding:28px; display:grid; grid-template-columns:1fr 1fr; gap:28px}
+@media(max-width:760px){.a11y-panel{grid-template-columns:1fr}}
+.a11y-controls{display:flex; flex-direction:column; gap:14px}
+.toggle-row{display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--gray-050); border-radius:10px}
+.toggle-row span{font-size:13.5px; font-weight:600}
+.switch{position:relative; width:44px; height:24px; background:var(--gray-300); border-radius:20px; cursor:pointer; transition:.25s}
+.switch::after{content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; background:#fff; border-radius:50%; transition:.25s}
+.switch.on{background:var(--blue-bright)}
+.switch.on::after{transform:translateX(20px)}
+.a11y-demo{border-radius:14px; padding:20px; transition:.3s; background:var(--gray-050); display:flex; flex-direction:column; gap:10px; justify-content:center}
+.a11y-demo.low-contrast{background:#eef0f2}
+.a11y-demo .price-row{display:flex; justify-content:space-between; align-items:center; background:#fff; padding:12px 16px; border-radius:10px; font-size:14px; font-weight:600}
+.a11y-demo.low-contrast .price-row{background:#f4f5f6; color:#b7bec7}
+.a11y-demo .up{color:var(--green); display:flex; align-items:center; gap:5px}
+.a11y-demo .down{color:var(--red); display:flex; align-items:center; gap:5px}
+.a11y-demo.colorblind .up, .a11y-demo.colorblind .down{filter:grayscale(1)}
+.a11y-demo.outdoor{background:#fdf9e9; box-shadow:inset 0 0 60px rgba(255,255,255,.9)}
+.a11y-demo.outdoor .price-row{background:#fffef8; font-weight:800}
+.touch-compare{display:flex; gap:20px; align-items:center; margin-top:6px}
+.touch-compare .tbtn{border-radius:8px; background:var(--red-pale); color:var(--red); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700}
+.touch-compare .tbtn.big{background:var(--green-pale); color:var(--green)}
+.touch-compare .tsmall{width:28px; height:28px}
+.touch-compare .tbig{width:48px; height:48px}
+
+/* ---------- trust flow ---------- */
+.trust-flow{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.trust-node{
+  flex:1; min-width:150px; text-align:center; background:#fff; border:1px solid var(--gray-100); border-radius:14px; padding:22px 14px;
+  position:relative;
+}
+.trust-node .tn-icon{width:44px; height:44px; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800}
+.trust-node h5{margin:0 0 6px; font-size:14.5px}
+.trust-node p{margin:0; font-size:11.8px; color:var(--gray-500)}
+.trust-arrow{color:var(--gray-300); font-size:20px}
+
+/* ---------- vision ---------- */
+.vision-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px}
+.vision-card{background:var(--blue-deep); color:#fff; border-radius:16px; padding:26px 22px; text-align:center}
+.vision-card .vicon{font-size:26px; margin-bottom:12px}
+.vision-card h5{margin:0 0 6px; font-size:15px}
+.vision-card p{margin:0; font-size:12px; color:#9CAABF}
+
+/* ---------- ending ---------- */
+#ending{
+  background:linear-gradient(160deg,#12161D 0%, #1A2233 50%, #22283B 100%); color:#fff; text-align:center; padding:180px 24px;
+  position:relative; overflow:hidden;
+}
+#ending .statement{font-size:clamp(28px,5vw,58px); font-weight:800; max-width:900px; margin:0 auto 34px; letter-spacing:-.02em; line-height:1.15}
+#ending .end-wm{font-size:22px; font-weight:800; letter-spacing:-.01em}
+#ending .end-wm span{color:var(--blue-light)}
+#ending .end-sub{color:#8593A3; font-size:13px; margin-top:10px; letter-spacing:.05em; text-transform:uppercase}
+
+/* ---------- misc ---------- */
+.dim{color:var(--gray-500)}
+.tag{display:inline-block; font-size:11px; font-weight:700; padding:4px 11px; border-radius:20px; text-transform:uppercase; letter-spacing:.04em}
+
+/* ---------- research support citation cards ---------- */
+.research-support{margin-top:18px; padding:16px 18px; background:var(--gray-050); border-left:3px solid var(--blue-bright); border-radius:0 10px 10px 0}
+.research-support .rs-label{font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.1em; color:var(--blue-bright); margin-bottom:9px; display:flex; align-items:center; gap:7px}
+.research-support .rs-label::before{content:'✓'; display:inline-flex; width:15px; height:15px; border-radius:50%; background:var(--blue-bright); color:#fff; font-size:9px; align-items:center; justify-content:center}
+.research-support ul{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:7px}
+.research-support li{font-size:12.3px; color:var(--gray-500); padding-left:15px; position:relative; line-height:1.5}
+.research-support li::before{content:'—'; position:absolute; left:0; color:var(--blue-light); font-weight:700}
+.research-support li b{color:var(--charcoal); font-weight:700}
+.research-grid-2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+@media(max-width:700px){.research-grid-2{grid-template-columns:1fr}}
+
+/* ---------- why-this-decision blocks ---------- */
+.decision-block{background:#fff; border:1px solid var(--gray-100); border-radius:16px; padding:26px; margin-bottom:16px}
+.decision-block .db-head{display:flex; align-items:center; gap:12px; margin-bottom:14px}
+.decision-block .db-swatch{width:32px; height:32px; border-radius:9px; flex-shrink:0}
+.decision-block h4{margin:0; font-size:17px}
+.decision-factor-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:6px}
+.decision-factor{background:var(--gray-050); border-radius:10px; padding:12px 14px}
+.decision-factor .df-label{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; font-weight:800; color:var(--gray-500); margin-bottom:4px}
+.decision-factor .df-text{font-size:12.6px; color:var(--charcoal)}
+
+/* ---------- product philosophy ---------- */
+.philosophy-flow{display:flex; flex-direction:column; align-items:center; gap:0; margin:30px 0}
+.philosophy-flow .pf-node{
+  background:#fff; border:2px solid var(--gray-100); border-radius:16px; padding:22px 34px; text-align:center; min-width:280px;
+  position:relative; transition:.3s;
+}
+.philosophy-flow .pf-node.active{border-color:var(--blue-bright); box-shadow:0 10px 30px rgba(43,108,176,.15)}
+.philosophy-flow .pf-node .pf-tag{font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; font-weight:800; color:var(--blue-bright); margin-bottom:6px}
+.philosophy-flow .pf-node h4{margin:0 0 4px; font-size:18px}
+.philosophy-flow .pf-node p{margin:0; font-size:13px; color:var(--gray-500)}
+.philosophy-flow .pf-connector{width:2px; height:38px; background:var(--gray-300)}
+.not-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:30px}
+.not-card{background:var(--gray-050); border-radius:14px; padding:20px; text-align:center; position:relative}
+.not-card .nc-x{color:var(--red); font-size:22px; font-weight:800; margin-bottom:8px}
+.not-card h5{margin:0 0 4px; font-size:14.5px; text-decoration:line-through; color:var(--gray-500)}
+.not-card.yes{background:var(--blue-pale); border:2px solid var(--blue-bright)}
+.not-card.yes .nc-x{color:var(--blue-bright)}
+.not-card.yes h5{text-decoration:none; color:var(--blue-primary); font-weight:800}
+.not-card p{margin:6px 0 0; font-size:12px; color:var(--gray-500)}
+
+/* ---------- data entry channels ---------- */
+.channel-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:10px}
+@media(max-width:900px){.channel-grid{grid-template-columns:1fr}}
+.channel-card{background:#fff; border:1px solid var(--gray-100); border-radius:18px; padding:22px; box-shadow:0 6px 20px rgba(20,30,50,.05)}
+.channel-card .ch-head{display:flex; align-items:center; gap:12px; margin-bottom:8px}
+.channel-card .ch-icon{width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:19px; color:#fff}
+.channel-card h4{margin:0; font-size:15.5px}
+.channel-card .ch-who{font-size:11.5px; color:var(--gray-500); margin-bottom:14px}
+.channel-track{position:relative; height:56px; background:var(--gray-050); border-radius:10px; margin-bottom:12px; overflow:hidden}
+.channel-track .ct-stop{position:absolute; top:50%; transform:translateY(-50%); font-size:9.5px; font-weight:800; color:var(--gray-500); text-align:center; width:44px}
+.channel-track .ct-dot{position:absolute; width:9px; height:9px; border-radius:50%; top:50%; margin-top:-4.5px}
+.channel-card .ch-desc{font-size:12.4px; color:var(--gray-500); margin:0}
+.channel-card .ch-when{margin-top:10px; padding-top:10px; border-top:1px dashed var(--gray-100); font-size:11.8px; color:var(--gray-500)}
+.channel-card .ch-when b{color:var(--charcoal)}
+
+/* ---------- node detail panel (architecture) ---------- */
+.arch-legend{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px}
+.arch-legend button{
+  border:1px solid var(--gray-100); background:#fff; color:var(--gray-500); font-size:12px; font-weight:700; padding:8px 14px;
+  border-radius:20px; cursor:pointer; transition:.2s;
+}
+.arch-legend button.on{background:var(--blue-primary); border-color:var(--blue-primary); color:#fff}
+.arc-node{cursor:pointer}
+.node-detail{
+  margin-top:16px; background:var(--gray-050); border-radius:14px; padding:20px 22px; min-height:96px; transition:.2s;
+}
+.node-detail .nd-title{font-size:15px; font-weight:800; color:var(--black); margin-bottom:10px; display:flex; align-items:center; gap:8px}
+.node-detail .nd-title .swatch{width:12px; height:12px; border-radius:3px}
+.node-detail .nd-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px}
+.node-detail .nd-item b{display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); margin-bottom:3px}
+.node-detail .nd-item span{font-size:12.8px; color:var(--charcoal)}
+.node-detail .nd-hint{font-size:11.5px; color:var(--gray-500); font-style:italic}
+
+/* ---------- persona expand ---------- */
+.persona-card .p-more{max-height:0; overflow:hidden; transition:max-height .4s var(--ease)}
+.persona-card .p-more-inner{padding:0 20px 18px; font-size:12.8px; color:var(--gray-500)}
+.persona-card .p-expand{
+  width:100%; border:none; border-top:1px solid var(--gray-100); background:#fff; padding:11px; font-size:12px; font-weight:700;
+  color:var(--blue-bright); cursor:pointer; transition:.2s;
+}
+.persona-card .p-expand:hover{background:var(--gray-050)}
+.persona-card.expanded .p-expand .chev{transform:rotate(180deg)}
+.persona-card .p-expand .chev{display:inline-block; transition:transform .3s var(--ease)}
+.persona-card .p-tier-chip{font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; padding:3px 8px; border-radius:10px; margin-left:auto}
+
+@media(max-width:640px){
+  .section{padding:90px 20px}
+  .a11y-panel{padding:20px}
+}
+</style>
+</head>
+<body>
+
+<div id="topProgress"></div>
+<nav id="railNav"></nav>
+<div id="brandBar"><div class="bb-inner"><div class="wm">Zarai<span>Mandi</span></div><div class="section-label" id="sectionLabel"></div></div></div>
+
+<!-- ============ 10. PERSONAS ============ -->
+<section class="section" id="personas" data-nav="Personas">
+  <div class="eyebrow reveal">Nine People, One Supply Chain</div>
+  <h2 class="title reveal">Not one user. A whole chain of them.</h2>
+  <p class="lede reveal">A farmer and a mill owner sit at opposite ends of the same transaction — opposite information needs, opposite environments. Market dependency is what decides priority.</p>
+  <div id="personaContainer"></div>
+</section>
+
+<!-- ============ 11. PERSONA RANKING ============ -->
+<section class="section" id="ranking" data-nav="Ranking">
+  <div class="eyebrow reveal">Why This Order</div>
+  <h2 class="title reveal">Ranked by how directly income depends on today's price.</h2>
+  <p class="lede reveal">The closer a persona's livelihood sits to the price itself, the more the core experience is built around them.</p>
+  <div class="pyramid reveal">
+    <div class="tier t1"><div class="tt">Primary</div><div class="ts">Farmer · Commission Agent · Broker · Mill Owner</div></div>
+    <div class="tier t2"><div class="tt">Secondary</div><div class="ts">Wholesaler · Retailer · Exporter/Importer</div></div>
+    <div class="tier t3"><div class="tt">Internal</div><div class="ts">Representative · Agronomist — produce the data, don't consume it</div></div>
+  </div>
+</section>
+
+<!-- ============ 12. USER JOURNEY ============ -->
+<section class="section" id="journey" data-nav="Journey">
+  <div class="eyebrow reveal">From Question to Decision</div>
+  <h2 class="title reveal">Five steps, one destination.</h2>
+  <p class="lede reveal">Every persona's journey compresses to the same shape — only the depth of comparison differs.</p>
+  <div class="journey reveal-stagger">
+    <div class="jstep done"><div class="jcircle">1</div><h5>Need Information</h5><p>A decision is coming up</p></div>
+    <div class="jstep done"><div class="jcircle">2</div><h5>Open Zarai Mandi</h5><p>App or WhatsApp, whichever fits</p></div>
+    <div class="jstep done"><div class="jcircle">3</div><h5>Select Commodity</h5><p>Choose crop, market, region</p></div>
+    <div class="jstep done"><div class="jcircle">4</div><h5>Compare Prices</h5><p>Across mandis, dates, rate types</p></div>
+    <div class="jstep done"><div class="jcircle">5</div><h5>Make Decision</h5><p>Sell, hold, buy, or negotiate</p></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+/* ============================================================
+   HERO — Three.js particle field (grain -> structured light)
+============================================================ */
+(function heroScene(){
+  const canvas = document.getElementById('heroCanvas');
+  if(!canvas) return;
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.z = 18;
+
+  function size(){
+    const h = document.getElementById('hero').clientHeight;
+    renderer.setSize(window.innerWidth, h);
+    camera.aspect = window.innerWidth/h;
+    camera.updateProjectionMatrix();
+  }
+  size();
+
+  const COUNT = 1800;
+  const positions = new Float32Array(COUNT*3);
+  const colors = new Float32Array(COUNT*3);
+  const cBlue = new THREE.Color(0x4299E1);
+  const cGold = new THREE.Color(0xD97706);
+  const cPurple = new THREE.Color(0x9F7AEA);
+  for(let i=0;i<COUNT;i++){
+    positions[i*3]   = (Math.random()-0.5)*46;
+    positions[i*3+1] = (Math.random()-0.5)*26;
+    positions[i*3+2] = (Math.random()-0.5)*30;
+    const c = Math.random();
+    const col = c<0.55?cBlue:(c<0.8?cGold:cPurple);
+    colors[i*3]=col.r; colors[i*3+1]=col.g; colors[i*3+2]=col.b;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  const mat = new THREE.PointsMaterial({size:0.14, vertexColors:true, transparent:true, opacity:0.85, depthWrite:false, blending:THREE.AdditiveBlending});
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+
+  let mx=0,my=0;
+  window.addEventListener('mousemove', e=>{
+    mx = (e.clientX/window.innerWidth - 0.5);
+    my = (e.clientY/window.innerHeight - 0.5);
+  });
+
+  function animate(){
+    requestAnimationFrame(animate);
+    points.rotation.y += 0.0009;
+    points.rotation.x = my*0.15;
+    camera.position.x += (mx*2 - camera.position.x)*0.02;
+    renderer.render(scene, camera);
+  }
+  animate();
+  window.addEventListener('resize', size);
+})();
+
+/* small end-canvas ambient */
+(function endScene(){
+  const canvas = document.getElementById('endCanvas');
+  if(!canvas) return;
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  camera.position.z = 14;
+  function size(){
+    const el = document.getElementById('ending');
+    renderer.setSize(el.clientWidth, el.clientHeight);
+    camera.aspect = el.clientWidth/el.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+  size();
+  const COUNT=500;
+  const positions=new Float32Array(COUNT*3);
+  for(let i=0;i<COUNT;i++){
+    positions[i*3]=(Math.random()-0.5)*40;
+    positions[i*3+1]=(Math.random()-0.5)*24;
+    positions[i*3+2]=(Math.random()-0.5)*20;
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  const mat=new THREE.PointsMaterial({size:0.1, color:0x4299E1, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending});
+  const pts=new THREE.Points(geo,mat);
+  scene.add(pts);
+  function animate(){requestAnimationFrame(animate); pts.rotation.y+=0.0006; renderer.render(scene,camera);}
+  animate();
+  window.addEventListener('resize', size);
+})();
+
+/* ============================================================
+   HERO TEXT ENTRANCE
+============================================================ */
+gsap.timeline({delay:0.2})
+  .to('.hero-kicker', {opacity:1, y:0, duration:0.8, ease:'power2.out'})
+  .to('.hero-title', {opacity:1, y:0, duration:1, ease:'power3.out'}, '-=0.5')
+  .to('.hero-sub', {opacity:1, duration:0.9}, '-=0.6')
+  .to('.hero-scroll', {opacity:1, duration:0.8}, '-=0.4');
+
+gsap.set('.hero-title, .hero-sub', {y:24});
+
+/* ============================================================
+   GENERIC SCROLL REVEALS
+============================================================ */
+document.querySelectorAll('.reveal').forEach(el=>{
+  gsap.to(el, {
+    opacity:1, y:0, duration:0.8, ease:'power2.out',
+    scrollTrigger:{trigger:el, start:'top 88%'}
+  });
+});
+document.querySelectorAll('.reveal-stagger').forEach(group=>{
+  if(!group.children.length) return;
+  gsap.set(group.children, {opacity:0, y:24});
+  gsap.to(group.children, {
+    opacity:1, y:0, duration:0.7, stagger:0.1, ease:'power2.out',
+    scrollTrigger:{trigger:group, start:'top 88%'}
+  });
+});
+
+/* ============================================================
+   TOP PROGRESS BAR + BRAND BAR + RAIL NAV
+============================================================ */
+const sections = document.querySelectorAll('[data-nav]');
+const rail = document.getElementById('railNav');
+sections.forEach(s=>{
+  const a = document.createElement('a');
+  a.href = '#'+ (s.id || 'hero');
+  a.dataset.label = s.dataset.nav;
+  a.dataset.target = s.id || 'hero';
+  rail.appendChild(a);
+});
+const railLinks = rail.querySelectorAll('a');
+
+function updateProgress(){
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  document.getElementById('topProgress').style.width = (scrollTop/docHeight*100)+'%';
+}
+window.addEventListener('scroll', updateProgress);
+updateProgress();
+
+const brandBar = document.getElementById('brandBar');
+const sectionLabel = document.getElementById('sectionLabel');
+const heroEl = document.getElementById('hero');
+
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(entry=>{
+    if(entry.isIntersecting){
+      const id = entry.target.id || 'hero';
+      railLinks.forEach(l=> l.classList.toggle('active', l.dataset.target===id));
+      sectionLabel.textContent = entry.target.dataset.nav;
+    }
+  });
+}, {rootMargin:'-45% 0px -45% 0px'});
+sections.forEach(s=> io.observe(s));
+
+const bio = new IntersectionObserver((entries)=>{
+  entries.forEach(e=> brandBar.classList.toggle('show', !e.isIntersecting));
+}, {rootMargin:'-10% 0px 0px 0px'});
+if(heroEl) bio.observe(heroEl);
+
+/* ============================================================
+   ARCHITECTURE DIAGRAM — sequential node/edge reveal on scroll
+============================================================ */
+gsap.set('#archSvg .arc-node', {opacity:0.15});
+gsap.set('#archSvg .arc-edge', {strokeDasharray:600, strokeDashoffset:600});
+ScrollTrigger.create({
+  trigger:'#archDiagram', start:'top 70%',
+  onEnter:()=>{
+    gsap.to('#archSvg .arc-node', {opacity:1, duration:0.5, stagger:0.18, ease:'power1.out'});
+    gsap.to('#archSvg .arc-edge', {strokeDashoffset:0, duration:1.4, stagger:0.18, ease:'power1.out', delay:0.2});
+  }
+});
+
+/* ---- architecture: legend filter + clickable node detail ---- */
+const nodeDetails = {
+  0:{title:'Agron Google Sheet', color:'#2B6CB0', purpose:'Let an agronomist log many prices fast, in a structured row', input:'Date, Station, By-Product, Variety, Min/Max price, Unit, Arrival', output:'Rows that feed straight into AgriInfo, same shape as any other channel', fail:'High-volume, multi-commodity days would have no fast path'},
+  1:{title:'Representative App', color:'#D97706', purpose:'Capture a price the moment it is witnessed at the gate', input:'Live auction / negotiated sale, observed in person, plus attendance and a short video as field proof', output:'A verifiable price entry submitted straight into AgriInfo', fail:'No independently-verifiable field entry would exist at all'},
+  2:{title:'WhatsApp Entry', color:'#3F6B52', purpose:'Keep low-connectivity or touch-phone-only mandis from creating coverage gaps', input:'A plain-text price message sent by the representative', output:'Manually keyed into AgriInfo, same downstream path as any other channel', fail:'Entire mandis with poor internet would simply go dark'},
+  3:{title:'AgriInfo', color:'#7C3AED', purpose:'The single ingestion point every entry passes through once, regardless of channel', input:'Sheet rows, app submissions, and WhatsApp messages — all three, unmodified', output:'Every entry duplicated into PAR for review', fail:'Three channels would each need their own separate pipeline — no shared backbone'},
+  4:{title:'PAR', color:'#6D28D9', purpose:'Hold every entry in a pending state until it is checked', input:'A raw duplicate of the AgriInfo record', output:'A queued entry, waiting on Admin Approval', fail:'Unverified prices could reach customers with no review step at all'},
+  5:{title:'Admin Approval', color:'#DB2777', purpose:'The one gate every price passes through — what makes the data verified, not just collected', input:'A pending PAR entry', output:'An approved record, cleared to publish', fail:'Speed would quietly replace trust as the product\u2019s actual value'},
+  6:{title:'Zarai Mandi Database', color:'#2C5282', purpose:'The single source of truth both the Customer App and Periscope read from', input:'Approved entries, duplicated in exactly once after Admin Approval', output:'One canonical record per price, with no second independent copy', fail:'The Customer App and WhatsApp groups could quietly disagree with each other'},
+  7:{title:'Customer App', color:'#6B46C1', purpose:'Turn a verified price into a business decision', input:'Live reads from the ZM Database — no separate copy, no extra delay', output:'Commodity rates, market updates, and mandi views for every customer persona', fail:'Farmers, traders and mill owners would have no single place to compare prices'},
+  8:{title:'Periscope \u2192 WhatsApp Groups', color:'#8B5CF6', purpose:'Reach the people who may never open the app itself', input:'New-entry detection on the ZM Database, the moment a price lands', output:'A formatted message dropped into that commodity\u2019s General and Exclusive WhatsApp groups', fail:'WhatsApp-first representatives and customers would be cut off from live prices'}
+};
+function renderNodeDetail(i){
+  const d = nodeDetails[i];
+  document.getElementById('nodeDetail').innerHTML = `
+    <div class="nd-title"><span class="swatch" style="background:${d.color}"></span>${d.title}</div>
+    <div class="nd-grid">
+      <div class="nd-item"><b>Purpose</b><span>${d.purpose}</span></div>
+      <div class="nd-item"><b>Input</b><span>${d.input}</span></div>
+      <div class="nd-item"><b>Output</b><span>${d.output}</span></div>
+      <div class="nd-item"><b>If it failed</b><span>${d.fail}</span></div>
+    </div>`;
+}
+document.querySelectorAll('#archSvg .arc-node').forEach(n=>{
+  n.addEventListener('click', ()=>{
+    renderNodeDetail(n.dataset.i);
+    document.querySelectorAll('#archSvg .arc-node rect').forEach(r=>r.style.filter='none');
+    n.querySelector('rect').style.filter = 'drop-shadow(0 0 0 3px rgba(0,0,0,0))';
+  });
+});
+document.querySelectorAll('#archLegend button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#archLegend button').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    const layer = btn.dataset.layer;
+    document.querySelectorAll('#archSvg .arc-node').forEach(n=>{
+      gsap.to(n, {opacity:(layer==='all'||n.dataset.layer===layer)?1:0.15, duration:0.3});
+    });
+    document.querySelectorAll('#archSvg .arc-edge').forEach(e=>{
+      gsap.to(e, {opacity:(layer==='all'||e.dataset.layer===layer)?1:0.12, duration:0.3});
+    });
+  });
+});
+
+/* ---- data entry channels — three animated pipelines into the backbone ---- */
+const channelData = [
+  {name:'Agron Google Sheet', icon:'\ud83d\udcca', color:'#2B6CB0', who:'For agronomists logging prices in bulk', desc:'A shared spreadsheet — Date, Station, By-Product, Variety, Min/Max price, Unit, Arrival. Rows feed straight into AgriInfo.', when:'<b>Best for:</b> high-volume, multi-commodity days where a structured sheet beats tapping through a form.', stops:['Agronomist','Google Sheet','AgriInfo']},
+  {name:'Representative App', icon:'\ud83d\udcf1', color:'#D97706', who:'For field representatives at the gate', desc:'The primary tool for entering a price after witnessing it — used alongside attendance marking and a short video as proof of the field visit.', when:'<b>Best for:</b> the everyday, one-at-a-time entry a rep makes right after watching a transaction.', stops:['Representative','Rep App','AgriInfo']},
+  {name:'WhatsApp Entry', icon:'\ud83d\udcac', color:'#3F6B52', who:'For representatives without reliable internet or a smartphone', desc:'Where the Rep App or a sheet isn\u2019t practical, the representative sends the price as a plain WhatsApp message, manually keyed into AgriInfo.', when:'<b>Best for:</b> low-connectivity mandis — this is what keeps coverage from silently dropping out.', stops:['Representative','WhatsApp','AgriInfo']}
+];
+(function buildChannels(){
+  const grid = document.getElementById('channelGrid');
+  if(!grid) return;
+  channelData.forEach((c,idx)=>{
+    const card = document.createElement('div');
+    card.className = 'channel-card';
+    card.innerHTML = `
+      <div class="ch-head"><div class="ch-icon" style="background:${c.color}">${c.icon}</div><h4>${c.name}</h4></div>
+      <div class="ch-who">${c.who}</div>
+      <div class="channel-track" id="chTrack${idx}">
+        <span class="ct-stop" style="left:2px">${c.stops[0]}</span>
+        <span class="ct-stop" style="left:50%; transform:translate(-50%,-50%)">${c.stops[1]}</span>
+        <span class="ct-stop" style="right:2px; text-align:right">${c.stops[2]}</span>
+        <div class="ct-dot" style="background:${c.color}"></div>
+      </div>
+      <p class="ch-desc">${c.desc}</p>
+      <div class="ch-when">${c.when}</div>`;
+    grid.appendChild(card);
+  });
+  gsap.set(grid.children, {opacity:0, y:20});
+  gsap.to(grid.children, {opacity:1, y:0, duration:0.6, stagger:0.12, scrollTrigger:{trigger:grid, start:'top 85%'}});
+
+  // animate a dot travelling left -> right along each channel track, looping
+  let started = false;
+  function loop(t){
+    channelData.forEach((c,idx)=>{
+      const track = document.getElementById('chTrack'+idx);
+      if(!track) return;
+      const dot = track.querySelector('.ct-dot');
+      const w = track.clientWidth - 20;
+      const pct = ((t/2600) + idx*0.3) % 1;
+      const eased = pct < 0.5 ? pct*2 : 1; // pause at the end briefly by clamping visually via modulo shape
+      dot.style.left = (10 + (pct*w)) + 'px';
+      dot.style.opacity = pct > 0.96 ? 0 : 1;
+    });
+    requestAnimationFrame(loop);
+  }
+  ScrollTrigger.create({trigger:'#channels', start:'top 80%', onEnter:()=>{ if(!started){started=true; requestAnimationFrame(loop);} }});
+})();
+
+/* ============================================================
+   DATA FLOW — particles travelling along a path (reusable)
+============================================================ */
+function animateFlowParticles(pathId, svgId, triggerId, colors, dotCount, speed){
+  const svgns = 'http://www.w3.org/2000/svg';
+  const path = document.getElementById(pathId);
+  const svg = document.getElementById(svgId);
+  if(!path || !svg) return;
+  const len = path.getTotalLength();
+  const dots = [];
+  for(let i=0;i<dotCount;i++){
+    const c = document.createElementNS(svgns,'circle');
+    c.setAttribute('r','6');
+    c.setAttribute('fill', colors[i % colors.length]);
+    svg.appendChild(c);
+    dots.push({el:c, offset:i/dotCount});
+  }
+  let started=false;
+  function loop(t){
+    dots.forEach(d=>{
+      const pct = ((t/speed) + d.offset) % 1;
+      const pt = path.getPointAtLength(pct*len);
+      d.el.setAttribute('cx', pt.x);
+      d.el.setAttribute('cy', pt.y);
+    });
+    requestAnimationFrame(loop);
+  }
+  ScrollTrigger.create({trigger:'#'+triggerId, start:'top 80%', onEnter:()=>{ if(!started){started=true; requestAnimationFrame(loop);} }});
+}
+animateFlowParticles('flowPath','flowSvg','dataflow', ['#2B6CB0','#D97706','#7C3AED','#DB2777','#6B46C1'], 5, 3500);
+(function buildNineSteps(){
+  const steps = [
+    'A price is <b>witnessed</b> at the gate — farm gate, mandi gate, or mill gate.',
+    'It is <b>entered</b> through an Agron\u2019s Google Sheet, the Representative App, or WhatsApp.',
+    'Every channel <b>feeds into AgriInfo</b>, regardless of which one was used.',
+    'AgriInfo <b>duplicates</b> the entry into PAR.',
+    'PAR entries <b>wait for Admin Approval</b> before going any further.',
+    'Approved entries are <b>duplicated</b> into the Zarai Mandi Database.',
+    'The Customer App <b>reads the price live</b> from the ZM Database.',
+    'Periscope <b>detects the new entry</b> and formats it into a message.',
+    'The message is <b>dropped</b> into the commodity\u2019s WhatsApp group.'
+  ];
+  const list = document.getElementById('nineStepList');
+  if(!list) return;
+  list.innerHTML = steps.map(s=>`<li>${s}</li>`).join('');
+  gsap.set(list.children, {opacity:0, y:16});
+  gsap.to(list.children, {opacity:1, y:0, duration:0.5, stagger:0.06, scrollTrigger:{trigger:list, start:'top 88%'}});
+})();
+animateFlowParticles('waFlowPath','waFlowSvg','whatsappflow', ['#3F6B52','#25D366'], 3, 3000);
+animateFlowParticles('sheetFlowPath','sheetFlowSvg','sheetsflow', ['#2B6CB0','#4299E1'], 3, 3000);
+
+/* ============================================================
+   COMMODITY ACCORDION
+============================================================ */
+const commodityData = [
+  {name:'Grains', color:'#D97706', items:[
+    {name:'Wheat', attrs:'By-product: Flour · Variety: Desi, Improved · Unit: 40kg'},
+    {name:'Rice', attrs:'By-product: Broken Rice · Variety: Basmati, IRRI · Unit: 40kg'},
+    {name:'Maize', attrs:'By-product: Maize Flour · Variety: Yellow, White · Unit: 40kg'}
+  ]},
+  {name:'Fruits', color:'#3F6B52', items:[
+    {name:'Mango', attrs:'Variety: Chaunsa, Sindhri · Unit: 40kg crate'},
+    {name:'Citrus', attrs:'Variety: Kinnow, Feutrell Early · Unit: 40kg'}
+  ]},
+  {name:'Vegetables', color:'#3F6B52', items:[
+    {name:'Onion', attrs:'Variety: Red, White · Unit: 40kg'},
+    {name:'Tomato', attrs:'Variety: Local, Hybrid · Unit: 40kg'}
+  ]},
+  {name:'Livestock', color:'#8B6A4A', items:[
+    {name:'Cattle', attrs:'By-product: Beef · Unit: per head'},
+    {name:'Poultry', attrs:'By-product: Eggs · Unit: per bird / dozen'}
+  ]},
+  {name:'Dry Fruits', color:'#8B6A4A', items:[
+    {name:'Almonds', attrs:'Variety: Mamra, Gurbandi · Unit: kg'}
+  ]},
+  {name:'Herbals', color:'#2B6CB0', items:[
+    {name:'Ajwain', attrs:'Unit: kg — mandi &amp; retail rate types both apply'}
+  ]},
+  {name:'Agri Inputs', color:'#2B6CB0', items:[
+    {name:'Fertilizer', attrs:'Variety: Urea, DAP · Unit: 50kg bag'}
+  ]},
+  {name:'Kiryana', color:'#DC2626', items:[
+    {name:'Sugar', attrs:'Unit: kg — retail rate type primary'}
+  ]}
+];
+(function buildCommodityTree(){
+  const wrap = document.getElementById('commodityTree');
+  if(!wrap) return;
+  commodityData.forEach(vertical=>{
+    const row = document.createElement('div');
+    row.className = 'vertical-row';
+    row.innerHTML = `
+      <div class="vertical-head">
+        <h4><span class="dot" style="background:${vertical.color}"></span>${vertical.name}</h4>
+        <span class="chev">▾</span>
+      </div>
+      <div class="vertical-body"><div class="vertical-body-inner">
+        ${vertical.items.map(it=>`<div class="commodity-item"><div class="cname">${it.name}</div><div class="cattrs">${it.attrs}</div></div>`).join('')}
+      </div></div>`;
+    const head = row.querySelector('.vertical-head');
+    const body = row.querySelector('.vertical-body');
+    head.addEventListener('click', ()=>{
+      const isOpen = row.classList.contains('open');
+      wrap.querySelectorAll('.vertical-row').forEach(r=>{r.classList.remove('open'); r.querySelector('.vertical-body').style.maxHeight=null;});
+      if(!isOpen){ row.classList.add('open'); body.style.maxHeight = body.scrollHeight+'px'; }
+    });
+    wrap.appendChild(row);
+  });
+})();
+
+/* ============================================================
+   RATE TYPE CARDS
+============================================================ */
+const rateTypes = [
+  {name:'Mandi Rate', color:'#2B6CB0', bg:'#EBF4FB', icon:'🏛️', who:'Commission / auction agents', where:'The regulated market itself', why:'The number closest to a live, real-time transaction'},
+  {name:'Wholesale Rate', color:'#3F6B52', bg:'#E7F0EA', icon:'📦', who:'Wholesalers &amp; dealers', where:'Bulk distribution, between mandi and retail', why:'What retailers and buyers actually pay in bulk'},
+  {name:'Retail Rate', color:'#8B6A4A', bg:'#F2EBE3', icon:'🛒', who:'Retailers', where:'The final point of sale', why:'What a consumer actually pays at the end'},
+  {name:'Farmgate Rate', color:'#D97706', bg:'#FDF0DC', icon:'🌱', who:'Witnessed at the farm', where:'Before it ever reaches a mandi', why:'What a farmer is actually offered — not a market average'},
+  {name:'Ex-Mill Rate', color:'#DC2626', bg:'#FDECEC', icon:'🏭', who:'Mill owners / processors', where:'The procurement stage', why:'Lets mill owners compare markets before buying raw commodity'},
+  {name:'Arrival', color:'#7C3AED', bg:'#F1E9FE', icon:'🚚', who:'Recorded alongside every entry', where:'Attached to price, never standalone', why:'Supply volume is what explains a price move'},
+  {name:'Min / Max', color:'#2B6CB0', bg:'#EBF4FB', icon:'↕️', who:'Every Agron Sheet &amp; Rep App entry', where:'The baseline shape of any submitted rate', why:'A single number hides the real spread being paid'},
+  {name:'Average / Modal', color:'#3F6B52', bg:'#E7F0EA', icon:'⚖️', who:'Computed at the comparison layer', where:'Sits above raw entries, never replaces them', why:'A fast way to compare markets without reading every transaction'}
+];
+(function buildRateCards(){
+  const grid = document.getElementById('rateGrid');
+  if(!grid) return;
+  rateTypes.forEach(r=>{
+    const card = document.createElement('div');
+    card.className = 'rate-card';
+    card.innerHTML = `
+      <div class="rt-icon" style="background:${r.bg}">${r.icon}</div>
+      <h4 style="color:${r.color}">${r.name}</h4>
+      <div class="rt-row"><b>Who provides it:</b> ${r.who}</div>
+      <div class="rt-row"><b>Where it belongs:</b> ${r.where}</div>
+      <div class="rt-row"><b>Why it matters:</b> ${r.why}</div>`;
+    grid.appendChild(card);
+  });
+  gsap.set(grid.children, {opacity:0, y:20});
+  gsap.to(grid.children, {opacity:1, y:0, duration:0.6, stagger:0.08, scrollTrigger:{trigger:grid, start:'top 85%'}});
+})();
+
+/* ============================================================
+   PERSONAS
+============================================================ */
+const personaTiers = [
+  {label:'Primary — anchor the core experience', color:'#2B6CB0', people:[
+    {name:'Farmer', role:'Primary Producer', avatar:'#2B6CB0', goals:'Sell at the best price, choose the right mandi', pain:'Limited access to reliable prices, delayed information', tech:'Low–moderate, Android-first', env:'Outdoor, bright sun, patchy internet', helps:'Compare mandis before a harvest decision', journey:'Sees a price is coming due → opens Zarai Mandi or a WhatsApp group → compares 2–3 nearby mandis → decides where and when to sell.', needs:'A single trusted number per mandi, freshness of that number, and how it compares to last week.', implications:'Large touch targets, high outdoor contrast, and a WhatsApp path that needs no app install at all.'},
+    {name:'Commission Agent', role:'Mandi Rate Reporter', avatar:'#2B6CB0', goals:'Submit accurate prices fast, keep credibility', pain:'Auctions move rapidly, little time to enter data', tech:'Moderate, speed over features', env:'Crowded, loud, constant movement', helps:'One-handed, large-target rapid entry', journey:'Watches a lot fall → notes the price → enters it before the next lot starts, without breaking attention.', needs:'The fastest possible path from observation to submission, with minimal required fields.', implications:'One-handed reachable controls, auto-filled context (station, date), and a submission that confirms instantly.'},
+    {name:'Broker', role:'Cross-market Negotiator', avatar:'#2B6CB0', goals:'Maximize margins, track regional gaps', pain:'Rapid fluctuations, negotiation uncertainty', tech:'High, heavy mobile user', env:'Constant travel, phone-based coordination', helps:'Fast search, comparison tables, alerts', journey:'Gets a lead → checks the same commodity across several mandis at once → negotiates with the gap in hand.', needs:'Side-by-side, multi-mandi comparison and alerts on meaningful moves.', implications:'Table-first views over cards, and notifications that respect signal over noise.'},
+    {name:'Mill Owner', role:'Procurement Manager', avatar:'#2B6CB0', goals:'Minimize procurement cost across markets', pain:'Supply inconsistency, seasonal volatility', tech:'Moderate–high, desktop + mobile', env:'Office and field both', helps:'The one persona with a richer desktop dashboard', journey:'Reviews sourcing options at a desk → cross-checks ex-mill and mandi rates → commits procurement across multiple markets.', needs:'Historical trend context, not just today\u2019s number — this persona plans days ahead, not hours.', implications:'The one persona where a denser, desktop-first dashboard is the right default, not an afterthought.'}
+  ]},
+  {label:'Secondary — extend the core experience', color:'#3F6B52', people:[
+    {name:'Wholesaler / Dealer', role:'Bulk Distribution', avatar:'#3F6B52', goals:'Buy competitively, sell profitably', pain:'Comparing markets at scale', tech:'Moderate', env:'Warehouse and market floor', helps:'Inventory-aware comparison views', journey:'Checks wholesale rates each morning → decides what to buy in bulk and where to move it next.', needs:'Wholesale-specific rate type, kept visually distinct from mandi and retail numbers.', implications:'Rate-type labeling has to be unambiguous — mixing rate types here directly costs money.'},
+    {name:'Retailer', role:'Consumer-facing Seller', avatar:'#3F6B52', goals:'Protect margins, track wholesale shifts', pain:'Local demand swings', tech:'Moderate, mobile-first', env:'Shop floor', helps:'Simple daily summaries, no analytical overload', journey:'Glances at wholesale movement between customers → adjusts shelf prices without leaving the counter.', needs:'A quick daily summary, not a full analytical dashboard.', implications:'Default views stay simple; deeper analysis is opt-in, never forced on this persona.'},
+    {name:'Exporter / Importer', role:'Cross-border Trade', avatar:'#3F6B52', goals:'Assess competitiveness, optimize sourcing', pain:'Needs domestic context for global decisions', tech:'High', env:'Office, multi-market view', helps:'Regional comparisons, trend visualization', journey:'Benchmarks domestic prices against export targets → decides sourcing region and timing.', needs:'Regional trend visualization layered on top of the same verified base data.', implications:'Charts matter more here than for any other persona — this is the one comparative-trend audience.'}
+  ]},
+  {label:'Internal — produce and validate the data', color:'#D97706', people:[
+    {name:'Representative', role:'Field Data Collector', avatar:'#D97706', goals:'Submit timely, accurate, verifiable data', pain:'Poor connectivity, fast-moving markets', tech:'Moderate, field devices', env:'The gate itself', helps:'Offline support, auto-fill, voice-input path', journey:'Witnesses a price at the gate → chooses Sheet, App, or WhatsApp → submits with attendance and video proof.', needs:'Whichever channel is fastest in that moment — connectivity dictates the choice, not preference.', implications:'All three entry channels have to stay first-class — this persona is why WhatsApp exists at all.'},
+    {name:'Agronomist', role:'Data Quality Owner', avatar:'#D97706', goals:'Ensure accuracy and commodity consistency', pain:'Reviewing bulk entries, not collecting them', tech:'Higher, desk-based tools', env:'Office, structured sheets', helps:'Validation tools, bulk review, governance', journey:'Logs or reviews many rows in one sitting → keeps commodity, variety and unit naming consistent across the dataset.', needs:'A structured, spreadsheet-shaped tool built for volume, not a mobile form repeated many times.', implications:'This is the persona the Google Sheet channel is built for — a desk workflow deserves a desk tool.'}
+  ]}
+];
+(function buildPersonas(){
+  const container = document.getElementById('personaContainer');
+  if(!container) return;
+  personaTiers.forEach(tier=>{
+    const label = document.createElement('div');
+    label.className = 'persona-tier-label';
+    label.innerHTML = `<span class="swatch" style="background:${tier.color}"></span>${tier.label}`;
+    container.appendChild(label);
+    const grid = document.createElement('div');
+    grid.className = 'persona-grid';
+    tier.people.forEach(p=>{
+      const card = document.createElement('div');
+      card.className = 'persona-card';
+      card.innerHTML = `
+        <div class="p-top">
+          <div class="p-illus" style="background:${p.avatar}">${p.name.charAt(0)}</div>
+          <h4>${p.name}</h4>
+          <div class="p-role">${p.role}</div>
+        </div>
+        <div class="p-body">
+          <div class="p-row"><b>Goals</b>${p.goals}</div>
+          <div class="p-row"><b>Pain Points</b>${p.pain}</div>
+          <div class="p-row"><b>Technology</b>${p.tech}</div>
+          <div class="p-row"><b>Environment</b>${p.env}</div>
+          <div class="p-row"><b>How Zarai Mandi Helps</b>${p.helps}</div>
+        </div>
+        <button class="p-expand" type="button">More detail <span class="chev">▾</span></button>
+        <div class="p-more">
+          <div class="p-more-inner">
+            <div class="p-row"><b>Decision Journey</b>${p.journey}</div>
+            <div class="p-row"><b>Information Needs</b>${p.needs}</div>
+            <div class="p-row"><b>Design Implications</b>${p.implications}</div>
+          </div>
+        </div>`;
+      const expandBtn = card.querySelector('.p-expand');
+      const more = card.querySelector('.p-more');
+      expandBtn.addEventListener('click', ()=>{
+        const isOpen = card.classList.contains('expanded');
+        card.classList.toggle('expanded');
+        more.style.maxHeight = isOpen ? null : more.scrollHeight+'px';
+        expandBtn.innerHTML = isOpen ? 'More detail <span class="chev">▾</span>' : 'Less detail <span class="chev">▾</span>';
+      });
+      grid.appendChild(card);
+    });
+    container.appendChild(grid);
+    gsap.set(grid.children, {opacity:0, y:20});
+    gsap.to(grid.children, {opacity:1, y:0, duration:0.6, stagger:0.08, scrollTrigger:{trigger:grid, start:'top 88%'}});
+  });
+})();
+
+/* ============================================================
+   BRAND COLORS
+============================================================ */
+const brandColors = [
+  {name:'Deep Blue', hex:'#2C5282', role:'Primary', desc:'The strongest available trust cue — stability, competence, clarity.'},
+  {name:'Bright Blue', hex:'#2B6CB0', role:'Primary — Interactive', desc:'Used for links, active states, and live data callouts.'},
+  {name:'Muted Green', hex:'#3F6B52', role:'Secondary', desc:'Agricultural relevance, used sparingly so it never competes with blue.'},
+  {name:'Earthy Brown', hex:'#8B6A4A', role:'Secondary — Neutral', desc:'A grounded, agrarian association used as neutral support.'},
+  {name:'Orange', hex:'#D97706', role:'Accent — Action', desc:'Reserved for callouts and primary actions only, never a background.'},
+  {name:'Yellow', hex:'#EAB308', role:'Accent — Light Warning', desc:'High visibility for minor cautions, never for body text.'},
+  {name:'Red', hex:'#DC2626', role:'Accent — Critical Alert', desc:'Reserved exclusively for genuine anomalies and danger states.'},
+  {name:'Charcoal / Black', hex:'#2D3748', role:'Neutral — Text', desc:'Strong contrast, serious and premium only in small doses.'}
+];
+(function buildColorGrid(){
+  const grid = document.getElementById('colorGrid');
+  if(!grid) return;
+  brandColors.forEach(c=>{
+    const card = document.createElement('div');
+    card.className = 'color-card';
+    card.innerHTML = `
+      <div class="swatch" style="background:${c.hex}"><span class="hex">${c.hex}</span></div>
+      <div class="info"><h5>${c.name}</h5><div class="role">${c.role}</div><p>${c.desc}</p></div>`;
+    grid.appendChild(card);
+  });
+  gsap.set(grid.children, {opacity:0, y:20});
+  gsap.to(grid.children, {opacity:1, y:0, duration:0.6, stagger:0.06, scrollTrigger:{trigger:grid, start:'top 88%'}});
+})();
+
+/* ============================================================
+   ACCESSIBILITY TOGGLES
+============================================================ */
+function wireSwitch(id, cls){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('click', ()=>{
+    el.classList.toggle('on');
+    document.getElementById('a11yDemo').classList.toggle(cls);
+  });
+}
+wireSwitch('swContrast','low-contrast');
+wireSwitch('swColorblind','colorblind');
+wireSwitch('swOutdoor','outdoor');
+
+/* ============================================================
+   TRUST FLOW reveal
+============================================================ */
+gsap.set('.trust-node', {opacity:0, y:20});
+gsap.to('.trust-node', {opacity:1, y:0, duration:0.6, stagger:0.15, scrollTrigger:{trigger:'.trust-flow', start:'top 85%'}});
+</script>
+</body>
+</html>
