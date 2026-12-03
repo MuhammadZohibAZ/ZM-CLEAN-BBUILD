@@ -2,6 +2,7 @@ import { Router } from "express";
 import { all, one, run, tx } from "../db.js";
 import { auth, fail, h, id, need, now, today } from "../http.js";
 import { videoPay } from "../settings.js";
+import { placeId } from "../places.js";
 
 const r = Router();
 r.use(auth("rep"));
@@ -120,44 +121,113 @@ r.put("/commodities", h(async (req, res) => {
 
 r.put("/submissions", h(async (req, res) => {
   const b = req.body;
-  const a = await one("SELECT * FROM rep_assignments WHERE id=$1 AND rep_id=$2 AND active", id(need(b.assignment_id, "assignment_id"), "assignment_id"), req.user.id);
+  const a = b.assignment_id
+    ? await one("SELECT * FROM rep_assignments WHERE id=$1 AND rep_id=$2 AND active", id(b.assignment_id, "assignment_id"), req.user.id)
+    : await stationFor(req.user, b.station, b.category);
   if (!a) fail(404, "no such station");
   const date = dateOf(b.report_date);
   if (date > today()) fail(400, "date is in the future");
   const status = b.status === "draft" ? "draft" : "sent";
   const items = Array.isArray(b.items) ? b.items : [];
   if (status === "sent") {
-    if (req.user.rep_status !== "active") fail(403, "account is still under review");
+    // a rep still under review can send too: every report waits for the admin's approval before customers see it
     if (!items.length) fail(400, "add at least one rate");
     for (const it of items) {
-      need(it.commodity_id, "commodity_id");
+      if (!it.commodity_id && !String(it.name ?? "").trim()) fail(400, "commodity_id is required");
       if (it.price_min == null && it.price_max == null) fail(400, "each rate needs a price");
       if (it.price_min != null && it.price_max != null && Number(it.price_min) > Number(it.price_max)) fail(400, "Maximum is lower than Minimum");
       if (!it.rate_type && !b.rate_type) fail(400, "pick a rate type for each item");
     }
   }
   const old = await one("SELECT * FROM rate_submissions WHERE assignment_id=$1 AND report_date=$2", a.id, date);
-  if (old && ["ops", "accepted"].includes(old.status)) fail(409, "this report is already checked and can't be changed");
-  if (old && old.status !== "draft" && date !== today()) fail(409, "sent reports can only be corrected on the same day");
+  const reviewed = old && ["ops", "accepted"].includes(old.status);
+  if (reviewed && status === "draft") fail(409, "this report is already checked and can't be changed");
+  // One report per station per day (pay counts station-days). Each send is one product form: its products replace
+  // their earlier rates in the report and the other products stay, so a rep can send several forms in a day.
+  const resolved = [];
+  for (const it of items)
+    resolved.push({ ...it, commodity_id: it.commodity_id ? id(it.commodity_id, "commodity_id") : await commodityFor(it.name, b.product, a.category) });
+  const ids = resolved.map((it) => it.commodity_id);
+  if (old && old.status !== "draft" && date !== today()
+      && await one("SELECT 1 FROM rates WHERE submission_id=$1 AND commodity_id = ANY($2::int[]) LIMIT 1", old.id, ids))
+    fail(409, "sent reports can only be corrected on the same day");
 
   const sid = await tx(async () => {
     const vals = [status, b.completeness === "partial" ? "partial" : "full", b.rate_type ?? null, b.note ?? null, status === "sent" ? now() : null];
-    const s = old
-      ? (await run("UPDATE rate_submissions SET status=$1,completeness=$2,rate_type=$3,note=$4,submitted_at=$5,updated_at=now(),review_note=NULL WHERE id=$6 RETURNING id", ...vals, old.id)).id
-      : (await run("INSERT INTO rate_submissions (status,completeness,rate_type,note,submitted_at,assignment_id,report_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", ...vals, a.id, date)).id;
-    await run("DELETE FROM rates WHERE submission_id=$1", s);
-    for (const it of items) {
+    // an accepted report keeps its status (its rates stay live); the new rates wait in the admin panel on their own
+    const s = !old
+      ? (await run("INSERT INTO rate_submissions (status,completeness,rate_type,note,submitted_at,assignment_id,report_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", ...vals, a.id, date)).id
+      : reviewed
+        ? (await run("UPDATE rate_submissions SET updated_at=now() WHERE id=$1 RETURNING id", old.id)).id
+        : (await run("UPDATE rate_submissions SET status=$1,completeness=$2,rate_type=$3,note=$4,submitted_at=$5,updated_at=now(),review_note=NULL WHERE id=$6 RETURNING id", ...vals, old.id)).id;
+    await run("DELETE FROM rates WHERE submission_id=$1 AND commodity_id = ANY($2::int[])", s, ids);
+    for (const it of resolved) {
       const min = it.price_min ?? null, max = it.price_max ?? null;
       const avg = min != null && max != null ? (Number(min) + Number(max)) / 2 : min ?? max;
       await run(`INSERT INTO rates (submission_id,commodity_id,location_id,rate_date,price_min,price_max,price_avg,rate_type,attributes,published)
                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        s, id(it.commodity_id, "commodity_id"), a.location_id, date, min, max, avg, it.rate_type ?? b.rate_type ?? null,
-        JSON.stringify(it.attributes ?? {}), false); // published when the admin accepts the report (db/admin.sql)
+        s, it.commodity_id, a.location_id, date, min, max, avg, it.rate_type ?? b.rate_type ?? null,
+        JSON.stringify(it.attributes ?? {}), false); // published when the admin accepts (db/admin.sql)
     }
     return s;
   });
   res.status(old ? 200 : 201).json(await submission(sid, req.user.id));
 }));
+
+/** A rep's station for this report: the mandi by name and the kind of product (Grain, Fertilizer…), as pay is
+ * counted per station and kind. A rep without one yet gets it here, at that mandi or their own city. */
+async function stationFor(user, station, category) {
+  const cat = String(category || "Grain");
+  const mine = await all("SELECT a.*, l.name location FROM rep_assignments a JOIN locations l ON l.id=a.location_id WHERE a.rep_id=$1 AND a.active", user.id);
+  const name = String(station ?? "").trim().toLowerCase();
+  const sameCat = (x) => x.category.toLowerCase() === cat.toLowerCase();
+  // the named station for this kind of product; with no name, this rep's station for it (else their first)
+  const found = name ? mine.find((x) => x.location.toLowerCase() === name && sameCat(x)) : mine.find(sameCat) ?? mine[0];
+  if (found) return found;
+  // a station for this kind of product is added (the admin sets its pay or removes it in Reps & stations)
+  const loc = (station && (await placeId(station))) || user.location_id;
+  if (!loc) fail(400, "pick your station first");
+  return one(`INSERT INTO rep_assignments (rep_id,location_id,category) VALUES ($1,$2,$3)
+              ON CONFLICT (rep_id,location_id,category) DO UPDATE SET active=true RETURNING *`, user.id, loc, cat);
+}
+
+/** The catalogue by-products (price data), by a forgiving form of their names: case, spaces, hyphens, word order
+ * and "grade"/"quality" don't matter ("Maize Grade A" = "Maize A"). Reloaded every 10 minutes. */
+const norm = (v) => String(v ?? "").toLowerCase().replace(/(grade|quality)/g, " ").replace(/[^a-z0-9]+/g, " ")
+  .trim().split(" ").filter(Boolean).sort().join(" ");
+let catalogueCache = null, catalogueAt = 0;
+async function catalogue() {
+  if (catalogueCache && Date.now() - catalogueAt < 10 * 60_000) return catalogueCache;
+  const map = new Map();
+  try {
+    for (const b of await all("SELECT id, division, by_product, display_name FROM by_products"))
+      for (const n of [b.display_name, b.by_product]) { const k = norm(n); if (k && !map.has(k)) map.set(k, b); }
+  } catch { /* price data not imported yet: no links */ }
+  catalogueCache = map; catalogueAt = Date.now();
+  return map;
+}
+
+/** The commodity for an item the rep app sends by name (with its form's product name for context). It is linked to
+ * its catalogue by-product, so an approved rate reaches the customer screens; a name the catalogue doesn't have is
+ * still saved (the admin sees "not in the customer catalogue" with the report). */
+async function commodityFor(name, product, category) {
+  const n = String(name ?? "").trim();
+  const map = await catalogue();
+  const b = [norm(n), norm(`${product ?? ""} ${n}`)].map((k) => map.get(k)).find(Boolean) ?? null;
+  if (b) {
+    const linked = await one("SELECT id FROM commodities WHERE by_product_id=$1 ORDER BY id LIMIT 1", b.id);
+    if (linked) return linked.id;
+  }
+  const same = await one("SELECT id FROM commodities WHERE lower(name)=lower($1) LIMIT 1", n);
+  if (same) {
+    if (b) await run("UPDATE commodities SET by_product_id=$1 WHERE id=$2 AND by_product_id IS NULL", b.id, same.id);
+    return same.id;
+  }
+  return (await one(
+    `INSERT INTO commodities (name,category,by_product_id) VALUES ($1,$2,$3)
+     ON CONFLICT (name) DO UPDATE SET by_product_id=COALESCE(commodities.by_product_id, EXCLUDED.by_product_id) RETURNING id`,
+    b ? b.display_name || b.by_product : n, b?.division ?? category ?? "Other", b?.id ?? null)).id;
+}
 
 async function submission(sid, repId) {
   const s = await one(`SELECT s.*, a.category, a.location_id, l.name location FROM rate_submissions s

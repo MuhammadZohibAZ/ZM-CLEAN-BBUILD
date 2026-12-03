@@ -128,6 +128,7 @@ function Report({ s, picked, onPick, onDone }: { s: Submission; picked: boolean;
             <tr key={it.id}>
               <td>
                 <b>{it.commodity}</b> <span className="zm-muted" style={{ fontSize: 12 }}>{it.category}</span>
+                {it.in_catalogue === false && <span title="Approving keeps it in the rep's record, but customers have no screen for this product yet" style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: "#B45309", background: "#FEF3C7", borderRadius: 6, padding: "1px 6px" }}>Not in customer catalogue</span>}
                 {Object.keys(it.attributes ?? {}).length > 0 && (
                   <div className="zm-muted" style={{ fontSize: 12 }}>{Object.entries(it.attributes).map(([k, v]) => `${k}: ${v}`).join(" · ")}</div>
                 )}

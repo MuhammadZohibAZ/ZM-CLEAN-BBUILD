@@ -81,6 +81,8 @@ export type Item = {
   rate_type: string | null
   attributes: Record<string, string>
   published: boolean
+  /** false: the product isn't in the customer catalogue, so approving it won't show it to customers */
+  in_catalogue?: boolean
   last: { min: number; max: number; date: string } | null
 }
 export type Submission = {

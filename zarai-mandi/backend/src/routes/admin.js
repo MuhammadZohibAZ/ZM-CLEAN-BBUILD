@@ -60,8 +60,8 @@ r.get("/me", h(async (req, res) => res.json({ id: req.user.id, name: req.user.na
 r.get("/summary", h(async (_req, res) => {
   const n = async (sql, ...p) => Number((await one(sql, ...p)).n);
   res.json({
-    pending_reports: await n("SELECT COUNT(*) n FROM rate_submissions WHERE status IN ('sent','waiting','ops')"),
-    pending_rates: await n("SELECT COUNT(*) n FROM rates r JOIN rate_submissions s ON s.id=r.submission_id WHERE s.status IN ('sent','waiting','ops')"),
+    pending_reports: await n("SELECT COUNT(*) n FROM rate_submissions s WHERE (s.status IN ('sent','waiting','ops') OR (s.status='accepted' AND EXISTS (SELECT 1 FROM rates x WHERE x.submission_id=s.id AND NOT x.published)))"),
+    pending_rates: await n("SELECT COUNT(*) n FROM rates r JOIN rate_submissions s ON s.id=r.submission_id WHERE s.status IN ('sent','waiting','ops') OR (s.status='accepted' AND NOT r.published)"),
     pending_reps: await n("SELECT COUNT(*) n FROM rep_profiles WHERE status='pending'"),
     station_requests: await n("SELECT COUNT(*) n FROM station_requests WHERE status='pending'"),
     videos_to_review: await n("SELECT COUNT(*) n FROM rep_videos WHERE status='uploaded'"),
@@ -79,7 +79,7 @@ r.get("/summary", h(async (_req, res) => {
 const SUBMISSION = `
   SELECT s.*, a.category, a.location_id, l.name location, l.district, l.province, u.id rep_id, u.name rep_name, u.phone rep_phone, p.code rep_code,
          COALESCE((SELECT json_agg(json_build_object('id', r.id, 'commodity_id', r.commodity_id, 'commodity', c.name, 'commodity_ur', c.name_ur,
-                     'category', c.category, 'price_min', r.price_min, 'price_max', r.price_max, 'rate_type', r.rate_type,
+                     'category', c.category, 'in_catalogue', c.by_product_id IS NOT NULL, 'price_min', r.price_min, 'price_max', r.price_max, 'rate_type', r.rate_type,
                      'attributes', r.attributes, 'published', r.published,
                      'last', (SELECT json_build_object('min', pr.minimum, 'max', pr.maximum, 'date', pr.record_date)
                               FROM by_products b JOIN price_records pr ON pr.product=COALESCE(b.product,b.division)
@@ -91,7 +91,8 @@ const SUBMISSION = `
 
 r.get("/submissions", h(async (req, res) => {
   const status = String(req.query.status || "pending");
-  const where = status === "pending" ? "s.status IN ('sent','waiting','ops')" : status === "all" ? "s.status <> 'draft'" : "s.status = $3";
+  // pending: not reviewed yet, or accepted with rates the rep added later that day
+  const where = status === "pending" ? "(s.status IN ('sent','waiting','ops') OR (s.status='accepted' AND EXISTS (SELECT 1 FROM rates x WHERE x.submission_id=s.id AND NOT x.published)))" : status === "all" ? "s.status <> 'draft'" : "s.status = $3";
   res.json(await all(
     `${SUBMISSION} WHERE ${where} AND ($1::date IS NULL OR s.report_date=$1) AND ($2::int IS NULL OR u.id=$2)
      ORDER BY s.submitted_at DESC NULLS LAST, s.id DESC LIMIT 200`,
@@ -115,6 +116,8 @@ async function review(req, sid, b) {
     // re-accepting after an edit: take the old rows out first, so the trigger writes the new prices
     if (s.status === "accepted" && status === "accepted" && b.items?.length) await run("UPDATE rate_submissions SET status='waiting' WHERE id=$1", sid);
     await run("UPDATE rate_submissions SET status=$1, review_note=$2, updated_at=now() WHERE id=$3", status, b.review_note ?? null, sid);
+    // accepting an accepted report again publishes the rates the rep added after it (the others are live already)
+    if (s.status === "accepted" && status === "accepted" && !b.items?.length) await one("SELECT accept_new_rates($1) n", sid);
   });
   await log(req, `report ${status}`, `submission ${sid}`, { note: b.review_note ?? null, edited: (b.items ?? []).length });
 }

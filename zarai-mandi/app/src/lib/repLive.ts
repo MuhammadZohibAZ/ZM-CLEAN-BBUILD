@@ -2,7 +2,7 @@
 // p4-reps.ts builds REP from it, so every P4 screen shows the real rep: name, phone, wallet, stations.
 // Backend not running: the last copy on this phone, else P4's sample reps as before.
 import type { Rep } from "../_protos/p4-reps"
-import { api, token } from "./backend"
+import { BackendError, api, token } from "./backend"
 
 const KEY = "zm-rep-live"
 type Assignment = { id: number; station: string; category: string }
@@ -60,6 +60,7 @@ export async function loadLiveRep() {
     }
     save({ rep, assignments: st.map((s) => ({ id: s.id, station: s.location, category: s.category })) })
     notes = (await api<LiveNote[]>("GET", "/me/notifications").catch(() => null)) ?? []
+    void flushOutbox()
   } catch (e) {
     console.warn("rep account:", e)
   }
@@ -76,32 +77,72 @@ function save(l: Live | null) {
 }
 
 const num = (v: string) => (v.trim() ? Number(v.replace(/[^\d.]/g, "")) : null)
-const ids = new Map<string, number | null>()
-async function commodityId(name: string) {
-  if (!ids.has(name)) {
-    const list = await api<{ id: number; name: string }[]>("GET", "/commodities?q=" + encodeURIComponent(name))
-    ids.set(name, list?.find((c) => c.name.toLowerCase() === name.toLowerCase())?.id ?? list?.[0]?.id ?? null)
+/** today in Pakistan (the report's day, kept when a report waits on the phone and goes later) */
+const pkToday = () => new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10)
+
+// Reports that couldn't go (no signal, server down, signed out) wait here and go by themselves later.
+const OUTBOX = "zm-rep-outbox"
+type Report = Record<string, unknown>
+const readOutbox = (): Report[] => {
+  try {
+    return JSON.parse(localStorage.getItem(OUTBOX) || "[]")
+  } catch {
+    return []
   }
-  return ids.get(name) ?? null
+}
+const writeOutbox = (list: Report[]) => {
+  try {
+    if (list.length) localStorage.setItem(OUTBOX, JSON.stringify(list))
+    else localStorage.removeItem(OUTBOX)
+  } catch {
+    /* private window */
+  }
+}
+/** reports still waiting on this phone */
+export const waitingReports = () => readOutbox().length
+
+async function deliver(body: Report): Promise<unknown> {
+  try {
+    const r = await api("PUT", "/rep/submissions", body)
+    if (r !== null) return r
+  } catch (e) {
+    // a report the server turns down (bad value etc.) won't go later either: say so instead of hiding it
+    if (e instanceof BackendError && e.status < 500 && e.status !== 401) {
+      console.warn("rates not accepted:", e.message)
+      throw e
+    }
+  }
+  const key = `${body.assignment_id ?? body.station}/${body.report_date}/${body.product}`
+  writeOutbox([...readOutbox().filter((x) => `${x.assignment_id ?? x.station}/${x.report_date}/${x.product}` !== key), body])
+  return null
 }
 
-/** P4 "Send": the typed rates go to the backend as today's report for that station (only for a backend rep). */
-export async function sendLiveRates(f: { station: string; fertilizer: boolean; items: { name: string; min: string; max: string; rateType?: string | null }[] }) {
+/** send the reports waiting on this phone (app start, back online) */
+export async function flushOutbox() {
+  const list = readOutbox()
+  if (!list.length || !token()) return
+  writeOutbox([])
+  for (const body of list) await deliver(body).catch(() => null)
+}
+if (typeof window !== "undefined") window.addEventListener("online", () => void flushOutbox())
+
+/** P4 "Send": the typed rates go to the backend as today's report for that station (only for a backend rep).
+ * Items go by name with their form's product; the backend links them to the catalogue. Every report then waits
+ * in the admin panel and reaches customers once approved. */
+export async function sendLiveRates(f: { station: string; fertilizer: boolean; product: string; items: { name: string; min: string; max: string; rateType?: string | null }[] }) {
   if (!live || !token()) return null
-  const at = live.assignments.filter((a) => a.station === f.station)
-  const a = at.find((x) => (x.category.toLowerCase() === "fertilizer") === f.fertilizer) ?? at[0]
-  if (!a) return null // no station given yet
+  const isFert = (x: Assignment) => (x.category.toLowerCase() === "fertilizer") === f.fertilizer
+  // the station picked in the form for this kind of product (pay counts per station and kind); without one the
+  // backend adds it at that mandi
+  const a = live.assignments.find((x) => x.station === f.station && isFert(x))
   const filled = f.items.filter((it) => it.min.trim() || it.max.trim())
-  const items = []
-  for (const it of filled) {
-    const id = await commodityId(it.name)
-    if (id) items.push({ commodity_id: id, price_min: num(it.min), price_max: num(it.max), rate_type: it.rateType ?? undefined })
-  }
-  if (!items.length) return null
-  return api("PUT", "/rep/submissions", {
-    assignment_id: a.id,
+  if (!filled.length) return null
+  return deliver({
+    ...(a ? { assignment_id: a.id } : { station: f.station, category: f.fertilizer ? "Fertilizer" : "Grain" }),
+    product: f.product,
+    report_date: pkToday(),
     status: "sent",
     completeness: filled.length === f.items.length ? "full" : "partial",
-    items,
+    items: filled.map((it) => ({ name: it.name, price_min: num(it.min), price_max: num(it.max), rate_type: it.rateType || undefined })),
   })
 }

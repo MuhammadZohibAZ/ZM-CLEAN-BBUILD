@@ -130,29 +130,56 @@ CREATE OR REPLACE FUNCTION notify_followers(p_commodity integer, p_title text, p
     OR EXISTS (SELECT 1 FROM product_trials t WHERE t.user_id = u.id AND t.commodity_id = p_commodity AND t.ends_at > now()));
 $$;
 
--- Replaces schema.sql's version: rates are published only when the admin accepts the report.
-CREATE OR REPLACE FUNCTION on_submission_status() RETURNS trigger LANGUAGE plpgsql AS $$
+-- One accepted rate → the customer views (price_records), the public updates feed and its followers.
+CREATE OR REPLACE FUNCTION announce_rate(p_rate integer) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   rt record;
   loc text;
+  price text;
+BEGIN
+  SELECT r.*, c.name commodity, c.name_ur commodity_ur INTO rt FROM rates r JOIN commodities c ON c.id = r.commodity_id WHERE r.id = p_rate;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT name INTO loc FROM locations WHERE id = rt.location_id;
+  price := loc || ' · Rs ' || COALESCE(to_char(rt.price_min, 'FM999,999,990'), '') ||
+           CASE WHEN rt.price_max IS NOT NULL AND rt.price_max <> rt.price_min THEN '–' || to_char(rt.price_max, 'FM999,999,990') ELSE '' END;
+  PERFORM publish_rate_record(rt.id, 'rep');
+  INSERT INTO updates (audience, kind, title, title_ur, body, commodity_id, location_id, link, data)
+  VALUES ('all', 'rate', 'New rate: ' || rt.commodity, 'نیا ریٹ: ' || COALESCE(rt.commodity_ur, rt.commodity),
+          price || ' · ' || canonical_rate_type(rt.rate_type), rt.commodity_id, rt.location_id, 'rates',
+          jsonb_build_object('rate_id', rt.id, 'rate_date', rt.rate_date, 'price_min', rt.price_min, 'price_max', rt.price_max,
+                             'rate_type', canonical_rate_type(rt.rate_type), 'commodity', rt.commodity, 'location', loc));
+  PERFORM notify_followers(rt.commodity_id, 'New rate: ' || rt.commodity, price, 'rates');
+END $$;
+
+-- Rates a rep added to a report after it was accepted (a later form the same day): accepting the report again
+-- publishes just these; the rates already accepted stay live.
+CREATE OR REPLACE FUNCTION accept_new_rates(p_sub integer) RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE
+  rid integer;
+  n integer := 0;
+BEGIN
+  FOR rid IN SELECT id FROM rates WHERE submission_id = p_sub AND NOT published ORDER BY id LOOP
+    UPDATE rates SET published = true WHERE id = rid;
+    PERFORM announce_rate(rid);
+    n := n + 1;
+  END LOOP;
+  IF n > 0 THEN
+    INSERT INTO notifications (user_id, kind, title, body, link)
+    SELECT a.rep_id, 'review', 'Report accepted', s.report_date::text, 'records'
+    FROM rate_submissions s JOIN rep_assignments a ON a.id = s.assignment_id WHERE s.id = p_sub;
+  END IF;
+  RETURN n;
+END $$;
+
+-- Replaces schema.sql's version: rates are published only when the admin accepts the report.
+CREATE OR REPLACE FUNCTION on_submission_status() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  rid integer;
 BEGIN
   UPDATE rates SET published = (NEW.status = 'accepted') WHERE submission_id = NEW.id;
   IF NEW.status = 'accepted' THEN
-    SELECT l.name INTO loc FROM rep_assignments a JOIN locations l ON l.id = a.location_id WHERE a.id = NEW.assignment_id;
-    FOR rt IN SELECT r.*, c.name commodity, c.name_ur commodity_ur FROM rates r JOIN commodities c ON c.id = r.commodity_id
-              WHERE r.submission_id = NEW.id LOOP
-      PERFORM publish_rate_record(rt.id, 'rep');
-      INSERT INTO updates (audience, kind, title, title_ur, body, commodity_id, location_id, link, data)
-      VALUES ('all', 'rate', 'New rate: ' || rt.commodity, 'نیا ریٹ: ' || COALESCE(rt.commodity_ur, rt.commodity),
-              loc || ' · Rs ' || COALESCE(to_char(rt.price_min, 'FM999,999,990'), '') ||
-                CASE WHEN rt.price_max IS NOT NULL AND rt.price_max <> rt.price_min THEN '–' || to_char(rt.price_max, 'FM999,999,990') ELSE '' END ||
-                ' · ' || canonical_rate_type(rt.rate_type),
-              rt.commodity_id, rt.location_id, 'rates',
-              jsonb_build_object('rate_id', rt.id, 'rate_date', rt.rate_date, 'price_min', rt.price_min, 'price_max', rt.price_max,
-                                 'rate_type', canonical_rate_type(rt.rate_type), 'commodity', rt.commodity, 'location', loc));
-      PERFORM notify_followers(rt.commodity_id, 'New rate: ' || rt.commodity,
-              loc || ' · Rs ' || COALESCE(to_char(rt.price_min, 'FM999,999,990'), '') ||
-                CASE WHEN rt.price_max IS NOT NULL AND rt.price_max <> rt.price_min THEN '–' || to_char(rt.price_max, 'FM999,999,990') ELSE '' END, 'rates');
+    FOR rid IN SELECT id FROM rates WHERE submission_id = NEW.id ORDER BY id LOOP
+      PERFORM announce_rate(rid);
     END LOOP;
   ELSIF OLD.status = 'accepted' THEN
     -- taken back: out of the customer views again

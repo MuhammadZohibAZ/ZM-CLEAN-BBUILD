@@ -1830,9 +1830,11 @@ const SheetPayment = () => (
 function sendToBackend() {
   const slot = slotOf(CUR.form), form = curForm(), vals = CUR.vals[slot] ?? [];
   sendLiveRates({
-    station: CUR.station || DATA.city,
+    station: CUR.station || STATIONS[0] || DATA.city,
     fertilizer: /fertili|input-rates/i.test(CUR.form + " " + form.name),
-    items: form.items.map((it, i) => ({ name: it.name, min: vals[i]?.[0] ?? "", max: vals[i]?.[1] ?? "", rateType: CUR.rt[slot + "/" + it.name] })),
+    product: form.name,
+    // the rate type shown on each item: the one the rep picked, else the item's usual one (shown as chosen)
+    items: form.items.map((it, i) => ({ name: it.name, min: vals[i]?.[0] ?? "", max: vals[i]?.[1] ?? "", rateType: CUR.rt[slot + "/" + it.name] ?? rateTypesOf(it)[0] })),
   }).catch((e) => console.warn("send rates:", e));
 }
 const ToastSaved = () => { if (LIVE && !CUR.sent[slotOf(CUR.form)]) { CUR.sent[slotOf(CUR.form)] = nowHM(); sendToBackend(); } return <Over live base={<Today after="saved" />}><Toast t={`${LIVE ? curForm().name : "Maize"} rates saved`} s={LIVE ? "Sent to Zarai Mandi · buyers see them once approved" : "They send by themselves when you're online"} tone="amber" icon={<svg width="16" height="16" viewBox="0 0 24 24"><path d="M3.5 3.5 21 12 3.5 20.5 7 12z" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinejoin="round" /></svg>} /></Over>; };
