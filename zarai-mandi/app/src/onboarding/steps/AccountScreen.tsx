@@ -293,6 +293,20 @@ export function AccountScreen({
                 {isSignIn ? L("Register / Sign Up", "رجسٹر / سائن اَپ") : L("Sign In", "سائن اِن")}
               </button>
             </div>
+
+            {/* test runs and demos: straight into the rep app as this phone's test rep (rep.html?guest=1); its rates
+                go to the admin panel for approval like a real rep's. The backend allows it in sandbox only. */}
+            {isRep && (
+              <div style={{ textAlign: "center", marginTop: 14 }}>
+                <button
+                  type="button"
+                  onClick={() => window.location.assign("/rep.html?guest=1")}
+                  style={{ background: "none", border: "1px dashed var(--zm-green)", color: "var(--zm-green)", fontWeight: 700, fontSize: 13, cursor: "pointer", padding: "8px 14px", borderRadius: 10 }}
+                >
+                  {L("Continue as guest (test rep)", "مہمان کے طور پر جاری رکھیں (ٹیسٹ نمائندہ)")}
+                </button>
+              </div>
+            )}
           </>
         )}
 

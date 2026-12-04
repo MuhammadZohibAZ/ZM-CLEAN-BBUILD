@@ -113,6 +113,30 @@ export async function becomeRep() {
   return call("POST", "/me/rep", {}).catch((e) => (e instanceof BackendError && e.status === 409 ? true : Promise.reject(e)))
 }
 
+/** Test mode (backend SANDBOX): a rep app opened without an account signs in as this phone's test rep, so its
+ * rates go to the admin panel for approval and on to the customer app. The same phone keeps the same test rep.
+ * Returns false when the backend isn't reachable or refuses (not in sandbox). */
+export async function startTestRep(name?: string | null, city?: string | null) {
+  let device = ""
+  try {
+    device = localStorage.getItem("zm-device") || ""
+    if (!device) {
+      device = (crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`).replace(/[^A-Za-z0-9-]/g, "")
+      localStorage.setItem("zm-device", device)
+    }
+  } catch {
+    device = `tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  }
+  try {
+    const r = await call<{ token: string }>("POST", "/auth/test-rep", { device_id: device, name: name || undefined, city: city || undefined })
+    if (r?.token) setToken(r.token)
+    return !!r?.token
+  } catch (e) {
+    console.warn("test rep:", e)
+    return false
+  }
+}
+
 export async function signOut() {
   if (token()) await call("POST", "/auth/logout", {}).catch(() => null)
   setToken(null)

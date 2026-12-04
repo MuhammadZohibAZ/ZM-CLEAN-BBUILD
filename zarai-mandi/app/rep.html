@@ -21,6 +21,12 @@
   var q = new URLSearchParams(location.search);
   var signed = false, known = false;
   try { signed = !!localStorage.getItem("zm-rep-session"); known = !!localStorage.getItem("zm-rep-account"); } catch (e) {}
+  // ?guest=1: test runs and demos. The app signs in as this phone's test rep (lib/repLive.ts → POST /auth/test-rep),
+  // so its rates go to the admin panel for approval and on to the customer app.
+  if (q.get("guest")) {
+    try { localStorage.removeItem("zm-token"); localStorage.removeItem("zm-rep-live"); localStorage.setItem("zm-rep-session", "1"); } catch (e) {}
+    signed = true; q.delete("guest");
+  }
   if (!signed && !q.get("app")) location.replace("/?as=" + (known ? "rep-signin" : "rep"));
   else if (!q.get("app")) { q.set("app", "p4"); q.set("signed", "1"); if (!q.get("start")) q.set("start", "home"); history.replaceState(null, "", location.pathname + "?" + q.toString()); }
 </script>

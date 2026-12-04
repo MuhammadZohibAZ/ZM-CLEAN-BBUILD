@@ -1,7 +1,7 @@
 import { Router } from "express";
 import crypto from "node:crypto";
 import { M, insert, out, tx } from "../db.js";
-import { auth, emailOk, fail, h, later, need, newSession, phonePk, randomToken, sha } from "../http.js";
+import { auth, emailOk, fail, h, later, need, newSession, now, phonePk, randomToken, sha } from "../http.js";
 import { SANDBOX, sendCode, verifyGoogle } from "../providers.js";
 import { createRepProfile } from "../repProfile.js";
 import { placeId } from "../places.js";
@@ -97,6 +97,33 @@ r.post("/register", h(async (req, res) => {
     return M.User.findById(u._id).lean();
   });
   res.status(201).json({ token: await newSession(user._id), user: out(user) });
+}));
+
+/** A test rep for this phone, for demos and test runs (SANDBOX only): no code, no CNIC. It is an approved rep with
+ * a Grain and a Fertilizer station at the given city, so rates sent from the rep app go to the admin panel for
+ * approval like any rep's, and from there to the customer app. The same phone gets the same test rep back. The
+ * admin panel shows them as "(test)" with code ZM-T…. */
+r.post("/test-rep", h(async (req, res) => {
+  if (!SANDBOX) fail(403, "test reps are only available in sandbox");
+  const device = String(req.body?.device_id ?? "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
+  if (device.length < 8) fail(400, "device_id is required");
+  const email = `test-rep-${device.toLowerCase()}@test.zaraimandi.pk`;
+  let user = await M.User.findOne({ email, status: { $ne: "deleted" } }).lean();
+  if (!user) {
+    const name = `${String(req.body?.name ?? "").trim().slice(0, 40) || "Guest Rep"} (test)`;
+    const city = String(req.body?.city ?? "").trim();
+    const found = city && (await M.Location.findOne({ name: new RegExp(`^${escapeRegex(city)}$`, "i") }, { _id: 1 }).sort({ kind: -1, _id: 1 }).lean());
+    const loc = found?._id ?? (await M.Location.findOne({ kind: "mandi", name: "Lahore" }, { _id: 1 }).lean())?._id
+      ?? (await M.Location.findOne({ kind: "mandi" }, { _id: 1 }).sort({ _id: 1 }).lean())?._id ?? null;
+    user = await tx(async () => {
+      const u = await insert(M.User, { role: "rep", name, email, occupation: "test", location_id: loc, lang: "en" });
+      await M.RepProfile.create([{ user_id: u._id, status: "active", code: `ZM-T${u._id}`, wallet: "JazzCash", account_title: name, verified_at: now(), terms_accepted_at: now() }]);
+      if (loc != null) for (const category of ["Grain", "Fertilizer"]) await insert(M.RepAssignment, { rep_id: u._id, location_id: loc, category });
+      return u;
+    });
+  }
+  if (user.status !== "active") fail(403, "this test rep is blocked");
+  res.status(201).json({ token: await newSession(user._id), user: out(user), test: true });
 }));
 
 r.post("/logout", auth(), h(async (req, res) => {

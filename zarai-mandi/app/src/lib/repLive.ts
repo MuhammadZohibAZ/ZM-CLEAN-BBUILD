@@ -2,7 +2,7 @@
 // p4-reps.ts builds REP from it, so every P4 screen shows the real rep: name, phone, wallet, stations.
 // Backend not running: the last copy on this phone, else P4's sample reps as before.
 import type { Rep } from "../_protos/p4-reps"
-import { BackendError, api, token } from "./backend"
+import { BackendError, api, startTestRep, token } from "./backend"
 
 const KEY = "zm-rep-live"
 type Assignment = { id: number; station: string; category: string }
@@ -29,8 +29,22 @@ const local = (p?: string | null) => {
 }
 const CATS = ["Grain", "Fertilizer", "Kiryana"] as const
 
+/** the account saved on this phone at sign-up (lib/repAccount.ts), read here directly to avoid an import cycle */
+function phoneAccount(): { name?: string; city?: string } | null {
+  try {
+    return JSON.parse(localStorage.getItem("zm-rep-account") || "null")
+  } catch {
+    return null
+  }
+}
+
 export async function loadLiveRep() {
-  if (!token()) return save(null)
+  // no account on the server (guest, quick start, or a sign-up that didn't reach it): in test mode the phone gets
+  // its own test rep, so the rates it sends reach the admin panel; otherwise the app stays on its sample rep
+  if (!token()) {
+    const acc = phoneAccount()
+    if (!(await startTestRep(acc?.name, acc?.city))) return save(null)
+  }
   try {
     type Me = { name: string; phone?: string; location_name?: string; location_province?: string; rep?: { code?: string; wallet?: string; wallet_number?: string; account_title?: string } | null }
     const me = await api<Me>("GET", "/me")
@@ -130,6 +144,7 @@ if (typeof window !== "undefined") window.addEventListener("online", () => void 
  * Items go by name with their form's product; the backend links them to the catalogue. Every report then waits
  * in the admin panel and reaches customers once approved. */
 export async function sendLiveRates(f: { station: string; fertilizer: boolean; product: string; items: { name: string; min: string; max: string; rateType?: string | null }[] }) {
+  if (!live || !token()) await loadLiveRep() // signed out since the app opened, or opened offline: try once more
   if (!live || !token()) return null
   const isFert = (x: Assignment) => (x.category.toLowerCase() === "fertilizer") === f.fertilizer
   // the station picked in the form for this kind of product (pay counts per station and kind); without one the
