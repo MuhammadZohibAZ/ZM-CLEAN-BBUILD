@@ -1,5 +1,5 @@
 // The accounts / rep backend (../../backend) served from this app's own Vercel project at /api,
-// on the Postgres database connected to the project (Supabase: POSTGRES_URL; or DATABASE_URL).
+// on the MongoDB set on the project (MONGODB_URI; MongoDB Atlas).
 // The app calls it when VITE_BACKEND_URL=/api is set on the project. See ../../backend/README.md.
 import app from "../../backend/src/app.js";
 import { DB_SOURCE, init } from "../../backend/src/db.js";
@@ -24,8 +24,8 @@ export default async function handler(req, res) {
     await ready;
   } catch (e) {
     console.error("database:", e.message);
-    // no secrets: the variable's name and the error (passwords never appear in pg errors)
-    const env = Object.keys(process.env).filter((k) => /POSTGRES|DATABASE|SUPABASE/.test(k)).sort();
+    // no secrets: the variables' names and the error (the driver never puts the password in its messages)
+    const env = Object.keys(process.env).filter((k) => /MONGO|DATABASE/.test(k)).sort();
     return res.status(503).json({ error: "database not reachable", source: DB_SOURCE, reason: e.code ? `${e.code}: ${e.message}` : e.message, env });
   }
   req.url = backendPath(req.url);

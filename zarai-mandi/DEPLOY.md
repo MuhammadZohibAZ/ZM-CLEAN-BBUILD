@@ -7,6 +7,11 @@ Two Vercel projects in the **final-yappers** team:
 | `zarai-mandi-app` (the website) | `zarai-mandi/app` | https://zarai-mandi-app.vercel.app |
 | `zarai-mandi-api` (rates, trends, map data) | `zarai-mandi/api` | https://zarai-mandi-api.vercel.app (`/api/health`) |
 
+Both read one MongoDB (Atlas): set `MONGODB_URI` on both projects (and on the
+project that serves the accounts backend, `app/api`). Accounts, rep reports,
+approvals and the price history are all in that database, so a rate the admin
+approves shows on every customer's cards within a minute.
+
 The app reads the API address from the `VITE_MARKET_API_URL` environment
 variable (set on `zarai-mandi-app` for Production, Preview and Development).
 Without it the app calls `http://localhost:8090`, which on a phone is the phone
@@ -28,10 +33,10 @@ npm run deploy -- --api  # force an API redeploy
 change never reaches the live site:
 
 1. the app type-checks (`tsc`) and builds (`vite build`, icons copied);
-2. the API, started locally on the current database, returns data for the
+2. the API, started locally on the MongoDB in `MONGODB_URI` (or `api/.env`), returns data for the
    endpoints the app uses (health, dataset, verticals, Wheat / Rice /
    Fertilizer cards);
-3. the API is redeployed whenever its code, database or config changed since
+3. the API is redeployed whenever its code or config changed since
    the last deploy (so the app and API never drift apart), then tested live;
 4. the app is deployed and the live site is checked (built with the API
    address, icons served, live API answering).
@@ -43,11 +48,12 @@ to its project (`.vercel/`, not committed). Push to GitHub as usual as well.
 ## How the API runs on Vercel
 
 - `api/api/index.js` is the only function; `api/vercel.json` sends every path to
-  it and bundles `db/zarai_mandi.sqlite` and `db/specialAttributes.json`.
-- On a cold start the ~91 MB database is copied to `/tmp` (SQLite needs a
-  writable folder), so the first request after a quiet period is slower.
-- Node 24 (`node:sqlite`), see `api/package.json`.
-- `api/.vercelignore` keeps the upload to the code + live database.
+  it and bundles `db/specialAttributes.json`.
+- The price history is the `price_records` collection of the MongoDB in
+  `MONGODB_URI`; the function keeps its connection between requests.
+- Node 24, see `api/package.json`.
+- `api/.vercelignore` keeps the upload to the code (the SQLite file is only the
+  import source, not deployed).
 - `db/specialAttributes.json` is a copy of
   `app/src/customer-face/shared/data/specialAttributes.json` (the app's copy is
   the source). `npm run deploy` refreshes it; locally the API reads the app's copy.
@@ -62,12 +68,13 @@ to its project (`.vercel/`, not committed). Push to GitHub as usual as well.
 
 ```bash
 cd zarai-mandi/api
-python db/etl_sqlite.py     # commodity export + data/Fast uni.xlsx (fertilizer)
-cd .. && npm run deploy
+python db/etl_sqlite.py     # commodity export + data/Fast uni.xlsx (fertilizer) → db/zarai_mandi.sqlite
+cd ../backend
+node scripts/import-market.js --replace   # into MongoDB; rep and admin rates already there are kept
 ```
 
-Then commit + push. The build keeps the database under GitHub's 100 MB limit
-(currently ~91 MB) by keeping only the indexes the API uses.
+No redeploy is needed for new data. Commit + push the rebuilt SQLite file so the
+import can be repeated (it stays under GitHub's 100 MB limit, currently ~91 MB).
 
 Fertilizer (`api/db/fertilizer.py`): each brand product ("Sona Urea") is a
 by-product of Fertilizer, priced per 50 kg bag, rate type Dealer, location

@@ -40,13 +40,14 @@ app.use("/", publicRoutes);
 app.use("/", catalogRoutes);
 app.use("/", customerRoutes);
 
-const BAD_INPUT = new Set(["23503", "23514", "23502", "22P02", "22007", "22008", "22003"]);
+// Mongoose: a value the schema refuses (enum, format, type) is bad input; a unique index clash is a conflict
+const BAD_INPUT = new Set(["ValidationError", "CastError", "StrictModeError", "BSONError"]);
 app.use((_req, res) => res.status(404).json({ error: "not found" }));
 app.use((err, _req, res, _next) => {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
   if (err?.type === "entity.too.large") return res.status(413).json({ error: "too large" });
-  if (err?.code === "23505") return res.status(409).json({ error: "already exists" });
-  if (BAD_INPUT.has(err?.code)) return res.status(400).json({ error: "invalid value" });
+  if (err?.code === 11000) return res.status(409).json({ error: "already exists" });
+  if (BAD_INPUT.has(err?.name)) return res.status(400).json({ error: "invalid value" });
   console.error(err);
   res.status(500).json({ error: "server error" });
 });

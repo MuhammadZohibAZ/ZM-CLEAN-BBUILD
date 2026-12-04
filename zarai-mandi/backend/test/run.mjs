@@ -1,43 +1,36 @@
-import { spawn, spawnSync } from "node:child_process";
+// npm test: every route against a throwaway MongoDB replica set (in memory, so transactions run as on
+// Atlas), seeded with the real catalogue and a slice of the price history. Nothing outside is touched.
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-try { process.loadEnvFile(join(root, ".env")); } catch {}
-if (!process.env.DATABASE_URL) {
-  console.error("DATABASE_URL is not set: copy .env.example to .env and fill it in");
-  process.exit(1);
-}
-
-const testUrl = new URL(process.env.DATABASE_URL);
-const testDb = `zm_test_${Date.now()}`;
-testUrl.pathname = `/${testDb}`;
-const adminUrl = new URL(process.env.DATABASE_URL);
-adminUrl.pathname = "/postgres";
-
+const rs = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
 const dir = mkdtempSync(join(tmpdir(), "zm-test-"));
-const env = { ...process.env, DATABASE_URL: testUrl.toString(), UPLOADS_DIR: join(dir, "uploads"), PORT: "8091", NODE_ENV: "test" };
+const env = {
+  ...process.env, MONGODB_URI: rs.getUri("zm_test"), DATABASE_URL: "", UPLOADS_DIR: join(dir, "uploads"), PORT: "8091", NODE_ENV: "test",
+  ADMIN_EMAIL: "admin@test.pk", ADMIN_PASSWORD: "test-admin-password", DEMO_AUTO_APPROVE: "",
+};
+// async on purpose: the in-memory mongod writes its log to this process, which must keep reading it
+const step = (file, ...args) => new Promise((done) =>
+  spawn(process.execPath, [file, ...args], { cwd: root, env, stdio: "inherit" }).on("exit", (c) => done(c ?? 1)));
 
-const seed = spawnSync(process.execPath, ["scripts/seed.js"], { cwd: root, env, stdio: "inherit" });
-let code = seed.status ?? 1;
+let code = (await step("scripts/seed.js")) || (await step("scripts/import-market.js", "--limit", "20000"));
 const server = code ? null : spawn(process.execPath, ["src/server.js"], { cwd: root, env, stdio: ["ignore", "ignore", "inherit"] });
 try {
   if (server) {
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 100; i++) {
       try { await fetch("http://localhost:8091/health"); break; } catch { await new Promise((r) => setTimeout(r, 200)); }
     }
-    code = spawnSync(process.execPath, ["test/smoke.mjs"], { cwd: root, env, stdio: "inherit" }).status ?? 1;
+    code = await step("test/smoke.mjs");
   }
 } finally {
   server?.kill();
   await new Promise((r) => setTimeout(r, 300));
-  const admin = new pg.Client({ connectionString: adminUrl.toString() });
-  await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS "${testDb}" WITH (FORCE)`);
-  await admin.end();
+  await rs.stop();
   try { rmSync(dir, { recursive: true, force: true }); } catch {}
 }
 process.exit(code);

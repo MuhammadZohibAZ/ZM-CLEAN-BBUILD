@@ -1,12 +1,12 @@
-// The settings the admin panel controls (app_settings, db/admin.sql), for the backend's own rules:
+// The settings the admin panel controls (app_settings), for the backend's own rules:
 // trial lengths, how much history a trial shows, video pay. Cached for 30 s so each request stays cheap.
-import { all } from "./db.js";
+import { M } from "./db.js";
 
 let cache = null;
 let at = 0;
 export async function settings() {
   if (!cache || Date.now() - at > 30_000) {
-    cache = Object.fromEntries((await all("SELECT key, value FROM app_settings")).map((r) => [r.key, r.value]));
+    cache = Object.fromEntries((await M.AppSetting.find({}, { key: 1, value: 1 }).lean()).map((r) => [r.key, r.value]));
     at = Date.now();
   }
   return cache;

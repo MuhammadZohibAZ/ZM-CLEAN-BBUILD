@@ -1,14 +1,15 @@
 import { Router } from "express";
-import { all, one, run, tx } from "../db.js";
-import { auth, fail, h, id, need, now, today } from "../http.js";
-import { videoPay } from "../settings.js";
+import { M, byId, insert, out, outAll, tx } from "../db.js";
+import { auth, escapeRegex, fail, h, id, need, now, today } from "../http.js";
 import { placeId } from "../places.js";
+import { videoPay } from "../settings.js";
+import { unpublishRates } from "../events.js";
 
 const r = Router();
 r.use(auth("rep"));
 r.use((req, res, next) => refreshPay(req, res, next).catch(next));
 
-const COUNTED = "('sent','waiting','ops','accepted')";
+const COUNTED = ["sent", "waiting", "ops", "accepted"];
 // video pay is set in the admin panel (App settings → Rep app); VIDEO_PAY is the starting value
 let VIDEO_PAY = Number(process.env.VIDEO_PAY || 50);
 const refreshPay = async (_req, _res, next) => { VIDEO_PAY = await videoPay(); next(); };
@@ -36,18 +37,26 @@ const previousPeriod = (period) => {
   return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
 };
 
+/** a rep's reports in a date range, with the station's pay (counted reports only) */
+async function countedReports(repId, from, to) {
+  const as = await M.RepAssignment.find({ rep_id: repId }).lean();
+  const byAssignment = new Map(as.map((a) => [a._id, a]));
+  const subs = await M.RateSubmission.find({ assignment_id: { $in: as.map((a) => a._id) }, report_date: { $gte: from, $lte: to }, status: { $in: COUNTED } }).lean();
+  return subs.map((s) => ({ ...s, a: byAssignment.get(s.assignment_id) }));
+}
+
 async function payDays(repId, from, to) {
   const last = to < today() ? to : today();
   if (from > last) return [];
-  const stations = (await one("SELECT COUNT(*) n FROM rep_assignments WHERE rep_id=$1 AND active", repId)).n;
-  const closed = new Map((await all(
-    `SELECT date, reason FROM mandi_closed_days WHERE date BETWEEN $1 AND $2 AND (location_id IS NULL OR location_id IN
-       (SELECT location_id FROM rep_assignments WHERE rep_id=$3 AND active))`, from, last, repId)).map((x) => [x.date, x.reason]));
-  const rows = await all(
-    `SELECT s.report_date d, s.completeness c, a.pay_full, a.pay_partial, a.location_id loc FROM rate_submissions s JOIN rep_assignments a ON a.id=s.assignment_id
-     WHERE a.rep_id=$1 AND s.report_date BETWEEN $2 AND $3 AND s.status IN ${COUNTED}`, repId, from, last);
-  const videos = await all("SELECT video_date d, location_id loc FROM rep_videos WHERE rep_id=$1 AND status<>'rejected' AND video_date BETWEEN $2 AND $3", repId, from, last);
-  const notes = await all("SELECT date, reason FROM rep_day_notes WHERE rep_id=$1 AND date BETWEEN $2 AND $3", repId, from, last);
+  const active = await M.RepAssignment.find({ rep_id: repId, active: true }, { location_id: 1 }).lean();
+  const stations = active.length;
+  const closed = new Map((await M.MandiClosedDay.find({
+    date: { $gte: from, $lte: last },
+    $or: [{ location_id: null }, { location_id: { $in: active.map((a) => a.location_id) } }],
+  }).lean()).map((x) => [x.date, x.reason]));
+  const rows = (await countedReports(repId, from, last)).map((s) => ({ d: s.report_date, c: s.completeness, pay_full: s.a.pay_full, pay_partial: s.a.pay_partial, loc: s.a.location_id }));
+  const videos = await M.RepVideo.find({ rep_id: repId, status: { $ne: "rejected" }, video_date: { $gte: from, $lte: last } }, { video_date: 1, location_id: 1 }).lean();
+  const notes = await M.RepDayNote.find({ rep_id: repId, date: { $gte: from, $lte: last } }).lean();
   const days = [];
   for (let date = from; date <= last; date = addDays(date, 1)) {
     const sent = rows.filter((x) => x.d === date);
@@ -55,8 +64,8 @@ async function payDays(repId, from, to) {
     const off = closed.has(date) || isFriday(date);
     const kind = !sent.length ? (off ? "c" : "a") : stations && full >= stations ? "f" : "h";
     const sentAt = new Set(sent.map((x) => x.loc));
-    const vids = videos.filter((v) => v.d === date);
-    const withVideo = [...sentAt].filter((loc) => vids.some((v) => v.loc === loc)).length || (sentAt.size && vids.some((v) => v.loc == null) ? 1 : 0);
+    const vids = videos.filter((v) => v.video_date === date);
+    const withVideo = [...sentAt].filter((loc) => vids.some((v) => v.location_id === loc)).length || (sentAt.size && vids.some((v) => v.location_id == null) ? 1 : 0);
     const why = notes.filter((n) => n.date === date).map((n) => n.reason).join("; ") || (off && !sent.length ? closed.get(date) || "Friday" : null);
     days.push({
       date, kind, reports: sent.length, videos: withVideo,
@@ -70,51 +79,68 @@ const periodDays = (repId, period) => { const { from, to } = rangeOf(period); re
 const earnedOf = (days) => days.reduce((t, d) => t + d.amount, 0);
 const countOf = (days, k) => days.filter((d) => d.kind === k).length;
 
+/** the rep's active stations with their mandi names */
+async function stationsOf(repId) {
+  const as = await M.RepAssignment.find({ rep_id: repId, active: true }).lean();
+  const ls = await byId(M.Location, as.map((a) => a.location_id), { name: 1, name_ur: 1, district: 1 });
+  return as.map((a) => ({ a, l: ls.get(a.location_id) ?? {} })).sort((x, y) => String(x.l.name).localeCompare(String(y.l.name)) || x.a.category.localeCompare(y.a.category));
+}
+
+async function repCommodities(repId) {
+  const ids = await M.RepCommodity.distinct("commodity_id", { rep_id: repId });
+  return outAll(await M.Commodity.find({ _id: { $in: ids } }).sort({ category: 1, name: 1 }).lean());
+}
+
 r.get("/today", h(async (req, res) => {
   const date = dateOf(req.query.date);
   const [day] = await payDays(req.user.id, date, date);
+  const st = await stationsOf(req.user.id);
+  const subs = new Map((await M.RateSubmission.find({ assignment_id: { $in: st.map((x) => x.a._id) }, report_date: date }).lean()).map((s) => [s.assignment_id, s]));
+  const video = await M.RepVideo.findOne({ rep_id: req.user.id, video_date: date }).sort({ _id: -1 }).lean();
+  const account = await M.RepProfile.findOne({ user_id: req.user.id }, { _id: 0, status: 1, cnic_status: 1, cnic_note: 1, terms_accepted_at: 1 }).lean();
   res.json({
     date,
     period: { key: periodOf(), ...rangeOf(periodOf()) },
     earned_today: day?.amount ?? 0,
     video_pay: VIDEO_PAY,
     closed: !!day && day.kind === "c",
-    stations: await all(
-      `SELECT a.id assignment_id, a.category, a.location_id, a.pay_full, a.pay_partial, l.name location, l.name_ur location_ur,
-              s.id submission_id, COALESCE(s.status,'todo') status, s.completeness, s.submitted_at, s.sent_by
-       FROM rep_assignments a JOIN locations l ON l.id=a.location_id
-       LEFT JOIN rate_submissions s ON s.assignment_id=a.id AND s.report_date=$1
-       WHERE a.rep_id=$2 AND a.active ORDER BY l.name, a.category`, date, req.user.id),
-    commodities: await all("SELECT c.* FROM rep_commodities rc JOIN commodities c ON c.id=rc.commodity_id WHERE rc.rep_id=$1 ORDER BY c.category, c.name", req.user.id),
-    video: (await one("SELECT * FROM rep_videos WHERE rep_id=$1 AND video_date=$2 ORDER BY id DESC LIMIT 1", req.user.id, date)) ?? null,
-    account: await one("SELECT status, cnic_status, cnic_note, terms_accepted_at FROM rep_profiles WHERE user_id=$1", req.user.id),
+    stations: st.map(({ a, l }) => {
+      const s = subs.get(a._id);
+      return {
+        assignment_id: a._id, category: a.category, location_id: a.location_id, pay_full: a.pay_full, pay_partial: a.pay_partial,
+        location: l.name ?? null, location_ur: l.name_ur ?? null,
+        submission_id: s?._id ?? null, status: s?.status ?? "todo", completeness: s?.completeness ?? null, submitted_at: s?.submitted_at ?? null, sent_by: s?.sent_by ?? null,
+      };
+    }),
+    commodities: await repCommodities(req.user.id),
+    video: video ? out(video) : null,
+    account: account ?? null,
   });
 }));
 
 r.get("/stations", h(async (req, res) => res.json({
-  stations: await all(`SELECT a.*, l.name location, l.name_ur location_ur, l.district FROM rep_assignments a JOIN locations l ON l.id=a.location_id
-                       WHERE a.rep_id=$1 AND a.active ORDER BY l.name`, req.user.id),
-  requests: await all("SELECT * FROM station_requests WHERE rep_id=$1 ORDER BY id DESC", req.user.id),
+  stations: (await stationsOf(req.user.id)).map(({ a, l }) => ({ ...out(a), location: l.name ?? null, location_ur: l.name_ur ?? null, district: l.district ?? null })),
+  requests: outAll(await M.StationRequest.find({ rep_id: req.user.id }).sort({ _id: -1 }).lean()),
 })));
 
 r.post("/station-requests", h(async (req, res) => {
   const name = String(need(req.body.name, "name")).trim();
   const cats = need(req.body.categories, "categories");
   if (!Array.isArray(cats) || !cats.length) fail(400, "pick at least one category");
-  if (await one("SELECT 1 FROM station_requests WHERE rep_id=$1 AND name=$2 AND status='pending'", req.user.id, name)) fail(409, "already requested");
-  res.status(201).json(await one("INSERT INTO station_requests (rep_id,name,categories) VALUES ($1,$2,$3) RETURNING *", req.user.id, name, JSON.stringify(cats)));
+  if (await M.StationRequest.exists({ rep_id: req.user.id, name, status: "pending" })) fail(409, "already requested");
+  res.status(201).json(out(await insert(M.StationRequest, { rep_id: req.user.id, name, categories: cats.map(String) })));
 }));
 
-r.get("/commodities", h(async (req, res) =>
-  res.json(await all("SELECT c.* FROM rep_commodities rc JOIN commodities c ON c.id=rc.commodity_id WHERE rc.rep_id=$1 ORDER BY c.category, c.name", req.user.id))));
+r.get("/commodities", h(async (req, res) => res.json(await repCommodities(req.user.id))));
 
 r.put("/commodities", h(async (req, res) => {
   const ids = need(req.body.commodity_ids, "commodity_ids");
   if (!Array.isArray(ids)) fail(400, "commodity_ids must be a list");
   const list = [...new Set(ids.map((x) => id(x, "commodity_ids")))];
+  if ((await M.Commodity.countDocuments({ _id: { $in: list } })) !== list.length) fail(400, "invalid value");
   await tx(async () => {
-    await run("DELETE FROM rep_commodities WHERE rep_id=$1", req.user.id);
-    await run("INSERT INTO rep_commodities (rep_id,commodity_id) SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING", req.user.id, list);
+    await M.RepCommodity.deleteMany({ rep_id: req.user.id });
+    if (list.length) await M.RepCommodity.insertMany(list.map((commodity_id) => ({ rep_id: req.user.id, commodity_id })));
   });
   res.json({ ok: true, count: list.length });
 }));
@@ -122,7 +148,7 @@ r.put("/commodities", h(async (req, res) => {
 r.put("/submissions", h(async (req, res) => {
   const b = req.body;
   const a = b.assignment_id
-    ? await one("SELECT * FROM rep_assignments WHERE id=$1 AND rep_id=$2 AND active", id(b.assignment_id, "assignment_id"), req.user.id)
+    ? await M.RepAssignment.findOne({ _id: id(b.assignment_id, "assignment_id"), rep_id: req.user.id, active: true }).lean()
     : await stationFor(req.user, b.station, b.category);
   if (!a) fail(404, "no such station");
   const date = dateOf(b.report_date);
@@ -139,7 +165,9 @@ r.put("/submissions", h(async (req, res) => {
       if (!it.rate_type && !b.rate_type) fail(400, "pick a rate type for each item");
     }
   }
-  const old = await one("SELECT * FROM rate_submissions WHERE assignment_id=$1 AND report_date=$2", a.id, date);
+  const given = [...new Set(items.filter((it) => it.commodity_id).map((it) => id(it.commodity_id, "commodity_id")))];
+  if ((await M.Commodity.countDocuments({ _id: { $in: given } })) !== given.length) fail(400, "invalid value");
+  const old = await M.RateSubmission.findOne({ assignment_id: a._id, report_date: date }).lean();
   const reviewed = old && ["ops", "accepted"].includes(old.status);
   if (reviewed && status === "draft") fail(409, "this report is already checked and can't be changed");
   // One report per station per day (pay counts station-days). Each send is one product form: its products replace
@@ -147,27 +175,29 @@ r.put("/submissions", h(async (req, res) => {
   const resolved = [];
   for (const it of items)
     resolved.push({ ...it, commodity_id: it.commodity_id ? id(it.commodity_id, "commodity_id") : await commodityFor(it.name, b.product, a.category) });
-  const ids = resolved.map((it) => it.commodity_id);
-  if (old && old.status !== "draft" && date !== today()
-      && await one("SELECT 1 FROM rates WHERE submission_id=$1 AND commodity_id = ANY($2::int[]) LIMIT 1", old.id, ids))
+  const ids = [...new Set(resolved.map((it) => it.commodity_id))];
+  if (old && old.status !== "draft" && date !== today() && (await M.Rate.exists({ submission_id: old._id, commodity_id: { $in: ids } })))
     fail(409, "sent reports can only be corrected on the same day");
 
   const sid = await tx(async () => {
-    const vals = [status, b.completeness === "partial" ? "partial" : "full", b.rate_type ?? null, b.note ?? null, status === "sent" ? now() : null];
+    const vals = { status, completeness: b.completeness === "partial" ? "partial" : "full", rate_type: b.rate_type ?? null, note: b.note ?? null, submitted_at: status === "sent" ? now() : null };
     // an accepted report keeps its status (its rates stay live); the new rates wait in the admin panel on their own
-    const s = !old
-      ? (await run("INSERT INTO rate_submissions (status,completeness,rate_type,note,submitted_at,assignment_id,report_date) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", ...vals, a.id, date)).id
-      : reviewed
-        ? (await run("UPDATE rate_submissions SET updated_at=now() WHERE id=$1 RETURNING id", old.id)).id
-        : (await run("UPDATE rate_submissions SET status=$1,completeness=$2,rate_type=$3,note=$4,submitted_at=$5,updated_at=now(),review_note=NULL WHERE id=$6 RETURNING id", ...vals, old.id)).id;
-    await run("DELETE FROM rates WHERE submission_id=$1 AND commodity_id = ANY($2::int[])", s, ids);
+    let s;
+    if (!old) s = (await insert(M.RateSubmission, { ...vals, assignment_id: a._id, report_date: date }))._id;
+    else if (reviewed) (await M.RateSubmission.updateOne({ _id: old._id }, { $set: { updated_at: now() } }), (s = old._id));
+    else (await M.RateSubmission.updateOne({ _id: old._id }, { $set: { ...vals, updated_at: now(), review_note: null } }), (s = old._id));
+    // this form's products replace their earlier rates (out of the customer views first, if they were live)
+    await unpublishRates(await M.Rate.distinct("_id", { submission_id: s, commodity_id: { $in: ids }, published: true }));
+    await M.Rate.deleteMany({ submission_id: s, commodity_id: { $in: ids } });
     for (const it of resolved) {
       const min = it.price_min ?? null, max = it.price_max ?? null;
       const avg = min != null && max != null ? (Number(min) + Number(max)) / 2 : min ?? max;
-      await run(`INSERT INTO rates (submission_id,commodity_id,location_id,rate_date,price_min,price_max,price_avg,rate_type,attributes,published)
-                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        s, it.commodity_id, a.location_id, date, min, max, avg, it.rate_type ?? b.rate_type ?? null,
-        JSON.stringify(it.attributes ?? {}), false); // published when the admin accepts (db/admin.sql)
+      await insert(M.Rate, {
+        submission_id: s, commodity_id: it.commodity_id, location_id: a.location_id, rate_date: date,
+        price_min: min == null ? null : Number(min), price_max: max == null ? null : Number(max), price_avg: avg == null ? null : Number(avg),
+        rate_type: it.rate_type ?? b.rate_type ?? null, attributes: it.attributes ?? {},
+        published: false, // published when the admin accepts (events.js)
+      });
     }
     return s;
   });
@@ -178,31 +208,39 @@ r.put("/submissions", h(async (req, res) => {
  * counted per station and kind. A rep without one yet gets it here, at that mandi or their own city. */
 async function stationFor(user, station, category) {
   const cat = String(category || "Grain");
-  const mine = await all("SELECT a.*, l.name location FROM rep_assignments a JOIN locations l ON l.id=a.location_id WHERE a.rep_id=$1 AND a.active", user.id);
+  const mine = await M.RepAssignment.find({ rep_id: user.id, active: true }).sort({ _id: 1 }).lean();
+  const ls = await byId(M.Location, mine.map((x) => x.location_id), { name: 1 });
   const name = String(station ?? "").trim().toLowerCase();
   const sameCat = (x) => x.category.toLowerCase() === cat.toLowerCase();
   // the named station for this kind of product; with no name, this rep's station for it (else their first)
-  const found = name ? mine.find((x) => x.location.toLowerCase() === name && sameCat(x)) : mine.find(sameCat) ?? mine[0];
+  const found = name
+    ? mine.find((x) => String(ls.get(x.location_id)?.name ?? "").toLowerCase() === name && sameCat(x))
+    : mine.find(sameCat) ?? mine[0];
   if (found) return found;
   // a station for this kind of product is added (the admin sets its pay or removes it in Reps & stations)
   const loc = (station && (await placeId(station))) || user.location_id;
   if (!loc) fail(400, "pick your station first");
-  return one(`INSERT INTO rep_assignments (rep_id,location_id,category) VALUES ($1,$2,$3)
-              ON CONFLICT (rep_id,location_id,category) DO UPDATE SET active=true RETURNING *`, user.id, loc, cat);
+  const key = { rep_id: user.id, location_id: loc, category: cat };
+  const had = await M.RepAssignment.findOneAndUpdate(key, { $set: { active: true } }, { returnDocument: "after" }).lean();
+  if (had) return had;
+  try {
+    return await insert(M.RepAssignment, key);
+  } catch (e) {
+    if (e?.code === 11000) return M.RepAssignment.findOne(key).lean(); // sent twice at once
+    throw e;
+  }
 }
 
 /** The catalogue by-products (price data), by a forgiving form of their names: case, spaces, hyphens, word order
  * and "grade"/"quality" don't matter ("Maize Grade A" = "Maize A"). Reloaded every 10 minutes. */
-const norm = (v) => String(v ?? "").toLowerCase().replace(/(grade|quality)/g, " ").replace(/[^a-z0-9]+/g, " ")
+const norm = (v) => String(v ?? "").toLowerCase().replace(/(grade|quality)/g, " ").replace(/[^a-z0-9]+/g, " ")
   .trim().split(" ").filter(Boolean).sort().join(" ");
 let catalogueCache = null, catalogueAt = 0;
 async function catalogue() {
   if (catalogueCache && Date.now() - catalogueAt < 10 * 60_000) return catalogueCache;
   const map = new Map();
-  try {
-    for (const b of await all("SELECT id, division, by_product, display_name FROM by_products"))
-      for (const n of [b.display_name, b.by_product]) { const k = norm(n); if (k && !map.has(k)) map.set(k, b); }
-  } catch { /* price data not imported yet: no links */ }
+  for (const b of await M.ByProduct.find({}, { division: 1, by_product: 1, display_name: 1 }).sort({ _id: 1 }).lean())
+    for (const n of [b.display_name, b.by_product]) { const k = norm(n); if (k && !map.has(k)) map.set(k, b); }
   catalogueCache = map; catalogueAt = Date.now();
   return map;
 }
@@ -215,36 +253,55 @@ async function commodityFor(name, product, category) {
   const map = await catalogue();
   const b = [norm(n), norm(`${product ?? ""} ${n}`)].map((k) => map.get(k)).find(Boolean) ?? null;
   if (b) {
-    const linked = await one("SELECT id FROM commodities WHERE by_product_id=$1 ORDER BY id LIMIT 1", b.id);
-    if (linked) return linked.id;
+    const linked = await M.Commodity.findOne({ by_product_id: b._id }, { _id: 1 }).sort({ _id: 1 }).lean();
+    if (linked) return linked._id;
   }
-  const same = await one("SELECT id FROM commodities WHERE lower(name)=lower($1) LIMIT 1", n);
+  const same = await M.Commodity.findOne({ name: new RegExp(`^${escapeRegex(n)}$`, "i") }, { _id: 1 }).lean();
   if (same) {
-    if (b) await run("UPDATE commodities SET by_product_id=$1 WHERE id=$2 AND by_product_id IS NULL", b.id, same.id);
-    return same.id;
+    if (b) await M.Commodity.updateOne({ _id: same._id, by_product_id: null }, { $set: { by_product_id: b._id } });
+    return same._id;
   }
-  return (await one(
-    `INSERT INTO commodities (name,category,by_product_id) VALUES ($1,$2,$3)
-     ON CONFLICT (name) DO UPDATE SET by_product_id=COALESCE(commodities.by_product_id, EXCLUDED.by_product_id) RETURNING id`,
-    b ? b.display_name || b.by_product : n, b?.division ?? category ?? "Other", b?.id ?? null)).id;
+  const doc = { name: b ? b.display_name || b.by_product : n, category: b?.division ?? category ?? "Other", by_product_id: b?._id ?? null };
+  const existing = await M.Commodity.findOne({ name: doc.name }).lean();
+  if (existing) {
+    if (existing.by_product_id == null && doc.by_product_id != null) await M.Commodity.updateOne({ _id: existing._id }, { $set: { by_product_id: doc.by_product_id } });
+    return existing._id;
+  }
+  try {
+    return (await insert(M.Commodity, doc))._id;
+  } catch (e) {
+    if (e?.code === 11000) return (await M.Commodity.findOne({ name: doc.name }, { _id: 1 }).lean())._id;
+    throw e;
+  }
 }
 
 async function submission(sid, repId) {
-  const s = await one(`SELECT s.*, a.category, a.location_id, l.name location FROM rate_submissions s
-                       JOIN rep_assignments a ON a.id=s.assignment_id JOIN locations l ON l.id=a.location_id
-                       WHERE s.id=$1 AND a.rep_id=$2`, sid, repId);
+  const s = await M.RateSubmission.findById(sid).lean();
   if (!s) return null;
-  s.items = await all("SELECT r.*, c.name commodity FROM rates r JOIN commodities c ON c.id=r.commodity_id WHERE submission_id=$1 ORDER BY r.id", sid);
-  return s;
+  const a = await M.RepAssignment.findOne({ _id: s.assignment_id, rep_id: repId }).lean();
+  if (!a) return null;
+  const l = await M.Location.findById(a.location_id, { name: 1 }).lean();
+  const rates = await M.Rate.find({ submission_id: sid }).sort({ _id: 1 }).lean();
+  const cs = await byId(M.Commodity, rates.map((x) => x.commodity_id), { name: 1 });
+  return { ...out(s), category: a.category, location_id: a.location_id, location: l?.name ?? null, items: rates.map((x) => ({ ...out(x), commodity: cs.get(x.commodity_id)?.name ?? null })) };
 }
 
 r.get("/submissions", h(async (req, res) => {
   const { from, to } = rangeOf(periodOf(req.query.month));
-  res.json(await all(
-    `SELECT s.id, s.report_date, s.status, s.completeness, s.submitted_at, s.sent_by, s.review_note, a.category, l.name location,
-            (SELECT COUNT(*) FROM rates WHERE submission_id=s.id) items
-     FROM rate_submissions s JOIN rep_assignments a ON a.id=s.assignment_id JOIN locations l ON l.id=a.location_id
-     WHERE a.rep_id=$1 AND s.report_date BETWEEN $2 AND $3 ORDER BY s.report_date DESC, l.name`, req.user.id, from, to));
+  const as = await M.RepAssignment.find({ rep_id: req.user.id }).lean();
+  const byAssignment = new Map(as.map((a) => [a._id, a]));
+  const ls = await byId(M.Location, as.map((a) => a.location_id), { name: 1 });
+  const subs = await M.RateSubmission.find({ assignment_id: { $in: as.map((a) => a._id) }, report_date: { $gte: from, $lte: to } }).lean();
+  const counts = new Map((await M.Rate.aggregate([{ $match: { submission_id: { $in: subs.map((s) => s._id) } } }, { $group: { _id: "$submission_id", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
+  const rows = subs.map((s) => {
+    const a = byAssignment.get(s.assignment_id);
+    return {
+      id: s._id, report_date: s.report_date, status: s.status, completeness: s.completeness, submitted_at: s.submitted_at, sent_by: s.sent_by,
+      review_note: s.review_note, category: a.category, location: ls.get(a.location_id)?.name ?? null, items: counts.get(s._id) ?? 0,
+    };
+  });
+  rows.sort((x, y) => y.report_date.localeCompare(x.report_date) || String(x.location).localeCompare(String(y.location)));
+  res.json(rows);
 }));
 
 r.get("/submissions/:id", h(async (req, res) => {
@@ -256,7 +313,10 @@ r.delete("/submissions/:id", h(async (req, res) => {
   const s = await submission(id(req.params.id), req.user.id);
   if (!s) fail(404, "not found");
   if (s.status !== "draft") fail(409, "only drafts can be discarded");
-  await run("DELETE FROM rate_submissions WHERE id=$1", s.id);
+  await tx(async () => {
+    await M.Rate.deleteMany({ submission_id: s.id });
+    await M.RateSubmission.deleteOne({ _id: s.id });
+  });
   res.json({ ok: true });
 }));
 
@@ -274,22 +334,27 @@ r.get("/payslips/:month", h(async (req, res) => {
   const period = periodOf(req.params.month);
   const { from, to } = rangeOf(period);
   const days = await periodDays(req.user.id, period);
-  const payout = await one("SELECT * FROM rep_payouts WHERE rep_id=$1 AND month=$2", req.user.id, period);
-  const wallet = await one("SELECT code rep_code, wallet, wallet_number, account_title FROM rep_profiles WHERE user_id=$1", req.user.id);
+  const payout = await M.RepPayout.findOne({ rep_id: req.user.id, month: period }).lean();
+  const wallet = await M.RepProfile.findOne({ user_id: req.user.id }, { _id: 0, code: 1, wallet: 1, wallet_number: 1, account_title: 1 }).lean();
   const earned = earnedOf(days);
   const prev = previousPeriod(period);
   const prevEarned = earnedOf(await periodDays(req.user.id, prev));
-  const stations = await all(
-    `SELECT l.name station, a.category,
-            COUNT(*) FILTER (WHERE s.completeness='full') full_days,
-            COUNT(*) FILTER (WHERE s.completeness='partial') partial_days,
-            SUM(CASE s.completeness WHEN 'full' THEN a.pay_full ELSE a.pay_partial END) amount
-     FROM rate_submissions s JOIN rep_assignments a ON a.id=s.assignment_id JOIN locations l ON l.id=a.location_id
-     WHERE a.rep_id=$1 AND s.report_date BETWEEN $2 AND $3 AND s.status IN ${COUNTED}
-     GROUP BY a.id, l.name ORDER BY l.name`, req.user.id, from, to);
+  // per station: full and partial days and what they paid
+  const per = new Map();
+  for (const s of await countedReports(req.user.id, from, to)) {
+    const x = per.get(s.a._id) ?? { a: s.a, full_days: 0, partial_days: 0, amount: 0 };
+    if (s.completeness === "full") x.full_days++; else x.partial_days++;
+    x.amount += s.completeness === "full" ? s.a.pay_full : s.a.pay_partial;
+    per.set(s.a._id, x);
+  }
+  const ls = await byId(M.Location, [...per.values()].map((x) => x.a.location_id), { name: 1 });
+  const stations = [...per.values()]
+    .map((x) => ({ station: ls.get(x.a.location_id)?.name ?? null, category: x.a.category, full_days: x.full_days, partial_days: x.partial_days, amount: x.amount }))
+    .sort((x, y) => String(x.station).localeCompare(String(y.station)));
   const videos = days.reduce((t, d) => t + d.videos, 0);
   res.json({
-    month: period, from, to, slip_no: `${period.replace("-", "")}-${req.user.id}`, ...wallet,
+    month: period, from, to, slip_no: `${period.replace("-", "")}-${req.user.id}`,
+    rep_code: wallet?.code ?? null, wallet: wallet?.wallet ?? null, wallet_number: wallet?.wallet_number ?? null, account_title: wallet?.account_title ?? null,
     full_days: countOf(days, "f"),
     half_days: countOf(days, "h"),
     missed_days: countOf(days, "a"),
@@ -299,37 +364,38 @@ r.get("/payslips/:month", h(async (req, res) => {
     previous: { month: prev, earned: prevEarned, difference: earned - prevEarned },
     stations,
     less: days.filter((d) => d.kind === "a" || d.kind === "h").map((d) => ({ date: d.date, kind: d.kind, why: d.why ?? "No rates sent" })),
-    payout: payout ?? { status: "pending" },
+    payout: payout ? out(payout) : { status: "pending" },
     days,
   });
 }));
 
-r.get("/payouts", h(async (req, res) => res.json(await all("SELECT * FROM rep_payouts WHERE rep_id=$1 ORDER BY month DESC", req.user.id))));
+r.get("/payouts", h(async (req, res) => res.json(outAll(await M.RepPayout.find({ rep_id: req.user.id }).sort({ month: -1 }).lean()))));
 
 r.post("/videos", h(async (req, res) => {
-  const f = await one("SELECT * FROM files WHERE id=$1 AND owner_id=$2 AND kind='video'", id(need(req.body.file_id, "file_id"), "file_id"), req.user.id);
+  const f = await M.File.findOne({ _id: id(need(req.body.file_id, "file_id"), "file_id"), owner_id: req.user.id, kind: "video" }).lean();
   if (!f) fail(400, "upload the video first");
   const tags = Array.isArray(req.body.tags) ? req.body.tags.map(String).slice(0, 10) : [];
-  res.status(201).json(await one(
-    `INSERT INTO rep_videos (rep_id,location_id,commodity_id,file_id,video_date,category,title,caption,tags)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-    req.user.id, req.body.location_id ?? null, req.body.commodity_id ?? null, f.id, dateOf(req.body.video_date),
-    req.body.category ?? "products", req.body.title ?? null, req.body.caption ?? null, JSON.stringify(tags)));
+  const v = await insert(M.RepVideo, {
+    rep_id: req.user.id, location_id: req.body.location_id == null ? null : id(req.body.location_id, "location_id"),
+    commodity_id: req.body.commodity_id == null ? null : id(req.body.commodity_id, "commodity_id"), file_id: f._id, video_date: dateOf(req.body.video_date),
+    category: req.body.category ?? "products", title: req.body.title ?? null, caption: req.body.caption ?? null, tags,
+  });
+  res.status(201).json(out(v));
 }));
 
 r.get("/videos", h(async (req, res) =>
-  res.json(await all("SELECT v.*, '/files/' || v.file_id url FROM rep_videos v WHERE rep_id=$1 ORDER BY id DESC LIMIT 100", req.user.id))));
+  res.json((await M.RepVideo.find({ rep_id: req.user.id }).sort({ _id: -1 }).limit(100).lean()).map((v) => ({ ...out(v), url: `/files/${v.file_id}` })))));
 
 r.put("/cnic", h(async (req, res) => {
   const front = id(need(req.body.front_id, "front_id"), "front_id"), back = id(need(req.body.back_id, "back_id"), "back_id");
-  const mine = await one("SELECT COUNT(*) n FROM files WHERE id = ANY($1::int[]) AND owner_id=$2 AND kind='cnic'", [front, back], req.user.id);
-  if (mine.n < (front === back ? 1 : 2)) fail(400, "upload both CNIC photos first");
-  await run("UPDATE rep_profiles SET cnic_front_id=$1, cnic_back_id=$2, cnic_status='review', cnic_note=NULL WHERE user_id=$3", front, back, req.user.id);
+  const mine = await M.File.countDocuments({ _id: { $in: [front, back] }, owner_id: req.user.id, kind: "cnic" });
+  if (mine < (front === back ? 1 : 2)) fail(400, "upload both CNIC photos first");
+  await M.RepProfile.updateOne({ user_id: req.user.id }, { $set: { cnic_front_id: front, cnic_back_id: back, cnic_status: "review", cnic_note: null } });
   res.json({ ok: true, cnic_status: "review" });
 }));
 
 r.post("/terms", h(async (req, res) => {
-  await run("UPDATE rep_profiles SET terms_accepted_at=COALESCE(terms_accepted_at, now()) WHERE user_id=$1", req.user.id);
+  await M.RepProfile.updateOne({ user_id: req.user.id, terms_accepted_at: null }, { $set: { terms_accepted_at: new Date() } });
   res.json({ ok: true });
 }));
 

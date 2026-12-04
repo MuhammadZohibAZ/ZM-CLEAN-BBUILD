@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { one, run } from "../db.js";
+import { M, insert } from "../db.js";
 import { auth, fail, h, id, optionalAuth } from "../http.js";
 
 const ROOT = process.env.UPLOADS_DIR || (process.env.VERCEL ? "/tmp/zm-uploads" : null) || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../uploads");
@@ -24,13 +24,12 @@ r.post("/", auth(), raw({ type: () => true, limit: "80mb" }), h(async (req, res)
   const rel = path.join(new Date().toISOString().slice(0, 7), crypto.randomBytes(12).toString("hex") + (EXT[mime] ?? ""));
   fs.mkdirSync(path.dirname(path.join(ROOT, rel)), { recursive: true });
   fs.writeFileSync(path.join(ROOT, rel), req.body);
-  const file = await run("INSERT INTO files (owner_id,kind,mime,size,path,is_public) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
-    req.user.id, kind, mime, req.body.length, rel, kind !== "cnic");
-  res.status(201).json({ id: file.id, url: `/files/${file.id}` });
+  const file = await insert(M.File, { owner_id: req.user.id, kind, mime, size: req.body.length, path: rel, is_public: kind !== "cnic" });
+  res.status(201).json({ id: file._id, url: `/files/${file._id}` });
 }));
 
 r.get("/:id", optionalAuth, h(async (req, res) => {
-  const f = await one("SELECT * FROM files WHERE id=$1", id(req.params.id));
+  const f = await M.File.findById(id(req.params.id)).lean();
   if (!f || (!f.is_public && f.owner_id !== req.user?.id && req.user?.role !== "admin")) return res.status(404).json({ error: "not found" });
   res.type(f.mime);
   if (!f.is_public) res.set("Cache-Control", "private, no-store");

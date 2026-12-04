@@ -129,20 +129,20 @@ async function getJson<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// Small in-memory cache: the dataset is a fixed one-month snapshot, so
-// repeat visits to the same screen within a session should be instant,
-// not re-fetched.
-const cache = new Map<string, Promise<unknown>>();
+// Small in-memory cache: going back to a screen is instant, but an answer is kept only for a minute,
+// so a rate the admin has just approved reaches an open app without a reload.
+const CACHE_MS = 60_000;
+const cache = new Map<string, { at: number; p: Promise<unknown> }>();
 
 function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
-  if (!cache.has(key)) {
-    const p = loader().catch((err) => {
-      cache.delete(key); // don't poison the cache with a failed request
-      throw err;
-    });
-    cache.set(key, p);
-  }
-  return cache.get(key) as Promise<T>;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.p as Promise<T>;
+  const p = loader().catch((err) => {
+    if (cache.get(key)?.p === p) cache.delete(key); // don't poison the cache with a failed request
+    throw err;
+  });
+  cache.set(key, { at: Date.now(), p });
+  return p;
 }
 
 export function fetchVerticalCardStats(division: string, opts: CardStatsOptions = {}): Promise<CardStats[]> {

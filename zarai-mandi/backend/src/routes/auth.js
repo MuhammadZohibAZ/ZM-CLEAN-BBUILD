@@ -1,51 +1,52 @@
 import { Router } from "express";
 import crypto from "node:crypto";
-import { one, run, tx } from "../db.js";
+import { M, insert, out, tx } from "../db.js";
 import { auth, emailOk, fail, h, later, need, newSession, phonePk, randomToken, sha } from "../http.js";
 import { SANDBOX, sendCode, verifyGoogle } from "../providers.js";
 import { createRepProfile } from "../repProfile.js";
 import { placeId } from "../places.js";
 import { accountTrialDays } from "../settings.js";
+import { escapeRegex } from "../http.js";
 
 const r = Router();
 // the new account's trial length is set in the admin panel (App settings → Free trials)
 const isDev = SANDBOX;
-const COLUMN = { phone: "phone", email: "email", google: "google_sub" };
+const FIELD = { phone: "phone", email: "email", google: "google_sub" };
 
 export const target = (b) => (b.phone ? { kind: "phone", value: phonePk(b.phone) } : { kind: "email", value: emailOk(need(b.email, "phone or email")) });
-const findUser = (kind, value) => one(`SELECT * FROM users WHERE ${COLUMN[kind]}=$1 AND status!='deleted'`, value);
+const findUser = (kind, value) => M.User.findOne({ [FIELD[kind]]: value, status: { $ne: "deleted" } }).lean();
 
 async function signedIn(res, user) {
   if (user.status === "blocked") fail(403, "this account is blocked, contact Zarai Mandi");
-  if (user.status === "deactivated") await run("UPDATE users SET status='active' WHERE id=$1", user.id);
-  const token = await newSession(user.id);
-  res.json({ registered: true, token, user: await one("SELECT * FROM users WHERE id=$1", user.id) });
+  if (user.status === "deactivated") await M.User.updateOne({ _id: user._id }, { $set: { status: "active" } });
+  const token = await newSession(user._id);
+  res.json({ registered: true, token, user: out(await M.User.findById(user._id).lean()) });
 }
 
 export async function useCode(value, code) {
-  const otp = await one("SELECT * FROM otp_codes WHERE target=$1 AND used_at IS NULL AND expires_at>now() ORDER BY id DESC LIMIT 1", value);
+  const otp = await M.OtpCode.findOne({ target: value, used_at: null, expires_at: { $gt: new Date() } }).sort({ created_at: -1, _id: -1 }).lean();
   if (!otp) fail(401, "code expired, ask for a new one");
   if (otp.attempts >= 5) fail(429, "too many wrong tries, ask for a new code");
   if (otp.code_hash !== sha(need(code, "code"))) {
-    await run("UPDATE otp_codes SET attempts=attempts+1 WHERE id=$1", otp.id);
+    await M.OtpCode.updateOne({ _id: otp._id }, { $inc: { attempts: 1 } });
     fail(401, "wrong code");
   }
-  await run("UPDATE otp_codes SET used_at=now() WHERE id=$1", otp.id);
+  await M.OtpCode.updateOne({ _id: otp._id }, { $set: { used_at: new Date() } });
 }
 
 async function needsSignup(res, kind, value, extra = {}) {
   const token = randomToken();
-  await run("INSERT INTO signup_tokens (token,kind,value,email,expires_at) VALUES ($1,$2,$3,$4,$5)", token, kind, value, extra.email ?? null, later(30));
+  await M.SignupToken.create([{ token, kind, value, email: extra.email ?? null, expires_at: later(30) }]);
   res.json({ registered: false, signup_token: token, ...extra });
 }
 
 r.post("/otp", h(async (req, res) => {
   const t = target(req.body);
-  const recent = (await one("SELECT COUNT(*) n FROM otp_codes WHERE target=$1 AND created_at > now() - interval '10 minutes'", t.value)).n;
+  const recent = await M.OtpCode.countDocuments({ target: t.value, created_at: { $gt: new Date(Date.now() - 10 * 60_000) } });
   if (recent >= 5) fail(429, "too many codes, try again in 10 minutes");
   const digits = Number(req.body.digits) === 4 ? 4 : 6;
   const code = String(crypto.randomInt(10 ** (digits - 1), 10 ** digits));
-  await run("INSERT INTO otp_codes (target,code_hash,expires_at) VALUES ($1,$2,$3)", t.value, sha(code), later(5));
+  await M.OtpCode.create([{ target: t.value, code_hash: sha(code), expires_at: later(5) }]);
   await sendCode(t.value, code);
   res.json({ ok: true, expires_in: 300, ...(isDev && { code }) });
 }));
@@ -62,7 +63,7 @@ r.post("/google", h(async (req, res) => {
   if (!g) fail(401, "Google sign-in failed");
   const user = (await findUser("google", g.sub)) ?? (g.email && (await findUser("email", g.email)));
   if (user) {
-    if (!user.google_sub) await run("UPDATE users SET google_sub=$1 WHERE id=$2", g.sub, user.id);
+    if (!user.google_sub) await M.User.updateOne({ _id: user._id }, { $set: { google_sub: g.sub } });
     return signedIn(res, user);
   }
   await needsSignup(res, "google", g.sub, { email: g.email, name: g.name });
@@ -70,7 +71,7 @@ r.post("/google", h(async (req, res) => {
 
 r.post("/register", h(async (req, res) => {
   const b = req.body;
-  const st = await one("SELECT * FROM signup_tokens WHERE token=$1 AND expires_at>now()", need(b.signup_token, "signup_token"));
+  const st = await M.SignupToken.findOne({ token: need(b.signup_token, "signup_token"), expires_at: { $gt: new Date() } }).lean();
   if (!st) fail(401, "verification expired, sign in again");
   const role = b.role === "rep" ? "rep" : "customer";
   const phone = st.kind === "phone" ? st.value : b.phone ? phonePk(b.phone) : null;
@@ -79,26 +80,28 @@ r.post("/register", h(async (req, res) => {
 
   const user = await tx(async () => {
     const locationId = b.location_id ?? (await placeId(b.city, b.district, b.province));
-    const { id } = await run(
-      `INSERT INTO users (role,name,phone,email,google_sub,occupation,location_id,lang,trial_ends_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      role, name, phone, email ?? null, st.kind === "google" ? st.value : null,
-      b.occupation ?? b.profession ?? null, locationId, b.lang === "en" ? "en" : "ur",
-      role === "customer" ? later((await accountTrialDays()) * 24 * 60) : null);
-    if (role === "rep") await createRepProfile(id, phone, b.rep);
+    const u = await insert(M.User, {
+      role, name, phone, email: email ?? null, google_sub: st.kind === "google" ? st.value : null,
+      occupation: b.occupation ?? b.profession ?? null, location_id: locationId == null ? null : Number(locationId),
+      lang: b.lang === "en" ? "en" : "ur",
+      trial_ends_at: role === "customer" ? later((await accountTrialDays()) * 24 * 60) : null,
+    });
+    if (role === "rep") await createRepProfile(u._id, phone, b.rep);
     for (const p of Array.isArray(b.products) ? b.products : []) {
-      const c = await one("SELECT id FROM commodities WHERE id=$1 OR lower(name)=lower($2) LIMIT 1", Number.isInteger(Number(p)) ? Number(p) : 0, String(p));
-      if (c) await run("INSERT INTO favorites (user_id,commodity_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", id, c.id);
+      const c = await M.Commodity.findOne({
+        $or: [{ _id: Number.isInteger(Number(p)) ? Number(p) : 0 }, { name: new RegExp(`^${escapeRegex(String(p))}$`, "i") }],
+      }, { _id: 1 }).sort({ _id: 1 }).lean();
+      if (c) await M.Favorite.updateOne({ user_id: u._id, commodity_id: c._id }, { $setOnInsert: { user_id: u._id, commodity_id: c._id, location_id: null, created_at: new Date() } }, { upsert: true });
     }
-    await run("DELETE FROM signup_tokens WHERE token=$1", st.token);
-    return one("SELECT * FROM users WHERE id=$1", id);
+    await M.SignupToken.deleteOne({ token: st.token });
+    return M.User.findById(u._id).lean();
   });
-  res.status(201).json({ token: await newSession(user.id), user });
+  res.status(201).json({ token: await newSession(user._id), user: out(user) });
 }));
 
 r.post("/logout", auth(), h(async (req, res) => {
-  await run("DELETE FROM sessions WHERE token=$1", req.token);
-  if (req.body?.push_token) await run("DELETE FROM push_tokens WHERE token=$1", req.body.push_token);
+  await M.Session.deleteOne({ token: req.token });
+  if (req.body?.push_token) await M.PushToken.deleteOne({ token: req.body.push_token });
   res.json({ ok: true });
 }));
 

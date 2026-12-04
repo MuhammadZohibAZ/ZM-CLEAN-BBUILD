@@ -1,47 +1,51 @@
-import { all, one, run, tx } from "./db.js";
-import { today } from "./http.js";
+// Scheduled work: subscription expiry and renewals, and the reps' daily reminder.
+// Expired sign-in codes, sign-up tokens and sessions are removed by MongoDB itself (TTL indexes, models.js).
+import { M, tx } from "./db.js";
+import { pkDayStart, today } from "./http.js";
 import { chargeSaved, sendPush } from "./providers.js";
 import { createPayment, quote } from "./routes/customer.js";
+import { activatePayment, notify } from "./events.js";
 
 const REMINDER_HOUR = Number(process.env.REMINDER_HOUR || 11);
 const RETRY_DAYS = [1, 2, 3];
+const DAY = 86_400_000;
 
 async function housekeeping() {
-  await run("UPDATE subscriptions SET status='expired' WHERE status='active' AND ends_at<=now()");
-  await run("DELETE FROM otp_codes WHERE expires_at < now() - interval '1 day'");
-  await run("DELETE FROM signup_tokens WHERE expires_at < now()");
-  await run("DELETE FROM sessions WHERE expires_at < now()");
+  await M.Subscription.updateMany({ status: "active", ends_at: { $lte: new Date() } }, { $set: { status: "expired" } });
 }
 
-const notify = (userId, title, body) =>
-  run("INSERT INTO notifications (user_id,kind,title,body,link) VALUES ($1,'payment',$2,$3,'billing')", userId, title, body);
+const billingNote = (userId, title, body) => notify(userId, "payment", title, body, "billing");
 
 export async function renewals() {
-  const due = await all(
-    `SELECT s.*, c.name product FROM subscriptions s JOIN commodities c ON c.id=s.commodity_id JOIN users u ON u.id=s.user_id
-     WHERE s.status IN ('active','expired') AND s.auto_renew AND s.renewed_by IS NULL AND u.status='active'
-       AND s.ends_at <= now() + interval '1 day' AND s.ends_at > now() - interval '7 days' AND s.renew_attempts <= $1 AND (s.next_renew_at IS NULL OR s.next_renew_at <= now())`, RETRY_DAYS.length);
+  const at = Date.now();
+  const due = await M.Subscription.find({
+    status: { $in: ["active", "expired"] }, auto_renew: true, renewed_by: null,
+    ends_at: { $lte: new Date(at + DAY), $gt: new Date(at - 7 * DAY) },
+    renew_attempts: { $lte: RETRY_DAYS.length },
+    $or: [{ next_renew_at: null }, { next_renew_at: { $lte: new Date(at) } }],
+  }).lean();
+  const active = new Set(await M.User.distinct("_id", { _id: { $in: due.map((s) => s.user_id) }, status: "active" }));
   for (const s of due) {
-    const last = await one(
-      "SELECT p.* FROM payments p JOIN payment_items i ON i.payment_id=p.id WHERE i.subscription_id=$1 AND p.status='paid'", s.id);
+    if (!active.has(s.user_id)) continue;
+    const product = (await M.Commodity.findById(s.commodity_id, { name: 1 }).lean())?.name ?? "your product";
+    const last = await M.Payment.findOne({ "items.subscription_id": s._id, status: "paid" }).lean();
     if (!last || last.pay_type === "direct") {
-      await run("UPDATE subscriptions SET auto_renew=false WHERE id=$1", s.id);
-      await notify(s.user_id, `Renew ${s.product}`, `Your plan ends on ${s.ends_at.slice(0, 10)}. Pay again in the app to keep its rates.`);
+      await M.Subscription.updateOne({ _id: s._id }, { $set: { auto_renew: false } });
+      await billingNote(s.user_id, `Renew ${product}`, `Your plan ends on ${s.ends_at.toISOString().slice(0, 10)}. Pay again in the app to keep its rates.`);
       continue;
     }
     const q = await quote([s.commodity_id], s.months);
-    const p = await createPayment(s.user_id, q, { type: last.pay_type, provider: last.provider, wallet: last.wallet_number, last4: last.card_last4 }, s.id);
+    const p = await createPayment(s.user_id, q, { type: last.pay_type, provider: last.provider, wallet: last.wallet_number, last4: last.card_last4 }, s._id);
     const result = await chargeSaved({ method: p.provider, walletNumber: p.wallet_number, amount: p.amount });
     if (result.ok) {
-      await tx(() => run("SELECT activate_payment($1,$2)", p.id, result.reference));
+      await tx(() => activatePayment(p._id, result.reference));
       continue;
     }
-    await run("UPDATE payments SET status='failed' WHERE id=$1", p.id);
+    await M.Payment.updateOne({ _id: p._id }, { $set: { status: "failed" } });
     const attempt = s.renew_attempts + 1;
     const retry = RETRY_DAYS[attempt - 1];
-    await run("UPDATE subscriptions SET renew_attempts=$1, next_renew_at=$2 WHERE id=$3",
-      attempt, retry ? new Date(Date.now() + retry * 86_400_000).toISOString() : null, s.id);
-    await notify(s.user_id, `Renewal of ${s.product} failed`,
+    await M.Subscription.updateOne({ _id: s._id }, { $set: { renew_attempts: attempt, next_renew_at: retry ? new Date(Date.now() + retry * DAY) : null } });
+    await billingNote(s.user_id, `Renewal of ${product} failed`,
       retry ? `${result.error || "Payment failed"}. We'll try again in ${retry} day${retry > 1 ? "s" : ""}.` : `${result.error || "Payment failed"}. Pay again in the app to keep its rates.`);
   }
 }
@@ -50,18 +54,22 @@ async function rateReminders() {
   const pkHour = (new Date().getUTCHours() + 5) % 24;
   if (pkHour < REMINDER_HOUR) return;
   const date = today();
-  const reps = await all(
-    `SELECT DISTINCT a.rep_id FROM rep_assignments a JOIN users u ON u.id=a.rep_id JOIN rep_profiles p ON p.user_id=u.id
-     WHERE a.active AND u.status='active' AND p.status='active' AND (u.notify->>'reminder') IS DISTINCT FROM 'false'
-       AND extract(isodow FROM $1::date) <> 5
-       AND NOT EXISTS (SELECT 1 FROM mandi_closed_days m WHERE m.date=$1 AND (m.location_id IS NULL OR m.location_id=a.location_id))
-       AND NOT EXISTS (SELECT 1 FROM rate_submissions s WHERE s.assignment_id=a.id AND s.report_date=$1 AND s.status!='draft')
-       AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id=a.rep_id AND n.kind='reminder'
-                         AND (n.created_at AT TIME ZONE 'Asia/Karachi')::date=$1)`, date);
-  for (const { rep_id } of reps) {
+  if (new Date(date).getUTCDay() === 5) return; // Fridays are closed
+  const closedEverywhere = await M.MandiClosedDay.exists({ date, location_id: null });
+  if (closedEverywhere) return;
+  const closed = new Set(await M.MandiClosedDay.distinct("location_id", { date }));
+  const as = (await M.RepAssignment.find({ active: true }).lean()).filter((a) => !closed.has(a.location_id));
+  const sent = new Set(await M.RateSubmission.distinct("assignment_id", { report_date: date, status: { $ne: "draft" }, assignment_id: { $in: as.map((a) => a._id) } }));
+  const waiting = [...new Set(as.filter((a) => !sent.has(a._id)).map((a) => a.rep_id))];
+  if (!waiting.length) return;
+  const reps = new Set(await M.RepProfile.distinct("user_id", { user_id: { $in: waiting }, status: "active" }));
+  const users = await M.User.find({ _id: { $in: [...reps] }, status: "active", "notify.reminder": { $ne: false } }, { _id: 1 }).lean();
+  const remindedToday = new Set(await M.Notification.distinct("user_id", { user_id: { $in: users.map((u) => u._id) }, kind: "reminder", created_at: { $gte: pkDayStart(date) } }));
+  for (const { _id: repId } of users) {
+    if (remindedToday.has(repId)) continue;
     const title = "Send today's rates", body = "Your stations are still waiting for today's rates.";
-    await run("INSERT INTO notifications (user_id,kind,title,body,link) VALUES ($1,$2,$3,$4,$5)", rep_id, "reminder", title, body, "home");
-    for (const t of await all("SELECT token FROM push_tokens WHERE user_id=$1", rep_id)) await sendPush(t.token, title, body);
+    await notify(repId, "reminder", title, body, "home");
+    for (const t of await M.PushToken.find({ user_id: repId }, { token: 1 }).lean()) await sendPush(t.token, title, body);
   }
 }
 

@@ -1,9 +1,10 @@
-﻿import pg from "pg";
+﻿// Every route, end to end, against the server test/run.mjs started (MongoDB in memory).
+// The admin's steps go through the admin panel's own routes; the few things no route does
+// (backdating a report, ending a trial early, a closed day) are written straight to MongoDB.
+import { M, close, connect } from "../src/db.js";
 
 const B = "http://localhost:8091";
-const ops = new pg.Client({ connectionString: process.env.DATABASE_URL });
-await ops.connect();
-const sql = async (q, ...p) => (await ops.query(q, p)).rows;
+await connect();
 let fails = 0;
 const ok = (label, cond, extra) => { console.log(cond ? "ok  " : "FAIL", label, cond ? "" : JSON.stringify(extra)); if (!cond) fails++; };
 const call = async (m, p, body, t, type) => {
@@ -20,13 +21,24 @@ async function signUp(phone, extra) {
   ok("register " + (extra.role ?? "customer"), r.status === 201, r.body);
   return r.body;
 }
+const pkToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 
+// ── the admin panel signs in (first admin from ADMIN_EMAIL / ADMIN_PASSWORD) ──
+ok("admin wrong password refused", (await call("POST", "/admin/login", { email: "admin@test.pk", password: "nope-nope" })).status === 401);
+const adm = await call("POST", "/admin/login", { email: "admin@test.pk", password: "test-admin-password" });
+ok("admin signs in", adm.status === 200 && adm.body.user?.role === "admin", adm.body);
+const at = adm.body.token;
+ok("admin summary", typeof (await call("GET", "/admin/summary", null, at)).body.price_records === "number");
+
+// Wheat is a catalogue product with price history, so its approved rates reach the market views
 const com = (await call("GET", "/commodities?q=Wheat")).body;
 ok("commodities seeded", com.length > 0, com);
 const loc = (await call("GET", "/locations")).body;
 ok("locations seeded", loc.length > 0);
 ok("search", (await call("GET", "/search?q=wh")).body.commodities.length > 0);
+ok("categories", (await call("GET", "/categories")).body.some((c) => c.commodities > 0));
 ok("bad id refused", (await call("GET", "/rates/abc")).status === 400);
+ok("config has defaults", (await call("GET", "/config")).body.trial?.account_days === 2);
 const forged = await call("POST", "/auth/register", { signup_token: "nope", name: "x" });
 ok("register without verification refused", forged.status === 401, forged.body);
 
@@ -37,14 +49,19 @@ const f1 = await call("POST", "/files?kind=cnic", png, rt, "image/png"), f2 = aw
 ok("cnic upload", f1.status === 201, f1.body);
 ok("cnic private to others", (await call("GET", f1.body.url)).status === 404);
 ok("cnic visible to owner", (await call("GET", f1.body.url, null, rt)).status === 200);
+ok("cnic visible to the admin", (await call("GET", f1.body.url, null, at)).status === 200);
 ok("cnic set", (await call("PUT", "/rep/cnic", { front_id: f1.body.id, back_id: f2.body.id }, rt)).body.cnic_status === "review");
 const sr = await call("POST", "/rep/station-requests", { name: "Lodhran", categories: ["Grain"] }, rt);
 ok("station request", sr.status === 201 && sr.body.categories[0] === "Grain", sr.body);
 ok("my commodities", (await call("PUT", "/rep/commodities", { commodity_ids: [com[0].id] }, rt)).body.count === 1);
 const early = await call("PUT", "/rep/submissions", { assignment_id: 1, items: [] }, rt);
 ok("pending rep can't send (no station yet)", early.status === 404, early.body);
-await sql("UPDATE rep_profiles SET status='active' WHERE user_id=$1", rep.user.id);
-const [{ id: aid }] = await sql("INSERT INTO rep_assignments (rep_id,location_id,category,pay_full,pay_partial) VALUES ($1,$2,$3,$4,$5) RETURNING id", rep.user.id, loc[0].id, "Grain", 500, 250);
+ok("admin sees pending rep", (await call("GET", "/admin/reps?status=pending", null, at)).body.some((x) => x.id === rep.user.id));
+const approved = await call("PATCH", `/admin/reps/${rep.user.id}`, { status: "active", cnic_status: "ok" }, at);
+ok("admin approves rep (code given)", approved.body.status === "active" && approved.body.code === `ZM-${String(rep.user.id).padStart(4, "0")}`, approved.body);
+const st = await call("POST", `/admin/reps/${rep.user.id}/stations`, { location_id: loc[0].id, category: "Grain", pay_full: 500, pay_partial: 250 }, at);
+ok("admin gives a station", st.status === 201 && st.body.pay_full === 500, st.body);
+const aid = st.body.id;
 const today = (await call("GET", "/rep/today", null, rt)).body;
 ok("today shows station as todo", today.stations[0]?.status === "todo", today);
 const draft = await call("PUT", "/rep/submissions", { assignment_id: aid, status: "draft", items: [{ commodity_id: com[0].id, price_min: 3000 }] }, rt);
@@ -54,19 +71,32 @@ const bad = await call("PUT", "/rep/submissions", { assignment_id: aid, items: [
 ok("min>max refused", bad.status === 400, bad.body);
 const noType = await call("PUT", "/rep/submissions", { assignment_id: aid, items: [{ commodity_id: com[0].id, price_min: 3100 }] }, rt);
 ok("rate type required", noType.status === 400, noType.body);
+ok("unknown commodity refused", (await call("PUT", "/rep/submissions", { assignment_id: aid, items: [{ commodity_id: 999999, price_min: 1, rate_type: "x" }] }, rt)).status === 400);
 const sent = await call("PUT", "/rep/submissions", { assignment_id: aid, items: [{ commodity_id: com[0].id, price_min: 3100, price_max: 3200, rate_type: "Open market", attributes: { moisture: "12%" } }] }, rt);
 ok("report sent", sent.body.status === "sent" && sent.body.items[0]?.rate_type === "Open market" && sent.body.items[0]?.attributes.moisture === "12%", sent.body);
 ok("earned today", (await call("GET", "/rep/today", null, rt)).body.earned_today === 500);
 const y = new Date(Date.now() + 5 * 3600e3 - 86400e3).toISOString().slice(0, 10);
-await sql("INSERT INTO rate_submissions (assignment_id,report_date,status) VALUES ($1,$2,'sent')", aid, y);
+await M.RateSubmission.create([{ _id: 900001, assignment_id: aid, report_date: y, status: "sent" }]);
+await M.Rate.create([{ _id: 900001, submission_id: 900001, commodity_id: com[0].id, location_id: loc[0].id, rate_date: y, price_min: 5, rate_type: "x" }]);
 const late = await call("PUT", "/rep/submissions", { assignment_id: aid, report_date: y, items: [{ commodity_id: com[0].id, price_min: 1, rate_type: "x" }] }, rt);
-ok("old sent report locked", late.status === 409, late.body);
-await sql("DELETE FROM rate_submissions WHERE report_date=$1", y);
+ok("old sent report locked for its products", late.status === 409, late.body);
+const lateOther = await call("PUT", "/rep/submissions", { assignment_id: aid, report_date: y, items: [{ commodity_id: com[2].id, price_min: 1, rate_type: "x" }] }, rt);
+ok("another product's form joins that day's report", lateOther.status === 200 && lateOther.body.items.length === 2, lateOther.body);
+await M.RateSubmission.deleteOne({ _id: 900001 });
+await M.Rate.deleteMany({ submission_id: 900001 });
 ok("sent rate waits for the admin", (await call("GET", `/rates/latest?commodity_id=${com[0].id}`)).body.length === 0);
-// the admin accepts the report (admin panel → PATCH /admin/submissions/:id); here straight in the table
-await sql("UPDATE rate_submissions SET status='accepted' WHERE id=$1", sent.body.id);
+const pend = (await call("GET", "/admin/submissions", null, at)).body;
+ok("admin sees the report with its rates", pend.length === 1 && pend[0].items[0]?.commodity === com[0].name && pend[0].rep_name === "Test Rep", pend);
+// the admin accepts the report (admin panel → Rate approvals)
+const acc = await call("PATCH", `/admin/submissions/${sent.body.id}`, { status: "accepted" }, at);
+ok("admin accepts", acc.status === 200 && acc.body.status === "accepted" && acc.body.items[0].published === true, acc.body);
 const latest = (await call("GET", `/rates/latest?commodity_id=${com[0].id}`)).body;
 ok("accepted rate public", latest[0]?.price_avg === 3150, latest);
+const rec = await M.PriceRecord.findOne({ rate_id: sent.body.items[0].id }).lean();
+ok("accepted rate is in the price history (cards, tables, trends)", rec?.source === "rep" && rec.minimum === 3100 && rec.maximum === 3200 && rec.price_type === "Open Market Rate" && rec.price_valid === true && rec.record_date === pkToday() && rec.moisture_min === 12 && rec.station === loc[0].name && !!rec.province && !!rec.district, rec);
+const upd = (await call("GET", "/updates?audience=customer", null)).body;
+ok("'New rate' update for both apps", upd[0]?.kind === "rate" && upd[0].title === `New rate: ${com[0].name}` && upd[0].body.includes("Rs 3,100–3,200"), upd[0]);
+ok("admin live rates list", (await call("GET", "/admin/rates", null, at)).body[0]?.rep_name === "Test Rep");
 ok("history needs sign-in", (await call("GET", `/rates/history?commodity_id=${com[0].id}`)).status === 401);
 ok("records", (await call("GET", "/rep/submissions", null, rt)).body.length === 1);
 const att = (await call("GET", "/rep/attendance", null, rt)).body;
@@ -74,21 +104,50 @@ ok("today is a full day", att.days.at(-1).kind === "f", att.days.at(-1));
 const slip = (await call("GET", `/rep/payslips/${att.month}`, null, rt)).body;
 ok("payslip earned 500, per station, vs last period", slip.earned === 500 && slip.stations[0]?.full_days === 1 && slip.previous.difference === 500, slip);
 if (att.days.length > 1) {
-  await sql("INSERT INTO mandi_closed_days (date) VALUES ($1)", att.days[0].date);
+  await M.MandiClosedDay.create([{ date: att.days[0].date }]);
   ok("closed day not missed", (await call("GET", "/rep/attendance", null, rt)).body.days[0].kind === "c");
 }
 ok("payslip question", (await call("POST", "/feedback", { topic: "payslip", message: "Day 3 missing" }, rt)).status === 201);
-await sql("UPDATE rate_submissions SET status='rejected', review_note='Price looks wrong' WHERE id=$1", sent.body.id);
+await call("PATCH", `/admin/submissions/${sent.body.id}`, { status: "rejected", review_note: "Price looks wrong" }, at);
 ok("rejected rate hidden", (await call("GET", `/rates/latest?commodity_id=${com[0].id}`)).body.length === 0);
+ok("rejected rate out of the price history", !(await M.PriceRecord.exists({ rate_id: sent.body.items[0].id })));
+ok("its 'New rate' update hidden", !(await call("GET", "/updates?audience=customer")).body.some((u) => u.data?.rate_id === sent.body.items[0].id));
+
+// the rep app sends forms by station and product name; later forms the same day join the day's report
+const byName = await call("PUT", "/rep/submissions", { station: loc[0].name, category: "Grain", product: com[1].category, items: [{ name: com[1].name, price_min: 2000, price_max: 2100, rate_type: "Mandi Rate" }] }, rt);
+ok("form sent by station and product name", byName.status === 200 && byName.body.id === sent.body.id && byName.body.status === "sent", byName.body);
+ok("product name matched to the catalogue", byName.body.items.some((x) => x.commodity_id === com[1].id), byName.body.items);
+ok("the earlier form's rates stay in the report", byName.body.items.some((x) => x.commodity_id === com[0].id) && byName.body.items.length === 2, byName.body.items);
+await call("PATCH", `/admin/submissions/${sent.body.id}`, { status: "accepted" }, at);
+const firstLive = await M.Rate.findOne({ submission_id: sent.body.id, commodity_id: com[1].id }).lean();
+ok("both rates published", (await M.Rate.countDocuments({ submission_id: sent.body.id, published: true })) === 2);
+const extra = await call("PUT", "/rep/submissions", { station: loc[0].name, category: "Grain", items: [{ name: "Zzq Test Seed", price_min: 900, rate_type: "Mandi Rate" }] }, rt);
+ok("a form after acceptance: report stays accepted, new rate waits", extra.status === 200 && extra.body.status === "accepted" && extra.body.items.find((x) => x.commodity === "Zzq Test Seed")?.published === false, extra.body);
+const pend2 = (await call("GET", "/admin/submissions", null, at)).body.find((x) => x.id === sent.body.id);
+ok("admin sees it pending, marked not in the catalogue", pend2?.items.find((x) => x.commodity === "Zzq Test Seed")?.in_catalogue === false && pend2.items.find((x) => x.commodity_id === com[1].id)?.in_catalogue === true, pend2);
+ok("summary counts the new rate", (await call("GET", "/admin/summary", null, at)).body.pending_rates >= 1);
+const reacc = await call("PATCH", `/admin/submissions/${sent.body.id}`, { status: "accepted" }, at);
+ok("accepting again publishes just the new rate", reacc.body.items.every((x) => x.published) && reacc.body.not_on_cards?.length === 1, reacc.body);
+ok("earlier rates not announced twice", (await M.Update.countDocuments({ "data.rate_id": firstLive._id })) === 1);
+ok("no longer pending", !(await call("GET", "/admin/submissions", null, at)).body.some((x) => x.id === sent.body.id));
+await call("PATCH", `/admin/submissions/${sent.body.id}`, { status: "rejected", review_note: "Price looks wrong" }, at);
+ok("sending back takes all its rates down", (await M.PriceRecord.countDocuments({ rate_id: { $in: reacc.body.items.map((x) => x.id) } })) === 0);
+// (the forms above stay in today's report; the checks below expect only the first product in it)
+await M.Rate.deleteMany({ submission_id: sent.body.id, commodity_id: { $ne: com[0].id } });
 const vf = await call("POST", "/files?kind=video", new Uint8Array(16), rt, "video/mp4");
 const vid = await call("POST", "/rep/videos", { file_id: vf.body.id, caption: "Wheat arrivals" }, rt);
 ok("video posted", vid.status === 201, vid.body);
-await sql("UPDATE rep_videos SET status='approved' WHERE id=$1", vid.body.id);
-await sql("INSERT INTO rep_payouts (rep_id,month,amount) VALUES ($1,$2,$3)", rep.user.id, att.month, 500);
-await sql("UPDATE rep_payouts SET status='paid' WHERE rep_id=$1", rep.user.id);
-await sql("UPDATE station_requests SET status='approved', reply='Added' WHERE rep_id=$1", rep.user.id);
+ok("admin approves video", (await call("PATCH", `/admin/videos/${vid.body.id}`, { status: "approved" }, at)).body.status === "approved");
+const pay0 = await call("PUT", "/admin/payouts", { rep_id: rep.user.id, month: att.month, amount: 500 }, at);
+ok("admin records a payout", pay0.body.status === "pending" && pay0.body.amount === 500, pay0.body);
+ok("payout marked paid", (await call("PUT", "/admin/payouts", { rep_id: rep.user.id, month: att.month, status: "paid", reference: "JC-1" }, at)).body.paid_at != null);
+ok("rep sees the payout", (await call("GET", "/rep/payouts", null, rt)).body[0]?.status === "paid");
+const sq = (await call("GET", "/admin/station-requests?status=pending", null, at)).body[0];
+ok("admin approves station request", (await call("PATCH", `/admin/station-requests/${sq.id}`, { status: "approved", reply: "Added" }, at)).status === 200);
+const lodhran = (await call("GET", "/rep/stations", null, rt)).body.stations.find((s) => s.location === "Lodhran");
+ok("requested station given", lodhran?.category === "Grain", lodhran);
 const notes = (await call("GET", "/me/notifications", null, rt)).body.map((n) => n.title);
-ok("rep notifications", ["Report needs fixing", "Account approved", "Payment sent", "Station added: Lodhran"].every((t) => notes.includes(t)), notes);
+ok("rep notifications", ["Report needs fixing", "Account approved", "Payment sent", "Station added: Lodhran", "Video approved", "Report accepted"].every((t) => notes.includes(t)), notes);
 ok("wallet locked after approval", (await call("PATCH", "/me", { rep: { wallet: "Easypaisa" } }, rt)).status === 403);
 const np = (await call("PATCH", "/me", { notify: { reminder: false } }, rt)).body.notify;
 ok("notification switches", np.reminder === false && np.payment === true, np);
@@ -98,11 +157,12 @@ const ct = cu.token;
 ok("sign-up products -> favourites", (await call("GET", "/favorites", null, ct)).body.length === 1);
 ok("sign-up city saved", cu.user.location_id > 0 && cu.user.occupation === "farmer", cu.user);
 ok("rep routes refused for customer", (await call("GET", "/rep/today", null, ct)).status === 403);
+ok("admin routes refused for customer", (await call("GET", "/admin/summary", null, ct)).status === 403);
 const me0 = (await call("GET", "/me", null, ct)).body;
 ok("new customer on account trial", me0.account_trial.active === true, me0.account_trial);
 ok("history open during trial", (await call("GET", `/rates/history?commodity_id=${com[1].id}`, null, ct)).status === 200);
 ok("product trial refused during account trial", (await call("POST", "/trials", { commodity_id: com[1].id }, ct)).status === 409);
-await sql("UPDATE users SET trial_ends_at='2000-01-01T00:00:00Z' WHERE id=$1", cu.user.id);
+await M.User.updateOne({ _id: cu.user.id }, { $set: { trial_ends_at: new Date("2000-01-01T00:00:00Z") } });
 ok("history locked after trial", (await call("GET", `/rates/history?commodity_id=${com[1].id}`, null, ct)).status === 402);
 ok("product trial", (await call("POST", "/trials", { commodity_id: com[1].id }, ct)).status === 201);
 const tl = (await call("GET", "/trials", null, ct)).body;
@@ -115,6 +175,8 @@ const c4 = await call("POST", "/auth/otp", { email: "farmer@example.com", digits
 ok("4-digit code", String(c4.body.code).length === 4, c4.body);
 ok("change contact", (await call("POST", "/me/contact", { email: "farmer@example.com", code: c4.body.code }, ct)).body.email === "farmer@example.com");
 ok("feedback", (await call("POST", "/feedback", { message: "Please add Lodhran rates" }, ct)).status === 201);
+ok("admin reads feedback", (await call("GET", "/admin/feedback", null, at)).body.length === 2);
+ok("admin feedback status checked", (await call("PATCH", `/admin/feedback/${(await call("GET", "/admin/feedback", null, at)).body[0].id}`, { status: "bogus" }, at)).status === 400);
 const become = await call("POST", "/me/rep", { rep: { wallet: "Easypaisa", wallet_number: "03334445555", account_title: "Test Farmer" } }, ct);
 ok("customer becomes rep (pending)", become.body.rep?.status === "pending", become.body);
 ok("rep app opens for that customer", (await call("GET", "/rep/today", null, ct)).status === 200);
@@ -141,9 +203,11 @@ ok("paid -> subscription", conf.body.subscriptions?.[0]?.months === 1, conf.body
 const rc = await call("POST", "/files?kind=image", png, ct, "image/png");
 const dir = await call("POST", "/billing/checkout", { commodity_id: com[0].id, months: 6, pay_type: "direct", provider: "bank", receipt_file_id: rc.body.id }, ct);
 ok("direct payment waits for review", dir.body.status === "review", dir.body);
-await sql("UPDATE payments SET status='paid' WHERE id=$1", dir.body.id);
+ok("admin sees payment to check", (await call("GET", "/admin/payments?status=review", null, at)).body[0]?.id === dir.body.id);
+ok("admin marks receipt paid", (await call("PATCH", `/admin/payments/${dir.body.id}`, { status: "paid" }, at)).body.status === "paid");
+ok("only payments in review can be marked", (await call("PATCH", `/admin/payments/${dir.body.id}`, { status: "paid" }, at)).status === 409);
 const subs = (await call("GET", "/subscriptions", null, ct)).body;
-ok("receipt approved -> 2nd subscription after the 1st", subs.length === 2 && subs[1].starts_at.slice(0, 10) === subs[0].ends_at.slice(0, 10), subs);
+ok("receipt approved -> 2nd subscription after the 1st", subs.length === 2 && new Date(subs[1].starts_at).toISOString().slice(0, 10) === new Date(subs[0].ends_at).toISOString().slice(0, 10), subs);
 ok("payment linked to its subscription", (await call("GET", "/payments", null, ct)).body.find((p) => p.id === dir.body.id)?.items[0]?.subscription_id === subs[1].id);
 ok("me", (await call("GET", "/me", null, ct)).body.subscriptions.length === 2);
 
@@ -159,19 +223,20 @@ ok("access has both products", (await call("GET", "/access", null, ct)).body.pro
 const walletSub = subs[0];
 ok("subscription renews by default", walletSub.renews === true, walletSub);
 const { renewals } = await import("../src/jobs.js");
-await sql("UPDATE subscriptions SET ends_at=now() + interval '2 hours' WHERE id=$1", walletSub.id);
+const soon = () => new Date(Date.now() + 2 * 3600e3);
+await M.Subscription.updateOne({ _id: walletSub.id }, { $set: { ends_at: soon() } });
 process.env.SANDBOX_RENEWALS = "fail";
 await renewals();
-const failed = (await sql("SELECT renew_attempts, next_renew_at FROM subscriptions WHERE id=$1", walletSub.id))[0];
+const failed = await M.Subscription.findById(walletSub.id).lean();
 ok("failed renewal retried after 1 day", failed.renew_attempts === 1 && failed.next_renew_at != null, failed);
 delete process.env.SANDBOX_RENEWALS;
-await sql("UPDATE subscriptions SET next_renew_at=now() - interval '1 minute' WHERE id=$1", walletSub.id);
+await M.Subscription.updateOne({ _id: walletSub.id }, { $set: { next_renew_at: new Date(Date.now() - 60e3) } });
 await renewals();
-const renewed = (await sql("SELECT renewed_by FROM subscriptions WHERE id=$1", walletSub.id))[0];
+const renewed = await M.Subscription.findById(walletSub.id).lean();
 ok("renewal charged and new period added", renewed.renewed_by != null, renewed);
-await sql("UPDATE subscriptions SET ends_at=now() + interval '2 hours' WHERE id=$1", subs[1].id);
+await M.Subscription.updateOne({ _id: subs[1].id }, { $set: { ends_at: soon() } });
 await renewals();
-ok("transfer plan asks to pay again", (await sql("SELECT auto_renew FROM subscriptions WHERE id=$1", subs[1].id))[0].auto_renew === false);
+ok("transfer plan asks to pay again", (await M.Subscription.findById(subs[1].id).lean()).auto_renew === false);
 const renewNotes = (await call("GET", "/me/notifications", null, ct)).body.map((n) => n.title);
 ok("renewal notifications", renewNotes.includes("Subscription renewed") && renewNotes.some((t) => t.startsWith("Renewal of")) && renewNotes.some((t) => t.startsWith("Renew ")), renewNotes);
 const stop = await call("POST", `/subscriptions/${multiPaid.body.subscriptions[0].id}/cancel`, {}, ct);
@@ -192,23 +257,68 @@ ok("reel shows counts", (await call("GET", "/reels", null, ct)).body.find((x) =>
 const sent2 = await call("PUT", "/rep/submissions", { assignment_id: aid, items: [{ commodity_id: com[0].id, price_min: 3300, price_max: 3400, rate_type: "Open market" }] }, rt);
 ok("rep corrects today's report", sent2.status === 200, sent2.body);
 ok("corrected report waits for the admin again", (await call("GET", `/rates/feed?commodity_id=${com[0].id}`)).body.length === 0);
-await sql("UPDATE rate_submissions SET status='accepted' WHERE id=$1", sent2.body.id);
+await call("PATCH", `/admin/submissions/${sent2.body.id}`, { status: "accepted" }, at);
 const feed = (await call("GET", `/rates/feed?commodity_id=${com[0].id}&rate_type=Open market`)).body;
-ok("mandi updates feed", feed.length === 1 && feed[0].rate_type === "Open market" && "province" in feed[0], feed);
+ok("mandi updates feed", feed.length === 1 && feed[0].rate_type === "Open market" && "province" in feed[0] && feed[0].submitted_at, feed);
 ok("feed filter by rate type", (await call("GET", `/rates/feed?rate_type=Wholesale`)).body.length === 0);
+ok("feed filter by category", (await call("GET", `/rates/feed?category=${encodeURIComponent(com[0].category)}`)).body.length === 1);
 ok("rate types", (await call("GET", "/rate-types")).body[0]?.rate_type === "Open market");
+ok("one rate by id", (await call("GET", `/rates/${feed[0].id}`)).body.price_avg === 3350);
+// the admin corrects a price on an accepted report: the customer views get the new price
+const fixed = await call("PATCH", `/admin/submissions/${sent2.body.id}`, { status: "accepted", items: [{ id: feed[0].id, price_min: 3350, price_max: 3450 }] }, at);
+ok("admin corrects an accepted price", fixed.body.items[0].price_min === 3350, fixed.body);
+const rec2 = await M.PriceRecord.findOne({ rate_id: feed[0].id }).lean();
+ok("corrected price in the price history", rec2?.minimum === 3350 && rec2.maximum === 3450 && (await M.PriceRecord.countDocuments({ rate_id: feed[0].id })) === 1, rec2);
 const slip2 = (await call("GET", `/rep/payslips/${att.month}`, null, rt)).body;
 ok("video pay on a day with rates", slip2.videos.days === 1 && slip2.earned === 500 + slip2.videos.pay, slip2);
 ok("pay period 12th to 11th", slip2.from.endsWith("-12") && slip2.to.endsWith("-11"), slip2);
 if (att.days.length > 1) {
-  await sql("INSERT INTO rep_day_notes (rep_id,date,reason) VALUES ($1,$2,$3)", rep.user.id, att.days[1].date, "Mandi strike");
+  await M.RepDayNote.create([{ rep_id: rep.user.id, date: att.days[1].date, reason: "Mandi strike" }]);
   const slip3 = (await call("GET", `/rep/payslips/${att.month}`, null, rt)).body;
   ok("reason for a day that earned less", slip3.days[1].why === "Mandi strike", slip3.days[1]);
 }
 
+// ── Rep → admin → customers, free trial and paid alike ──────────────────────
+// A customer on the account's free trial and a paying customer, both following Wheat.
+const trialist = await signUp("03215556666", { name: "Trial Farmer", products: [com[0].name] });
+ok("trial customer has every product", (await call("GET", "/access", null, trialist.token)).body.all === true);
+ok("paying customer has wheat", (await call("GET", "/access", null, ct)).body.products.some((p) => p.id === com[0].id && p.via === "subscription"));
+const before = (await call("GET", "/updates?audience=customer")).body[0]?.id ?? 0;
+const lodhranSent = await call("PUT", "/rep/submissions", { assignment_id: lodhran.id, items: [{ commodity_id: com[0].id, price_min: 2950, price_max: 3050, rate_type: "Mandi" }] }, rt);
+ok("rep sends from the second station", lodhranSent.status === 201, lodhranSent.body);
+ok("not on the customer views before approval", !(await M.PriceRecord.exists({ rate_id: lodhranSent.body.items[0].id })));
+await call("PATCH", `/admin/submissions/${lodhranSent.body.id}`, { status: "accepted" }, at);
+const lodhranRec = await M.PriceRecord.findOne({ rate_id: lodhranSent.body.items[0].id }).lean();
+ok("approved: on the cards / mandi tables / trends (price history)", lodhranRec?.station === "Lodhran" && lodhranRec.price_type === "Mandi Rate" && lodhranRec.province && lodhranRec.district, lodhranRec);
+const fresh = (await call("GET", `/updates?audience=customer&after=${before}`)).body;
+ok("approved: in both apps' updates", fresh.some((u) => u.data?.rate_id === lodhranSent.body.items[0].id && u.body.startsWith("Lodhran")), fresh);
+ok("approved: in the live mandi feed", (await call("GET", `/rates/feed?commodity_id=${com[0].id}`)).body.some((x) => x.location === "Lodhran"));
+const tNotes = (await call("GET", "/me/notifications", null, trialist.token)).body;
+ok("free-trial customer notified", tNotes.some((n) => n.kind === "rate" && n.title === `New rate: ${com[0].name}` && n.body.startsWith("Lodhran")), tNotes);
+const pNotes = (await call("GET", "/me/notifications", null, ct)).body;
+ok("paying customer notified", pNotes.some((n) => n.kind === "rate" && n.body?.startsWith("Lodhran")), pNotes);
+ok("free-trial customer sees its history", (await call("GET", `/rates/history?commodity_id=${com[0].id}`, null, trialist.token)).body.some((d) => d.rate_date === pkToday()));
+ok("paying customer sees its history", (await call("GET", `/rates/history?commodity_id=${com[0].id}`, null, ct)).body.some((d) => d.rate_date === pkToday() && d.reports === 2));
+// the team takes it down: out of every customer view again
+ok("admin takes the rate down", (await call("DELETE", `/admin/rates/${lodhranSent.body.items[0].id}`, { reason: "Checking" }, at)).status === 200);
+ok("taken down: out of the price history", !(await M.PriceRecord.exists({ rate_id: lodhranSent.body.items[0].id })));
+ok("taken down: out of the updates", !(await call("GET", "/updates?audience=customer")).body.some((u) => u.data?.rate_id === lodhranSent.body.items[0].id));
+ok("taken down: out of the feed", !(await call("GET", `/rates/feed?commodity_id=${com[0].id}`)).body.some((x) => x.location === "Lodhran"));
+ok("taken down: report waits again", (await call("GET", "/admin/submissions", null, at)).body.some((s) => s.id === lodhranSent.body.id && s.status === "waiting"));
+ok("admin log kept", (await call("GET", "/admin/log", null, at)).body.some((g) => g.action === "rate taken down"));
+
+const ann = await call("POST", "/admin/updates", { title: "Mandi closed on Friday", audience: "customer" }, at);
+ok("announcement", ann.status === 201, ann.body);
+ok("announcement reaches customers", (await call("GET", "/me/notifications", null, trialist.token)).body.some((n) => n.title === "Mandi closed on Friday"));
+ok("announcement not sent to reps", !(await call("GET", "/me/notifications", null, rt)).body.some((n) => n.title === "Mandi closed on Friday"));
+ok("setting changed", (await call("PUT", "/admin/settings/banner", { value: { on: true, text: "Hello", text_ur: "", tone: "info" } }, at)).status === 200);
+ok("apps read the setting", (await call("GET", "/config")).body.banner.text === "Hello");
+ok("admin lists users", (await call("GET", "/admin/users?q=Farmer", null, at)).body.length === 2);
+
 const moved = (await call("PATCH", "/me", { city: "Okara", province: "Punjab", prefs: { scope: "district", tourSeen: true } }, ct)).body;
 ok("profile city as text", moved.location_name === "Okara", moved);
 ok("app preferences saved", moved.prefs.scope === "district" && moved.prefs.tourSeen === true, moved.prefs);
+ok("a null pref is removed", !("scope" in (await call("PATCH", "/me", { prefs: { scope: null } }, ct)).body.prefs));
 await call("POST", "/me/notifications/read", {}, ct);
 ok("all read", (await call("GET", "/me", null, ct)).body.unread_notifications === 0);
 ok("logout", (await call("POST", "/auth/logout", {}, ct)).status === 200);
@@ -217,7 +327,7 @@ const back = await call("POST", "/auth/otp", { phone: "03334445555" });
 const si = await call("POST", "/auth/verify", { phone: "03334445555", code: back.body.code });
 ok("sign back in", si.body.registered === true);
 ok("deactivate with a reason", (await call("POST", "/me/deactivate", { reason: "Too many alerts" }, si.body.token)).status === 200);
-ok("reason stored", (await sql("SELECT reason FROM account_exits WHERE action='deactivate'"))[0]?.reason === "Too many alerts");
+ok("reason stored", (await M.AccountExit.findOne({ action: "deactivate" }).lean())?.reason === "Too many alerts");
 ok("deactivated token dead", (await call("GET", "/me", null, si.body.token)).status === 401);
 const back2 = await call("POST", "/auth/otp", { phone: "03334445555" });
 const si2 = await call("POST", "/auth/verify", { phone: "03334445555", code: back2.body.code });
@@ -225,6 +335,8 @@ ok("signing in reactivates", si2.body.user?.status === "active", si2.body);
 ok("delete account", (await call("DELETE", "/me", null, si2.body.token)).status === 200);
 const back3 = await call("POST", "/auth/otp", { phone: "03334445555" });
 ok("deleted number signs up fresh", (await call("POST", "/auth/verify", { phone: "03334445555", code: back3.body.code })).body.registered === false);
-await ops.end();
+ok("admin blocks a user", (await call("PATCH", `/admin/users/${quick.user.id}`, { status: "blocked" }, at)).body.status === "blocked");
+ok("blocked user signed out", (await call("GET", "/me", null, quick.token)).status === 401);
+await close();
 console.log(fails ? `${fails} FAILED` : "all passed");
 process.exit(fails ? 1 : 0);

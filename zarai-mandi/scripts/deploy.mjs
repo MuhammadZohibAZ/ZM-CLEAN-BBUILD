@@ -8,10 +8,10 @@
 // Nothing is deployed unless every check passes, so a broken change never
 // reaches the live site:
 //   1. app type-check (tsc) and production build (vite build)
-//   2. the API, started locally on the current database, answers the
-//      endpoints the app needs (with data)
+//   2. the API, started locally on the MongoDB in MONGODB_URI (or api/.env),
+//      answers the endpoints the app needs (with data)
 //   3. after deploying, the live API and site are tested the same way
-// The API is redeployed whenever its code, data or config changed since the
+// The API is redeployed whenever its code or config changed since the
 // last deploy (hash in api/.vercel/deployed-hash), so app ↔ API stay in step.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -52,7 +52,7 @@ async function getJson(url, tries = 3) {
 }
 
 // What the app needs from the API, with real data. A freshly deployed API can
-// be slow for a moment (cold starts copy the database), so a failed round is
+// be slow for a moment (cold starts connect to the database), so a failed round is
 // retried before it counts.
 async function testApi(base, rounds = 4) {
   let result;
@@ -84,10 +84,9 @@ function hashApi() {
   const add = (p) => {
     const st = fs.statSync(p);
     if (st.isDirectory()) for (const f of fs.readdirSync(p).sort()) add(path.join(p, f));
-    else if (p.endsWith(".sqlite")) h.update(`${path.relative(API, p)}:${st.size}:${st.mtimeMs}`);
     else h.update(`${path.relative(API, p)}:`).update(fs.readFileSync(p));
   };
-  for (const p of ["src", "api", "db/zarai_mandi.sqlite", "db/specialAttributes.json", "package.json", "vercel.json", ".vercelignore"]) {
+  for (const p of ["src", "api", "db/specialAttributes.json", "package.json", "vercel.json", ".vercelignore"]) {
     const full = path.join(API, p);
     if (fs.existsSync(full)) add(full);
   }
@@ -112,10 +111,12 @@ step("App: production build");
 if (!run("npx vite build", APP, { quiet: true }).ok) fail("vite build failed — run `npx vite build` in app/ to see why.");
 if (!fs.existsSync(path.join(APP, "dist", "src", "icons"))) fail("The build did not copy src/icons (icons would be missing on the site).");
 
-// ── 2. API checks (local server on the current database) ──
+// ── 2. API checks (local server on the MongoDB in MONGODB_URI) ──
 step("API: sync specialAttributes.json from the app");
 fs.copyFileSync(path.join(APP, "src/customer-face/shared/data/specialAttributes.json"), path.join(API, "db/specialAttributes.json"));
 step("API: start locally and test");
+try { process.loadEnvFile(path.join(API, ".env")); } catch {}
+if (!/^mongodb(\+srv)?:\/\//.test(process.env.MONGODB_URI ?? "")) fail("Set MONGODB_URI (in api/.env or the shell) to the MongoDB the API reads.");
 const port = 8790 + Math.floor(Math.random() * 100);
 const server = spawn(process.execPath, ["src/server.js"], { cwd: API, env: { ...process.env, PORT: String(port) }, stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 3500));
@@ -145,7 +146,7 @@ if (args.has("--api") || apiHash !== deployedHash) {
 }
 
 step("Deploying zarai-mandi-app");
-// app/api serves ../backend inside the Git-connected project (zmcustomerface_alpha, Supabase). A CLI deploy uploads
+// app/api serves ../backend inside the Git-connected project (zmcustomerface_alpha, MongoDB). A CLI deploy uploads
 // only app/, where ../backend is missing, so this project is deployed without the function.
 const apiDir = path.join(APP, "api"), apiAside = path.join(APP, ".api-not-deployed");
 if (fs.existsSync(apiDir)) fs.renameSync(apiDir, apiAside);

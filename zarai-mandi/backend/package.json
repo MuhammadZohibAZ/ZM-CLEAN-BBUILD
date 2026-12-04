@@ -6,12 +6,19 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch-path=src src/server.js",
+    "db": "node scripts/local-mongo.js",
     "seed": "node scripts/seed.js",
+    "import-market": "node scripts/import-market.js",
+    "migrate-from-postgres": "node scripts/migrate-from-postgres.js",
     "test": "node test/run.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.19.2",
-    "pg": "8.23.1"
+    "mongoose": "^9.13.2"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.4.0",
+    "pg": "^8.23.1"
   }
 }

@@ -2,3 +2,4 @@ node_modules
 uploads
 .env
 .admin-login.local
+.mongo-data

@@ -2,7 +2,7 @@
 // runs it as a Vercel function.
 import cors from "cors";
 import express from "express";
-import { pool } from "./db.js";
+import { attributeStats, byProducts, priceRecords } from "./db.js";
 import {
   getAllRecords,
   getArrivalSummary,
@@ -42,51 +42,39 @@ function attrFiltersFromQuery(q) {
 }
 
 app.get("/api/health", async (_req, res) => {
-  const { rows } = await pool.query("select count(*) as n from price_records");
-  res.json({ ok: true, priceRecords: Number(rows[0].n) });
+  res.json({ ok: true, priceRecords: await (await priceRecords()).estimatedDocumentCount() });
+});
+
+// First and last report day in the database (the app's date range). Approved rep rates count too,
+// so the app opens on the newest day anyone reported.
+app.get("/api/dataset", async (_req, res) => {
+  const pr = await priceRecords();
+  const [first] = await pr.find({}, { projection: { record_date: 1 } }).sort({ record_date: 1 }).limit(1).toArray();
+  const [last] = await pr.find({}, { projection: { record_date: 1 } }).sort({ record_date: -1 }).limit(1).toArray();
+  res.json({ first: first?.record_date ?? null, last: last?.record_date ?? null });
 });
 
 // Top-level customer-facing divisions (the 468-entry catalog's grouping,
 // e.g. Wheat/Rice/Paddy/Fertilizer/Livestock/Kiryana) for the home screen.
-// First and last report day in the database (the app's date range).
-app.get("/api/dataset", async (_req, res) => {
-  const { rows } = await pool.query("select min(record_date) as first, max(record_date) as last from price_records");
-  res.json({ first: rows[0]?.first ?? null, last: rows[0]?.last ?? null });
-});
-
 app.get("/api/verticals", async (_req, res) => {
-  const { rows } = await pool.query(`
-    select division as name,
-           count(*) as by_product_count,
-           count(*) filter (where has_data) as by_product_with_data_count,
-           sum(record_count) as record_count
-    from by_products
-    group by division
-    order by division
-  `);
+  const rows = await (await byProducts()).aggregate([
+    { $group: { _id: "$division", by_product_count: { $sum: 1 }, by_product_with_data_count: { $sum: { $cond: ["$has_data", 1, 0] } }, record_count: { $sum: "$record_count" } } },
+    { $sort: { _id: 1 } },
+    { $project: { _id: 0, name: "$_id", by_product_count: 1, by_product_with_data_count: 1, record_count: 1 } },
+  ]).toArray();
   res.json(rows);
 });
+
+const CATALOG_FIELDS = ["division", "by_product", "product", "matched_by_product", "display_name", "icon_key", "record_count", "day_count", "small_sample", "has_data", "moisture_rule_band"];
+const catalogRow = (b) => ({ id: b._id, ...Object.fromEntries(CATALOG_FIELDS.map((f) => [f, b[f] ?? null])) });
 
 // By-products within a division, with data-availability flags. Includes
 // catalog entries with zero records this month (has_data: false) so the
 // frontend can render its existing "No Data Available" card state.
 app.get("/api/by-products", async (req, res) => {
   const { division } = req.query;
-  const params = [];
-  let where = "";
-  if (division) {
-    params.push(division);
-    where = "where division = $1";
-  }
-  const { rows } = await pool.query(
-    `select id, division, by_product, product, matched_by_product, display_name,
-            icon_key, record_count, day_count, small_sample, has_data, moisture_rule_band
-     from by_products
-     ${where}
-     order by id`,
-    params
-  );
-  res.json(rows);
+  const rows = await (await byProducts()).find(division ? { division: String(division) } : {}).sort({ _id: 1 }).toArray();
+  res.json(rows.map(catalogRow));
 });
 
 // One batch call returning every by-product card's stats for a division
@@ -136,16 +124,13 @@ app.get("/api/verticals/:division/card-stats-split", async (req, res) => {
 
 app.get("/api/by-products/:id", async (req, res) => {
   const id = Number(req.params.id);
-  const { rows } = await pool.query("select * from by_products where id = $1", [id]);
-  if (!rows[0]) return res.status(404).json({ error: "not_found" });
+  const b = await (await byProducts()).findOne({ _id: id });
+  if (!b) return res.status(404).json({ error: "not_found" });
 
-  const { rows: stats } = await pool.query(
-    "select attribute_name, filled_count, total_count, fill_rate, classification from by_product_attribute_stats where by_product_id = $1",
-    [id]
-  );
+  const stats = await (await attributeStats()).find({ by_product_id: id }, { projection: { _id: 0, attribute_name: 1, filled_count: 1, total_count: 1, fill_rate: 1, classification: 1 } }).sort({ _id: 1 }).toArray();
   const tuples = await getObservedAttributeTuples(id);
 
-  res.json({ ...rows[0], attributeStats: stats, observedAttributeTuples: tuples });
+  res.json({ ...catalogRow(b), attributeStats: stats, observedAttributeTuples: tuples });
 });
 
 app.get("/api/by-products/:id/summary", async (req, res) => {

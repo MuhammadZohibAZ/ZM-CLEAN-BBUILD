@@ -1,14 +1,16 @@
 # Zarai Mandi Market API
 
-A small SQLite-backed REST API that replaces the old build-time-bundled
+A small MongoDB-backed REST API that replaces the old build-time-bundled
 mock dataset (`app/src/data/realCommodityData.ts`) with live queries over
 the real commodity price export, implementing the aggregation rules in
 `../docs/Zarai_Mandi_Mandatory_Optional_Attributes_and_Card_Policy.pdf`.
 
 ## Setup
 
-The API runs on SQLite (`node:sqlite`, Node 22+), from `db/zarai_mandi.sqlite`.
-`db/etl_sqlite.py` builds that file from a commodity price export.
+The API reads MongoDB (`MONGODB_URI`, the same database as `../backend`: accounts, rep reports and the
+price history), so a rate the admin approves joins every card, trend and table at once. The queries are
+aggregation pipelines in `src/aggregate.js`. `db/etl_sqlite.py` builds `db/zarai_mandi.sqlite` from a commodity
+price export; `../backend/scripts/import-market.js` loads that file into MongoDB.
 
 ```bash
 # 1. One-off: Python with openpyxl
@@ -20,8 +22,12 @@ python3 data/prepare_year_prices.py
 cd api
 python3 db/etl_sqlite.py
 
-# 3. Run the API
+# 3. Load it into MongoDB (see ../backend/README.md for a local MongoDB: npm run db)
+cd ../backend && npm run import-market -- --replace && cd ../api
+
+# 4. Run the API
 npm install
+cp .env.example .env # MONGODB_URI=…
 npm start            # -> listening on :8090
 ```
 
@@ -33,9 +39,9 @@ The frontend (`../app`) talks to this via `VITE_MARKET_API_URL` (default
 
 ### Loading a new export (e.g. the 1-year data)
 
-1. Stop the API.
-2. `python3 db/etl_sqlite.py "../data/<new export>.xlsx"`
-3. Start the API.
+1. `python3 db/etl_sqlite.py "../data/<new export>.xlsx"`
+2. `cd ../backend && node scripts/import-market.js --replace` (imported records are replaced; rates
+   approved from rep reports stay). The API keeps running.
 
 The loader:
 
@@ -51,9 +57,8 @@ The loader:
 - builds into `zarai_mandi.sqlite.building` and swaps it in only after a
   successful load, so a failed load never leaves the API without data.
 
-`--out other.sqlite` builds somewhere else; `SQLITE_PATH=other.sqlite npm start`
-runs the API against it (handy for trying a new export on a second port with
-`PORT=8091`).
+`--out other.sqlite` builds somewhere else; `MARKET_DB=other.sqlite node scripts/import-market.js` (in
+`../backend`, with `MONGODB_URI` pointing at a spare database) loads it for a try on a second port.
 
 Everything date-related in the API is derived from the data (latest day =
 `max(record_date)`, date range = min/max date), so a longer export needs no
@@ -153,10 +158,7 @@ optional query params on the per-by-product endpoints.
 
 ## Performance
 
-The whole dataset is 40,959 rows -- trivial for SQLite. With the
-indexes `db/etl_sqlite.py` creates, every endpoint above responds in single-digit
-to low-tens of milliseconds locally (measured: card-stats batch for a
-10-entry division ~60ms including 4 queries per card; single-by-product
-summary/records/trend ~20-30ms). The frontend additionally caches GET
-responses client-side for the session (`app/src/lib/api.ts`), so revisiting
-a screen within the same session is instant with zero network round trip.
+404,493 price records. With the indexes in `../backend/src/models.js` (product + by-product + date, and
+by rate type), endpoints answer in tens to a few hundred milliseconds locally (a division's card batch ~0.3 s,
+a by-product summary ~0.4 s). The frontend caches GET responses for a minute (`app/src/lib/api.ts`), so going
+back to a screen is instant and a newly approved rate still appears within the minute.

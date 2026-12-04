@@ -1,30 +1,35 @@
 # Zarai Mandi backend
 
-Accounts, rep work and billing for the customer app and the P4 rep app. Node 22+, Express, PostgreSQL
-(`pg`). The price-history screens stay on `../api`.
+Accounts, rep work and billing for the customer app and the P4 rep app. Node 22+, Express, MongoDB
+(Mongoose; schemas in `src/models.js`). The price-history screens are served by `../api`, from the same database.
 
 ```bash
 npm install
-copy .env.example .env   # then put your Postgres password in DATABASE_URL
-npm run seed     # creates the database if missing, the tables, and commodities + mandis from ../api/db/zarai_mandi.sqlite (safe to re-run)
+npm run db       # a local MongoDB (one-member replica set, data in .mongo-data); prints MONGODB_URI. Or use Atlas.
+copy .env.example .env   # MONGODB_URI=… (the URL printed above, or your Atlas mongodb+srv:// URL)
+npm run seed     # indexes, settings, commodities + mandis from db/seed-data.json (safe to re-run)
+npm run import-market   # the price history (404,493 records, ~30 s) from ../api/db/zarai_mandi.sqlite
 npm run dev      # http://localhost:8091
-npm test         # every route, on a throwaway database (zm_test_*, dropped afterwards)
+npm test         # every route, on a throwaway in-memory MongoDB replica set
 ```
 
-The Postgres user in `DATABASE_URL` needs permission to create databases (for `seed` and `npm test`).
-Hosted Postgres (Neon, Supabase, Vercel Postgres) works the same: set its URL as `DATABASE_URL`.
+MongoDB Atlas works the same: set its `mongodb+srv://` URL as `MONGODB_URI` (the database name comes from the URL
+path, or `MONGODB_DB`, default `zarai_mandi`). Approvals and payments run as transactions, which need a replica set
+(Atlas always is one; `npm run db` starts one locally).
 
 The app (`../app`, `src/lib/backend.ts`) uses this backend when it is running (`VITE_BACKEND_URL`, default
 http://localhost:8091): sign-in codes, sign-up (customer and rep, CNIC photos), Become a Representative,
 product trials and log out. When it isn't running, the app keeps working on the phone as before.
 In sandbox (not `NODE_ENV=production`) the sign-in screen shows the test code.
 
-Settings (`.env` or environment): `DATABASE_URL` (required), `DB_POOL` (10), `PORT` (8091), `UPLOADS_DIR` (../uploads),
+Settings (`.env` or environment): `MONGODB_URI` (required), `DB_POOL` (30), `PORT` (8091), `UPLOADS_DIR` (../uploads),
 `CORS_ORIGIN`, `GOOGLE_CLIENT_ID`, `REMINDER_HOUR` (11, Pakistan time), `NODE_ENV=production`
 (stops returning sign-in codes in responses and turns off the test wallet).
 
-Schema: `db/schema.sql`. The team approves reps, gives stations, checks reports, receipts and videos in the admin panel (below);
-payouts are still marked by editing `rep_payouts`. Triggers then publish/hide rates, start subscriptions and notify the user.
+Collections: `src/models.js`. The team approves reps, gives stations, checks reports, receipts, videos and payouts in the
+admin panel (below). `src/events.js` then publishes/hides rates, starts subscriptions and notifies the user (what the
+Postgres triggers did before). Ids are numbers from the `counters` collection, as they were; expired sessions, sign-in
+codes and sign-up links are removed by TTL indexes.
 
 Rep rules: each sent item needs a rate type; a sent report can be corrected only on its own day; days in
 `mandi_closed_days` count as closed, not missed; the wallet can be added after sign-up and locks once the rep is approved; the daily
@@ -41,28 +46,38 @@ Signed-in calls send `Authorization: Bearer <token>`.
 
 ## One database: accounts, reps and the price history
 
-Everything lives in one Postgres database (Supabase in production):
-- `db/schema.sql` — accounts, reps, reports, subscriptions (this backend)
-- `db/market.sql` — the price history the customer app shows (`price_records`, `by_products`, …), used by the
-  market API (`../api`) when it has `DATABASE_URL`/`POSTGRES_URL`; without one it reads its SQLite file as before
-- `db/admin.sql` — the admin panel and the approval flow (`updates`, `app_settings`, `admin_log`, `admin_credentials`)
-
-All three run on every start (safe to re-run). Load the price history once into a database (404,493 records, ~1 min):
+Everything lives in one MongoDB (Atlas in production): accounts, reps, reports and subscriptions; the price history the
+customer app shows (`price_records`, `by_products`, …), read by the market API (`../api`); and the admin panel and
+approval flow (`updates`, `app_settings`, `admin_log`, `admin_credentials`). Indexes and default settings are made on
+every start (safe to re-run).
 
 ```bash
-DATABASE_URL=postgresql://… node scripts/import-market.js            # catalogue + every price record, links commodities
-DATABASE_URL=postgresql://… node scripts/import-market.js --replace  # after a new sheet import: imported rows replaced, rep/admin rows kept
-DATABASE_URL=postgresql://… node scripts/make-admin.js you@example.com 'a long password' "Your Name"
+MONGODB_URI=mongodb+srv://… node scripts/import-market.js            # catalogue + every price record, links commodities
+MONGODB_URI=mongodb+srv://… node scripts/import-market.js --replace  # after a new sheet import: imported records replaced, rep/admin records kept
+MONGODB_URI=mongodb+srv://… node scripts/make-admin.js you@example.com 'a long password' "Your Name"
+```
+
+### Moving from Postgres (Supabase)
+
+`scripts/migrate-from-postgres.js` copies every table into MongoDB with the same ids (payment_items go inside their
+payment), sets the id counters after them, and compares every table's row count with its collection's count. Postgres
+is only read. `db/*.sql` is the old schema, kept as the record of what was copied.
+
+```bash
+POSTGRES_URL=postgresql://… MONGODB_URI=mongodb+srv://… node scripts/migrate-from-postgres.js            # into an empty MongoDB
+POSTGRES_URL=postgresql://… MONGODB_URI=mongodb+srv://… node scripts/migrate-from-postgres.js --replace  # empties MongoDB first
 ```
 
 ### Rep rate → admin → customers
 
 1. A rep sends rates (`PUT /rep/submissions`). They are **not** published: the report waits in the admin panel.
 2. The admin approves it (`PATCH /admin/submissions/:id {status:"accepted"}`, prices can be corrected first).
-   The trigger in `db/admin.sql` then, for each rate: adds a `price_records` row (`source='rep'`) — so the
+   `setSubmissionStatus` (`src/events.js`) then, for each rate: adds a `price_records` document (`source:"rep"`) — so the
    customer app's cards, mandi tables and trend charts include it — posts a "New rate" update for both apps
    (`GET /updates`), notifies customers who follow / subscribe to / trial that product, and tells the rep "Report accepted".
-3. Sending back (`rejected`) or taking down (`DELETE /admin/rates/:id`) takes the rows out of the customer views again.
+   Customers on the free trial and paying customers see it alike (cards, trends, `GET /rates/history`, `GET /rates/feed`).
+3. Sending back (`rejected`) or taking down (`DELETE /admin/rates/:id`) takes the records and their "New rate" update
+   out of the customer views again.
    Rates are never added from the panel: only the rep app's product forms send them.
 
 ### Admin panel
@@ -80,26 +95,26 @@ Admin routes: `POST /admin/login` · `GET /admin/summary` · `GET /admin/submiss
 `PATCH /admin/submissions/:id` · `POST /admin/submissions/bulk` · `GET /admin/rates` · `DELETE /admin/rates/:rateId` ·
 `GET /admin/reps` · `PATCH /admin/reps/:id` · `POST /admin/reps/:id/stations` · `DELETE /admin/stations/:id` ·
 `GET/PATCH /admin/station-requests` · `GET/POST/PATCH /admin/updates` · `GET/PATCH /admin/videos` · `GET/PUT /admin/settings` ·
-`GET/PATCH /admin/payments` · `GET/PATCH /admin/feedback` · `GET/PATCH /admin/users` · `GET /admin/log`.
+`GET/PATCH /admin/payments` · `GET/PUT /admin/payouts` · `GET/PATCH /admin/feedback` · `GET/PATCH /admin/users` · `GET /admin/log`.
 Public: `GET /updates?audience=customer|rep&after=` · `GET /config`.
 
-## Deploy on Vercel (app project + Supabase)
+## Deploy on Vercel (app project + MongoDB Atlas)
 
 The app project (`zarai-mandi/app`, Vercel project zmcustomerface_alpha) serves this backend itself at `/api`
-(`app/api/index.js`), on the Supabase database connected to that project. The backend reads `DATABASE_URL`, or
-`POSTGRES_URL` that the Supabase integration adds, and uses SSL for hosted databases. On its first start it creates
-the tables and fills an empty database with the commodities and mandis from `db/seed-data.json`
-(made by `node scripts/export-seed.js` from `../api/db/zarai_mandi.sqlite`).
+(`app/api/index.js`), on the MongoDB in `MONGODB_URI`. On its first start it makes the indexes and fills an empty
+database with the commodities and mandis from `db/seed-data.json` (made by `node scripts/export-seed.js` from
+`../api/db/zarai_mandi.sqlite`).
 
 Environment variables on the app project:
+- `MONGODB_URI` (the Atlas `mongodb+srv://` URL; in Atlas, allow Vercel's addresses under Network Access)
 - `VITE_BACKEND_URL=/api` (the app calls the backend; without it the app keeps working on the phone only)
 - `SANDBOX=1` (sign-in codes shown on screen, test payments; until SMS and wallets are connected)
 - `DEMO_AUTO_APPROVE=1` (testing only: a new rep is approved with their own city as a station, so their rates publish at once)
 - `CRON_SECRET` (any long text; `/api/cron/jobs` runs the daily reminders and renewals)
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (the first admin for `/admin`)
 
-The market API project (zarai-mandi-api) needs the same database's URL as `DATABASE_URL`, so approved rates show in the
-customer views; run `scripts/import-market.js` against that database once first.
+The market API project (zarai-mandi-api) needs the same `MONGODB_URI`, so approved rates show in the customer views;
+run `scripts/import-market.js` (or the migration above) against that database once first.
 
 Rates a rep sends from `/rep.html` then show on the customer rates screen under “Live from mandi representatives”.
 The backend can also run as its own Vercel project (Root Directory `zarai-mandi/backend`, `api/index.js` + `vercel.json`).

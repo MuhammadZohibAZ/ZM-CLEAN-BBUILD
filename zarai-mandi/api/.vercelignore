@@ -1,8 +1,8 @@
-# Upload only what the API function needs: code + the live database.
+# Upload only what the API function needs: the code and specialAttributes.json (the data is in MongoDB).
 node_modules
 db/*.py
 db/*.csv
 db/*.sqlite-shm
 db/*.sqlite-wal
-db/*backup*.sqlite
+db/*.sqlite
 .env*

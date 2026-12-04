@@ -1,10 +1,11 @@
+// A new local database: indexes, settings, and every commodity and mandi from the market file
+// (../api/db/zarai_mandi.sqlite). Safe to re-run: what is there already is kept.
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ensureDatabase, init, pool, run, tx } from "../src/db.js";
+import { M, close, init, insert, tx } from "../src/db.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-await ensureDatabase().catch((e) => console.warn("database not created (hosted Postgres already has one):", e.message));
 await init();
 
 const market = new DatabaseSync(process.env.MARKET_DB || path.resolve(here, "../../api/db/zarai_mandi.sqlite"), { readOnly: true });
@@ -17,19 +18,17 @@ market.close();
 const counts = await tx(async () => {
   let commodities = 0, locations = 0;
   for (const x of products) {
-    const added = await run(
-      "INSERT INTO commodities (key,name,category,icon) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
-      x.normalized_key ?? null, x.display_name || x.by_product, x.division, x.icon_key ?? null);
-    commodities += added.changes;
+    const name = x.display_name || x.by_product;
+    if (await M.Commodity.exists({ $or: [{ name }, ...(x.normalized_key ? [{ key: x.normalized_key }] : [])] })) continue;
+    await insert(M.Commodity, { key: x.normalized_key ?? null, name, category: x.division, icon: x.icon_key ?? null });
+    commodities++;
   }
   for (const x of places) {
-    const added = await run(
-      `INSERT INTO locations (name,district,province,kind) SELECT $1::text,$2::text,$3::text,'mandi'
-       WHERE NOT EXISTS (SELECT 1 FROM locations WHERE name=$1 AND COALESCE(district,'')=COALESCE($2,''))`,
-      x.station, x.district ?? null, x.province ?? null);
-    locations += added.changes;
+    if (await M.Location.exists({ name: x.station, district: x.district ?? null })) continue;
+    await insert(M.Location, { name: x.station, district: x.district ?? null, province: x.province ?? null, kind: "mandi" });
+    locations++;
   }
   return { commodities, locations };
 });
 console.log("added", counts);
-await pool.end();
+await close();

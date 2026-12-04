@@ -1,18 +1,22 @@
 // The admin panel's routes (/admin/*, app/admin.html). One place to run both apps:
 // rep reports in for approval, rates out to customers, reps and stations, announcements,
-// videos, payments, feedback and the settings both apps read (GET /config).
+// videos, payments, payouts, feedback and the settings both apps read (GET /config).
 // Every route except /login needs an admin session (users.role = 'admin').
 import { Router } from "express";
 import crypto from "node:crypto";
-import { all, one, run, tx } from "../db.js";
-import { auth, emailOk, fail, h, id, need, newSession } from "../http.js";
+import { M, byId, insert, out, outAll, tx } from "../db.js";
+import { auth, contains, emailOk, fail, h, id, need, newSession, pkDayStart, today } from "../http.js";
 import { forgetSettings } from "../settings.js";
+import {
+  acceptNewRates, notify, onDirectPaymentChecked, onPayoutStatus, onRepApproved, onStationReply,
+  publishRateRecord, setSubmissionStatus, unpublishRates,
+} from "../events.js";
 
 const r = Router();
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
 // Passwords: scrypt, in admin_credentials. The first admin can come from ADMIN_EMAIL + ADMIN_PASSWORD
-// (environment), so a fresh hosted database can be run without editing rows.
+// (environment), so a fresh hosted database can be run without editing documents.
 const hash = (pw, salt = crypto.randomBytes(16).toString("hex")) => `${salt}:${crypto.scryptSync(String(pw), salt, 32).toString("hex")}`;
 const matches = (pw, stored) => {
   const [salt, h0] = String(stored).split(":");
@@ -24,24 +28,28 @@ export async function makeAdmin(email, password, name = "Admin") {
   const e = emailOk(email);
   if (String(password).length < 8) fail(400, "password must be at least 8 characters");
   return tx(async () => {
-    let u = await one("SELECT * FROM users WHERE email=$1", e);
-    if (!u) u = await one("INSERT INTO users (role,name,email,lang) VALUES ('admin',$1,$2,'en') RETURNING *", name, e);
-    else if (u.role !== "admin") u = await one("UPDATE users SET role='admin' WHERE id=$1 RETURNING *", u.id);
-    await run(`INSERT INTO admin_credentials (user_id,password_hash) VALUES ($1,$2)
-               ON CONFLICT (user_id) DO UPDATE SET password_hash=EXCLUDED.password_hash`, u.id, hash(password));
-    return u;
+    let u = await M.User.findOne({ email: e }).lean();
+    if (!u) u = await insert(M.User, { role: "admin", name, email: e, lang: "en" });
+    else if (u.role !== "admin") await M.User.updateOne({ _id: u._id }, { $set: { role: "admin" } });
+    await M.AdminCredential.updateOne({ user_id: u._id }, { $set: { password_hash: hash(password) } }, { upsert: true });
+    return out(await M.User.findById(u._id).lean());
   });
+}
+
+async function adminWithPassword(email) {
+  const u = await M.User.findOne({ email, role: "admin", status: "active" }).lean();
+  const c = u && (await M.AdminCredential.findOne({ user_id: u._id }).lean());
+  return c ? { ...out(u), password_hash: c.password_hash } : null;
 }
 
 r.post("/login", h(async (req, res) => {
   const email = emailOk(need(req.body.email, "email"));
   const password = String(need(req.body.password, "password"));
-  let row = await one(`SELECT u.*, c.password_hash FROM users u JOIN admin_credentials c ON c.user_id=u.id
-                       WHERE u.email=$1 AND u.role='admin' AND u.status='active'`, email);
+  let row = await adminWithPassword(email);
   if (!row && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD
       && email === process.env.ADMIN_EMAIL.trim().toLowerCase() && password === process.env.ADMIN_PASSWORD) {
     await makeAdmin(email, password);
-    row = await one("SELECT u.*, c.password_hash FROM users u JOIN admin_credentials c ON c.user_id=u.id WHERE u.email=$1", email);
+    row = await adminWithPassword(email);
   }
   if (!row || !matches(password, row.password_hash)) fail(401, "wrong email or password");
   const { password_hash: _drop, ...user } = row;
@@ -51,81 +59,120 @@ r.post("/login", h(async (req, res) => {
 r.use(auth());
 r.use((req, res, next) => (req.user.role === "admin" ? next() : res.status(403).json({ error: "admins only" })));
 
-const log = (req, action, target, detail = {}) =>
-  run("INSERT INTO admin_log (admin_id,action,target,detail) VALUES ($1,$2,$3,$4)", req.user.id, action, target, JSON.stringify(detail));
+const log = (req, action, target, detail = {}) => insert(M.AdminLog, { admin_id: req.user.id, action, target, detail });
 
 r.get("/me", h(async (req, res) => res.json({ id: req.user.id, name: req.user.name, email: req.user.email })));
 
+const PENDING = ["sent", "waiting", "ops"];
+/** Reports waiting for the admin: not reviewed yet, or accepted with rates the rep added later that day. */
+const pendingFilter = async () => ({
+  $or: [{ status: { $in: PENDING } }, { status: "accepted", _id: { $in: await M.Rate.distinct("submission_id", { published: false }) } }],
+});
+
 // ── Dashboard ────────────────────────────────────────────────────────────────
 r.get("/summary", h(async (_req, res) => {
-  const n = async (sql, ...p) => Number((await one(sql, ...p)).n);
+  const pendingIds = await M.RateSubmission.distinct("_id", await pendingFilter());
+  const acceptedIds = await M.RateSubmission.distinct("_id", { _id: { $in: pendingIds }, status: "accepted" });
+  const latest = await M.PriceRecord.findOne({}, { record_date: 1 }).sort({ record_date: -1 }).lean();
   res.json({
-    pending_reports: await n("SELECT COUNT(*) n FROM rate_submissions s WHERE (s.status IN ('sent','waiting','ops') OR (s.status='accepted' AND EXISTS (SELECT 1 FROM rates x WHERE x.submission_id=s.id AND NOT x.published)))"),
-    pending_rates: await n("SELECT COUNT(*) n FROM rates r JOIN rate_submissions s ON s.id=r.submission_id WHERE s.status IN ('sent','waiting','ops') OR (s.status='accepted' AND NOT r.published)"),
-    pending_reps: await n("SELECT COUNT(*) n FROM rep_profiles WHERE status='pending'"),
-    station_requests: await n("SELECT COUNT(*) n FROM station_requests WHERE status='pending'"),
-    videos_to_review: await n("SELECT COUNT(*) n FROM rep_videos WHERE status='uploaded'"),
-    payments_to_check: await n("SELECT COUNT(*) n FROM payments WHERE status='review'"),
-    new_feedback: await n("SELECT COUNT(*) n FROM feedback WHERE status='new'"),
-    customers: await n("SELECT COUNT(*) n FROM users WHERE role='customer' AND status<>'deleted'"),
-    reps: await n("SELECT COUNT(*) n FROM rep_profiles WHERE status='active'"),
-    approved_today: await n("SELECT COUNT(*) n FROM price_records WHERE source IN ('rep','admin') AND (created_at AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date"),
-    price_records: await n("SELECT COUNT(*) n FROM price_records"),
-    latest_day: (await one("SELECT MAX(record_date) d FROM price_records")).d,
+    pending_reports: pendingIds.length,
+    pending_rates: await M.Rate.countDocuments({ $or: [
+      { submission_id: { $in: pendingIds.filter((x) => !acceptedIds.includes(x)) } },
+      { submission_id: { $in: acceptedIds }, published: false },
+    ] }),
+    pending_reps: await M.RepProfile.countDocuments({ status: "pending" }),
+    station_requests: await M.StationRequest.countDocuments({ status: "pending" }),
+    videos_to_review: await M.RepVideo.countDocuments({ status: "uploaded" }),
+    payments_to_check: await M.Payment.countDocuments({ status: "review" }),
+    new_feedback: await M.Feedback.countDocuments({ status: "new" }),
+    customers: await M.User.countDocuments({ role: "customer", status: { $ne: "deleted" } }),
+    reps: await M.RepProfile.countDocuments({ status: "active" }),
+    approved_today: await M.PriceRecord.countDocuments({ source: { $in: ["rep", "admin"] }, created_at: { $gte: pkDayStart(today()) } }),
+    price_records: await M.PriceRecord.estimatedDocumentCount(),
+    latest_day: latest?.record_date ?? null,
   });
 }));
 
 // ── Rep reports → approval ───────────────────────────────────────────────────
-const SUBMISSION = `
-  SELECT s.*, a.category, a.location_id, l.name location, l.district, l.province, u.id rep_id, u.name rep_name, u.phone rep_phone, p.code rep_code,
-         COALESCE((SELECT json_agg(json_build_object('id', r.id, 'commodity_id', r.commodity_id, 'commodity', c.name, 'commodity_ur', c.name_ur,
-                     'category', c.category, 'in_catalogue', c.by_product_id IS NOT NULL, 'price_min', r.price_min, 'price_max', r.price_max, 'rate_type', r.rate_type,
-                     'attributes', r.attributes, 'published', r.published,
-                     'last', (SELECT json_build_object('min', pr.minimum, 'max', pr.maximum, 'date', pr.record_date)
-                              FROM by_products b JOIN price_records pr ON pr.product=COALESCE(b.product,b.division)
-                                AND pr.by_product=COALESCE(b.matched_by_product,b.by_product) AND pr.station=l.name AND pr.rate_id IS DISTINCT FROM r.id
-                              WHERE b.id=c.by_product_id ORDER BY pr.record_date DESC, pr.id DESC LIMIT 1))
-                   ORDER BY c.name) FROM rates r JOIN commodities c ON c.id=r.commodity_id WHERE r.submission_id=s.id), '[]') items
-  FROM rate_submissions s JOIN rep_assignments a ON a.id=s.assignment_id JOIN locations l ON l.id=a.location_id
-  JOIN users u ON u.id=a.rep_id LEFT JOIN rep_profiles p ON p.user_id=u.id`;
+/** Reports as the Approvals page shows them: station, rep, and each rate with the last price on record there. */
+async function submissionRows(subs) {
+  if (!subs.length) return [];
+  const as = await byId(M.RepAssignment, subs.map((s) => s.assignment_id));
+  const ls = await byId(M.Location, [...as.values()].map((a) => a.location_id));
+  const us = await byId(M.User, [...as.values()].map((a) => a.rep_id), { name: 1, phone: 1 });
+  const codes = new Map((await M.RepProfile.find({ user_id: { $in: [...us.keys()] } }, { user_id: 1, code: 1 }).lean()).map((p) => [p.user_id, p.code]));
+  const rates = await M.Rate.find({ submission_id: { $in: subs.map((s) => s._id) } }).lean();
+  const cs = await byId(M.Commodity, rates.map((x) => x.commodity_id));
+  const bps = await byId(M.ByProduct, [...cs.values()].map((c) => c.by_product_id));
+  return Promise.all(subs.map(async (s) => {
+    const a = as.get(s.assignment_id) ?? {}, l = ls.get(a.location_id) ?? {}, u = us.get(a.rep_id) ?? {};
+    const items = await Promise.all(rates.filter((x) => x.submission_id === s._id).map(async (x) => {
+      const c = cs.get(x.commodity_id) ?? {}, b = bps.get(c.by_product_id);
+      const last = b && l.name ? await M.PriceRecord.findOne({
+        product: b.product ?? b.division, by_product: b.matched_by_product ?? b.by_product, station: l.name, rate_id: { $ne: x._id },
+      }, { minimum: 1, maximum: 1, record_date: 1 }).sort({ record_date: -1, _id: -1 }).lean() : null;
+      return {
+        id: x._id, commodity_id: x.commodity_id, commodity: c.name ?? null, commodity_ur: c.name_ur ?? null, category: c.category ?? null,
+        in_catalogue: c.by_product_id != null,
+        price_min: x.price_min, price_max: x.price_max, rate_type: x.rate_type, attributes: x.attributes, published: x.published,
+        last: last ? { min: last.minimum, max: last.maximum, date: last.record_date } : null,
+      };
+    }));
+    items.sort((p, q) => String(p.commodity).localeCompare(String(q.commodity)));
+    return {
+      ...out(s), category: a.category ?? null, location_id: a.location_id ?? null, location: l.name ?? null, district: l.district ?? null, province: l.province ?? null,
+      rep_id: a.rep_id ?? null, rep_name: u.name ?? null, rep_phone: u.phone ?? null, rep_code: codes.get(a.rep_id) ?? null, items,
+    };
+  }));
+}
 
 r.get("/submissions", h(async (req, res) => {
   const status = String(req.query.status || "pending");
   // pending: not reviewed yet, or accepted with rates the rep added later that day
-  const where = status === "pending" ? "(s.status IN ('sent','waiting','ops') OR (s.status='accepted' AND EXISTS (SELECT 1 FROM rates x WHERE x.submission_id=s.id AND NOT x.published)))" : status === "all" ? "s.status <> 'draft'" : "s.status = $3";
-  res.json(await all(
-    `${SUBMISSION} WHERE ${where} AND ($1::date IS NULL OR s.report_date=$1) AND ($2::int IS NULL OR u.id=$2)
-     ORDER BY s.submitted_at DESC NULLS LAST, s.id DESC LIMIT 200`,
-    req.query.date || null, req.query.rep_id ? id(req.query.rep_id) : null, ...(status === "pending" || status === "all" ? [] : [status])));
+  const filter = status === "pending" ? await pendingFilter() : { status: status === "all" ? { $ne: "draft" } : status };
+  if (req.query.date) filter.report_date = String(req.query.date);
+  if (req.query.rep_id) filter.assignment_id = { $in: await M.RepAssignment.distinct("_id", { rep_id: id(req.query.rep_id) }) };
+  const subs = await M.RateSubmission.find(filter).sort({ submitted_at: -1, _id: -1 }).limit(200).lean();
+  res.json(await submissionRows(subs));
 }));
 
 /** Approve / reject / hold a report. Prices can be corrected first (items: [{id, price_min, price_max, rate_type}]). */
 async function review(req, sid, b) {
   const status = need(b.status, "status");
   if (!["accepted", "rejected", "waiting", "sent"].includes(status)) fail(400, "status must be accepted, rejected or waiting");
-  const s = await one("SELECT * FROM rate_submissions WHERE id=$1", sid);
+  const s = await M.RateSubmission.findById(sid).lean();
   if (!s || s.status === "draft") fail(404, "no such report");
-  await tx(async () => {
-    for (const it of Array.isArray(b.items) ? b.items : []) {
+  const edits = Array.isArray(b.items) ? b.items : [];
+  const missing = await tx(async () => {
+    for (const it of edits) {
       const min = it.price_min ?? null, max = it.price_max ?? null;
       if (min != null && max != null && Number(min) > Number(max)) fail(400, "Maximum is lower than Minimum");
       const avg = min != null && max != null ? (Number(min) + Number(max)) / 2 : min ?? max;
-      await run("UPDATE rates SET price_min=$1, price_max=$2, price_avg=$3, rate_type=COALESCE($4, rate_type) WHERE id=$5 AND submission_id=$6",
-        min, max, avg, it.rate_type ?? null, id(it.id), sid);
+      await M.Rate.updateOne({ _id: id(it.id), submission_id: sid }, {
+        $set: { price_min: min == null ? null : Number(min), price_max: max == null ? null : Number(max), price_avg: avg == null ? null : Number(avg), ...(it.rate_type && { rate_type: it.rate_type }) },
+      });
     }
-    // re-accepting after an edit: take the old rows out first, so the trigger writes the new prices
-    if (s.status === "accepted" && status === "accepted" && b.items?.length) await run("UPDATE rate_submissions SET status='waiting' WHERE id=$1", sid);
-    await run("UPDATE rate_submissions SET status=$1, review_note=$2, updated_at=now() WHERE id=$3", status, b.review_note ?? null, sid);
-    // accepting an accepted report again publishes the rates the rep added after it (the others are live already)
-    if (s.status === "accepted" && status === "accepted" && !b.items?.length) await one("SELECT accept_new_rates($1) n", sid);
+    // an accepted report accepted again: corrected prices replace its rows in the customer views, and rates the
+    // rep added after it was accepted (a later form that day) are published now; the others stay live
+    if (s.status === "accepted" && status === "accepted") {
+      const left = [];
+      if (edits.length) for (const rid of await M.Rate.distinct("_id", { submission_id: sid, published: true })) if (!(await publishRateRecord(rid, "rep"))) left.push({ rate_id: rid });
+      left.push(...(await acceptNewRates(sid)).missing);
+      await M.RateSubmission.updateOne({ _id: sid }, { $set: { review_note: b.review_note ?? null, updated_at: new Date() } });
+      return left;
+    }
+    return setSubmissionStatus(sid, status, b.review_note ?? null);
   });
-  await log(req, `report ${status}`, `submission ${sid}`, { note: b.review_note ?? null, edited: (b.items ?? []).length });
+  await log(req, `report ${status}`, `submission ${sid}`, { note: b.review_note ?? null, edited: edits.length, ...(missing.length && { not_on_cards: missing }) });
+  return missing;
 }
 
 r.patch("/submissions/:id", h(async (req, res) => {
   const sid = id(req.params.id);
-  await review(req, sid, req.body);
-  res.json(await one(`${SUBMISSION} WHERE s.id=$1`, sid));
+  const missing = await review(req, sid, req.body);
+  const [row] = await submissionRows([await M.RateSubmission.findById(sid).lean()]);
+  // rates whose product is not in the catalogue can't show on the customer cards (the live feed still shows them)
+  res.json({ ...row, ...(missing.length && { not_on_cards: missing }) });
 }));
 
 r.post("/submissions/bulk", h(async (req, res) => {
@@ -140,39 +187,65 @@ r.post("/submissions/bulk", h(async (req, res) => {
 // reach customers when the admin accepts the report. The admin can see them here and take one down.
 /** Rates that reached customers from reps (newest first). */
 r.get("/rates", h(async (req, res) => {
-  res.json(await all(
-    `SELECT pr.id record_id, pr.rate_id, pr.source, pr.record_date, pr.price_type, pr.product, pr.by_product, pr.station, pr.district, pr.province,
-            pr.minimum, pr.maximum, pr.created_at, s.id submission_id, u.name rep_name
-     FROM price_records pr LEFT JOIN rates r ON r.id=pr.rate_id LEFT JOIN rate_submissions s ON s.id=r.submission_id
-     LEFT JOIN rep_assignments a ON a.id=s.assignment_id LEFT JOIN users u ON u.id=a.rep_id
-     WHERE pr.source IN ('rep','admin') AND ($1::text IS NULL OR pr.source=$1)
-     ORDER BY pr.created_at DESC, pr.id DESC LIMIT 200`, req.query.source || null));
+  const source = req.query.source ? String(req.query.source) : null;
+  const recs = await M.PriceRecord.find({ source: source ? source : { $in: ["rep", "admin"] } }).sort({ created_at: -1, _id: -1 }).limit(200).lean();
+  const rates = await byId(M.Rate, recs.map((p) => p.rate_id), { submission_id: 1 });
+  const subs = await byId(M.RateSubmission, [...rates.values()].map((x) => x.submission_id), { assignment_id: 1 });
+  const as = await byId(M.RepAssignment, [...subs.values()].map((s) => s.assignment_id), { rep_id: 1 });
+  const us = await byId(M.User, [...as.values()].map((a) => a.rep_id), { name: 1 });
+  res.json(recs.map((p) => {
+    const sid = rates.get(p.rate_id)?.submission_id ?? null;
+    const a = as.get(subs.get(sid)?.assignment_id);
+    return {
+      record_id: p._id, rate_id: p.rate_id ?? null, source: p.source, record_date: p.record_date, price_type: p.price_type ?? null,
+      product: p.product, by_product: p.by_product, station: p.station ?? null, district: p.district ?? null, province: p.province ?? null,
+      minimum: p.minimum, maximum: p.maximum, created_at: p.created_at, submission_id: sid, rep_name: us.get(a?.rep_id)?.name ?? null,
+    };
+  }));
 }));
 
 r.delete("/rates/:rateId", h(async (req, res) => {
   const rid = id(req.params.rateId);
-  const rate = await one("SELECT * FROM rates WHERE id=$1", rid);
+  const rate = await M.Rate.findById(rid).lean();
   if (!rate) fail(404, "no such rate");
-  if (rate.submission_id) {
-    // a rep's rate: the whole report goes back to "waiting"
-    await run("UPDATE rate_submissions SET status='waiting', review_note=$1 WHERE id=$2", req.body?.reason ?? "Taken down by the team", rate.submission_id);
-  } else {
-    await run("DELETE FROM rates WHERE id=$1", rid); // price_records row goes with it
-  }
+  await tx(async () => {
+    if (rate.submission_id) {
+      // a rep's rate: the whole report goes back to "waiting" (its rows leave the customer views, its updates are hidden)
+      await setSubmissionStatus(rate.submission_id, "waiting", req.body?.reason ?? "Taken down by the team");
+    } else {
+      await unpublishRates([rid]);
+      await M.Rate.deleteOne({ _id: rid });
+    }
+  });
   await log(req, "rate taken down", `rate ${rid}`);
   res.json({ ok: true });
 }));
 
 // ── Reps and stations ────────────────────────────────────────────────────────
 r.get("/reps", h(async (req, res) => {
-  res.json(await all(
-    `SELECT u.id, u.name, u.phone, u.email, u.created_at, l.name city, l.district, l.province, p.*,
-            COALESCE((SELECT json_agg(json_build_object('id', a.id, 'location_id', a.location_id, 'location', l2.name, 'category', a.category,
-                        'pay_full', a.pay_full, 'pay_partial', a.pay_partial, 'active', a.active) ORDER BY l2.name)
-                      FROM rep_assignments a JOIN locations l2 ON l2.id=a.location_id WHERE a.rep_id=u.id), '[]') stations,
-            (SELECT COUNT(*) FROM rate_submissions s JOIN rep_assignments a ON a.id=s.assignment_id WHERE a.rep_id=u.id AND s.status<>'draft') reports
-     FROM users u JOIN rep_profiles p ON p.user_id=u.id LEFT JOIN locations l ON l.id=u.location_id
-     WHERE ($1::text IS NULL OR p.status=$1) ORDER BY (p.status='pending') DESC, u.created_at DESC LIMIT 300`, req.query.status || null));
+  const profiles = await M.RepProfile.find(req.query.status ? { status: String(req.query.status) } : {}).lean();
+  const us = await byId(M.User, profiles.map((p) => p.user_id));
+  const ls = await byId(M.Location, [...us.values()].map((u) => u.location_id));
+  const as = await M.RepAssignment.find({ rep_id: { $in: profiles.map((p) => p.user_id) } }).lean();
+  const als = await byId(M.Location, as.map((a) => a.location_id), { name: 1 });
+  const reports = new Map((await M.RateSubmission.aggregate([
+    { $match: { assignment_id: { $in: as.map((a) => a._id) }, status: { $ne: "draft" } } },
+    { $group: { _id: "$assignment_id", n: { $sum: 1 } } },
+  ])).map((x) => [x._id, x.n]));
+  const rows = profiles.filter((p) => us.has(p.user_id)).map((p) => {
+    const u = us.get(p.user_id), l = ls.get(u.location_id) ?? {};
+    const mine = as.filter((a) => a.rep_id === p.user_id);
+    const { _id, ...profile } = p;
+    return {
+      id: u._id, name: u.name, phone: u.phone, email: u.email, created_at: u.created_at, city: l.name ?? null, district: l.district ?? null, province: l.province ?? null,
+      ...profile,
+      stations: mine.map((a) => ({ id: a._id, location_id: a.location_id, location: als.get(a.location_id)?.name ?? null, category: a.category, pay_full: a.pay_full, pay_partial: a.pay_partial, active: a.active }))
+        .sort((x, y) => String(x.location).localeCompare(String(y.location))),
+      reports: mine.reduce((t, a) => t + (reports.get(a._id) ?? 0), 0),
+    };
+  });
+  rows.sort((x, y) => (y.status === "pending") - (x.status === "pending") || y.created_at - x.created_at);
+  res.json(rows.slice(0, 300));
 }));
 
 r.patch("/reps/:id", h(async (req, res) => {
@@ -180,42 +253,52 @@ r.patch("/reps/:id", h(async (req, res) => {
   const b = req.body;
   if (b.status && !["pending", "active", "blocked"].includes(b.status)) fail(400, "status must be pending, active or blocked");
   if (b.cnic_status && !["missing", "review", "ok", "retake"].includes(b.cnic_status)) fail(400, "bad cnic_status");
-  const p = await one(
-    `UPDATE rep_profiles SET status=COALESCE($1,status), cnic_status=COALESCE($2,cnic_status), cnic_note=COALESCE($3,cnic_note),
-            code=CASE WHEN $1='active' THEN COALESCE(code, 'ZM-' || lpad(user_id::text, 4, '0')) ELSE code END,
-            verified_at=CASE WHEN $1='active' THEN COALESCE(verified_at, now()) ELSE verified_at END
-     WHERE user_id=$4 RETURNING *`, b.status ?? null, b.cnic_status ?? null, b.cnic_note ?? null, uid);
-  if (!p) fail(404, "no such rep");
-  if (b.cnic_status === "retake")
-    await run("INSERT INTO notifications (user_id,kind,title,body,link) VALUES ($1,'info','Please send your CNIC again',$2,'profile')", uid, b.cnic_note ?? null);
+  const before = await M.RepProfile.findOne({ user_id: uid }).lean();
+  if (!before) fail(404, "no such rep");
+  const set = {};
+  if (b.status) set.status = b.status;
+  if (b.cnic_status) set.cnic_status = b.cnic_status;
+  if (b.cnic_note != null) set.cnic_note = b.cnic_note;
+  if (b.status === "active") {
+    set.code = before.code ?? `ZM-${String(uid).padStart(4, "0")}`;
+    set.verified_at = before.verified_at ?? new Date();
+  }
+  const p = Object.keys(set).length ? await M.RepProfile.findOneAndUpdate({ user_id: uid }, { $set: set }, { returnDocument: "after" }).lean() : before;
+  if (before.status === "pending" && p.status === "active") await onRepApproved(uid);
+  if (b.cnic_status === "retake") await notify(uid, "info", "Please send your CNIC again", b.cnic_note ?? null, "profile");
   await log(req, "rep updated", `rep ${uid}`, b);
-  res.json(p);
+  res.json(out(p));
 }));
 
 r.post("/reps/:id/stations", h(async (req, res) => {
   const uid = id(req.params.id);
   const b = req.body;
-  const a = await one(
-    `INSERT INTO rep_assignments (rep_id,location_id,category,pay_full,pay_partial) VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (rep_id,location_id,category) DO UPDATE SET active=true, pay_full=EXCLUDED.pay_full, pay_partial=EXCLUDED.pay_partial RETURNING *`,
-    uid, id(need(b.location_id, "location_id"), "location_id"), String(need(b.category, "category")), Number(b.pay_full ?? 50), Number(b.pay_partial ?? 25));
+  const key = { rep_id: uid, location_id: id(need(b.location_id, "location_id"), "location_id"), category: String(need(b.category, "category")) };
+  if (!(await M.User.exists({ _id: uid })) || !(await M.Location.exists({ _id: key.location_id }))) fail(400, "invalid value");
+  const pay = { pay_full: Number(b.pay_full ?? 50), pay_partial: Number(b.pay_partial ?? 25) };
+  const existing = await M.RepAssignment.findOne(key).lean();
+  const a = existing
+    ? await M.RepAssignment.findOneAndUpdate({ _id: existing._id }, { $set: { active: true, ...pay } }, { returnDocument: "after" }).lean()
+    : await insert(M.RepAssignment, { ...key, ...pay });
   await log(req, "station given", `rep ${uid}`, b);
-  res.status(201).json(a);
+  res.status(201).json(out(a));
 }));
 
 r.delete("/stations/:id", h(async (req, res) => {
-  await run("UPDATE rep_assignments SET active=false WHERE id=$1", id(req.params.id));
+  await M.RepAssignment.updateOne({ _id: id(req.params.id) }, { $set: { active: false } });
   await log(req, "station removed", `assignment ${req.params.id}`);
   res.json({ ok: true });
 }));
 
-r.get("/station-requests", h(async (req, res) => res.json(await all(
-  `SELECT q.*, u.name rep_name, u.phone rep_phone FROM station_requests q JOIN users u ON u.id=q.rep_id
-   WHERE ($1::text IS NULL OR q.status=$1) ORDER BY q.id DESC LIMIT 200`, req.query.status || null))));
+r.get("/station-requests", h(async (req, res) => {
+  const list = await M.StationRequest.find(req.query.status ? { status: String(req.query.status) } : {}).sort({ _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((q) => q.rep_id), { name: 1, phone: 1 });
+  res.json(list.map((q) => ({ ...out(q), rep_name: us.get(q.rep_id)?.name ?? null, rep_phone: us.get(q.rep_id)?.phone ?? null })));
+}));
 
 /** Approve: the station (an existing mandi, or a new one by name) is given for each asked category. */
 r.patch("/station-requests/:id", h(async (req, res) => {
-  const q = await one("SELECT * FROM station_requests WHERE id=$1", id(req.params.id));
+  const q = await M.StationRequest.findById(id(req.params.id)).lean();
   if (!q) fail(404, "no such request");
   const status = need(req.body.status, "status");
   if (!["approved", "rejected"].includes(status)) fail(400, "status must be approved or rejected");
@@ -223,132 +306,181 @@ r.patch("/station-requests/:id", h(async (req, res) => {
     if (status === "approved") {
       const loc = req.body.location_id
         ? id(req.body.location_id, "location_id")
-        : (await one("SELECT id FROM locations WHERE lower(name)=lower($1) LIMIT 1", q.name))?.id
-          ?? (await one("INSERT INTO locations (name,district,province,kind) VALUES ($1,$2,$3,'mandi') RETURNING id", q.name, req.body.district ?? null, req.body.province ?? null)).id;
-      for (const category of q.categories)
-        await run(`INSERT INTO rep_assignments (rep_id,location_id,category,pay_full,pay_partial) VALUES ($1,$2,$3,50,25)
-                   ON CONFLICT (rep_id,location_id,category) DO UPDATE SET active=true`, q.rep_id, loc, category);
+        : (await M.Location.findOne({ name: new RegExp(`^${q.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }, { _id: 1 }).lean())?._id
+          ?? (await insert(M.Location, { name: q.name, district: req.body.district ?? null, province: req.body.province ?? null, kind: "mandi" }))._id;
+      for (const category of q.categories) {
+        const done = await M.RepAssignment.updateOne({ rep_id: q.rep_id, location_id: loc, category }, { $set: { active: true } });
+        if (!done.matchedCount) await insert(M.RepAssignment, { rep_id: q.rep_id, location_id: loc, category, pay_full: 50, pay_partial: 25 });
+      }
     }
-    await run("UPDATE station_requests SET status=$1, reply=$2 WHERE id=$3", status, req.body.reply ?? null, q.id);
+    await M.StationRequest.updateOne({ _id: q._id }, { $set: { status, reply: req.body.reply ?? null } });
+    if (q.status !== status) await onStationReply({ ...q, status, reply: req.body.reply ?? null });
   });
-  await log(req, `station request ${status}`, `request ${q.id}`);
+  await log(req, `station request ${status}`, `request ${q._id}`);
   res.json({ ok: true });
 }));
 
+// ── Rep pay (the payslip's "Paid" / "On hold") ───────────────────────────────
+r.get("/payouts", h(async (req, res) => {
+  const list = await M.RepPayout.find(req.query.month ? { month: String(req.query.month) } : {}).sort({ month: -1, _id: -1 }).limit(300).lean();
+  const us = await byId(M.User, list.map((p) => p.rep_id), { name: 1, phone: 1 });
+  res.json(list.map((p) => ({ ...out(p), rep_name: us.get(p.rep_id)?.name ?? null, rep_phone: us.get(p.rep_id)?.phone ?? null })));
+}));
+
+/** Record a rep's pay for a period: {rep_id, month: "2026-10", amount, status: pending|paid|held, hold_reason?, reference?} */
+r.put("/payouts", h(async (req, res) => {
+  const b = req.body;
+  const key = { rep_id: id(need(b.rep_id, "rep_id"), "rep_id"), month: String(need(b.month, "month")) };
+  if (!/^\d{4}-\d{2}$/.test(key.month)) fail(400, "month must be YYYY-MM");
+  const status = b.status ?? "pending";
+  if (!["pending", "paid", "held"].includes(status)) fail(400, "status must be pending, paid or held");
+  const before = await M.RepPayout.findOne(key).lean();
+  const set = { amount: Math.round(Number(need(b.amount ?? before?.amount, "amount"))), status, hold_reason: b.hold_reason ?? null, reference: b.reference ?? before?.reference ?? null,
+    paid_at: status === "paid" ? before?.paid_at ?? new Date() : null };
+  const p = before
+    ? await M.RepPayout.findOneAndUpdate({ _id: before._id }, { $set: set }, { returnDocument: "after" }).lean()
+    : await insert(M.RepPayout, { ...key, ...set });
+  if ((before?.status ?? "pending") !== status && ["paid", "held"].includes(status)) await onPayoutStatus(p);
+  await log(req, `payout ${status}`, `rep ${key.rep_id}`, { month: key.month, amount: set.amount });
+  res.json(out(p));
+}));
+
 // ── Announcements and other updates to the apps ──────────────────────────────
-r.get("/updates", h(async (_req, res) => res.json(await all(
-  `SELECT u.*, c.name commodity, a.name created_by_name FROM updates u LEFT JOIN commodities c ON c.id=u.commodity_id
-   LEFT JOIN users a ON a.id=u.created_by ORDER BY u.id DESC LIMIT 200`))));
+r.get("/updates", h(async (_req, res) => {
+  const list = await M.Update.find({}).sort({ _id: -1 }).limit(200).lean();
+  const cs = await byId(M.Commodity, list.map((u) => u.commodity_id), { name: 1 });
+  const us = await byId(M.User, list.map((u) => u.created_by), { name: 1 });
+  res.json(list.map((u) => ({ ...out(u), commodity: cs.get(u.commodity_id)?.name ?? null, created_by_name: us.get(u.created_by)?.name ?? null })));
+}));
 
 r.post("/updates", h(async (req, res) => {
   const b = req.body;
   const audience = ["all", "customer", "rep"].includes(b.audience) ? b.audience : "all";
   const title = String(need(b.title, "title")).trim();
-  const u = await one(
-    `INSERT INTO updates (audience,kind,title,title_ur,body,body_ur,commodity_id,link,created_by)
-     VALUES ($1,'announcement',$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    audience, title, b.title_ur || null, b.body || null, b.body_ur || null, b.commodity_id ? id(b.commodity_id) : null, b.link || null, req.user.id);
+  const u = await insert(M.Update, {
+    audience, kind: "announcement", title, title_ur: b.title_ur || null, body: b.body || null, body_ur: b.body_ur || null,
+    commodity_id: b.commodity_id ? id(b.commodity_id) : null, link: b.link || null, created_by: req.user.id,
+  });
   // and each signed-in user of that app gets it in their notifications
-  if (b.notify !== false)
-    await run(`INSERT INTO notifications (user_id,kind,title,body,link)
-               SELECT id,'info',$1,$2,$3 FROM users WHERE status='active' AND role<>'admin' AND ($4='all' OR role=$4)`,
-      title, b.body || null, b.link || null, audience);
-  await log(req, "update sent", `update ${u.id}`, { audience, title });
-  res.status(201).json(u);
+  if (b.notify !== false) {
+    const users = await M.User.find({ status: "active", role: audience === "all" ? { $ne: "admin" } : audience }, { _id: 1 }).lean();
+    for (const x of users) await notify(x._id, "info", title, b.body || null, b.link || null);
+  }
+  await log(req, "update sent", `update ${u._id}`, { audience, title });
+  res.status(201).json(out(u));
 }));
 
 r.patch("/updates/:id", h(async (req, res) => {
-  const u = await one("UPDATE updates SET hidden=COALESCE($1,hidden) WHERE id=$2 RETURNING *", req.body.hidden ?? null, id(req.params.id));
+  const u = await M.Update.findOneAndUpdate({ _id: id(req.params.id) }, req.body.hidden == null ? {} : { $set: { hidden: !!req.body.hidden } }, { returnDocument: "after" }).lean();
   if (!u) fail(404, "no such update");
-  await log(req, req.body.hidden ? "update hidden" : "update shown", `update ${u.id}`);
-  res.json(u);
+  await log(req, req.body.hidden ? "update hidden" : "update shown", `update ${u._id}`);
+  res.json(out(u));
 }));
 
 // ── Videos (media) ───────────────────────────────────────────────────────────
-r.get("/videos", h(async (req, res) => res.json(await all(
-  `SELECT v.*, u.name rep_name, c.name commodity, l.name location FROM rep_videos v LEFT JOIN users u ON u.id=v.rep_id
-   LEFT JOIN commodities c ON c.id=v.commodity_id LEFT JOIN locations l ON l.id=v.location_id
-   WHERE ($1::text IS NULL OR v.status=$1) ORDER BY v.id DESC LIMIT 200`, req.query.status || null))));
+r.get("/videos", h(async (req, res) => {
+  const list = await M.RepVideo.find(req.query.status ? { status: String(req.query.status) } : {}).sort({ _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((v) => v.rep_id), { name: 1 });
+  const cs = await byId(M.Commodity, list.map((v) => v.commodity_id), { name: 1 });
+  const ls = await byId(M.Location, list.map((v) => v.location_id), { name: 1 });
+  res.json(list.map((v) => ({ ...out(v), rep_name: us.get(v.rep_id)?.name ?? null, commodity: cs.get(v.commodity_id)?.name ?? null, location: ls.get(v.location_id)?.name ?? null })));
+}));
 
 r.patch("/videos/:id", h(async (req, res) => {
   const status = need(req.body.status, "status");
   if (!["approved", "rejected", "uploaded"].includes(status)) fail(400, "status must be approved or rejected");
-  const v = await one("UPDATE rep_videos SET status=$1, title=COALESCE($2,title), caption=COALESCE($3,caption) WHERE id=$4 RETURNING *",
-    status, req.body.title ?? null, req.body.caption ?? null, id(req.params.id));
+  const set = { status };
+  if (req.body.title != null) set.title = req.body.title;
+  if (req.body.caption != null) set.caption = req.body.caption;
+  const v = await M.RepVideo.findOneAndUpdate({ _id: id(req.params.id) }, { $set: set }, { returnDocument: "after" }).lean();
   if (!v) fail(404, "no such video");
   if (status === "approved")
-    await run(`INSERT INTO updates (audience,kind,title,body,commodity_id,link,data,created_by) VALUES ('customer','media',$1,$2,$3,'videos',$4,$5)`,
-      `New video${v.title ? ": " + v.title : ""}`, v.caption, v.commodity_id, JSON.stringify({ video_id: v.id, file_id: v.file_id }), req.user.id);
+    await insert(M.Update, { audience: "customer", kind: "media", title: `New video${v.title ? ": " + v.title : ""}`, body: v.caption, commodity_id: v.commodity_id, link: "videos", data: { video_id: v._id, file_id: v.file_id }, created_by: req.user.id });
   if (v.rep_id)
-    await run("INSERT INTO notifications (user_id,kind,title,body,link) VALUES ($1,'review',$2,$3,'videos')", v.rep_id,
-      status === "approved" ? "Video approved" : status === "rejected" ? "Video not approved" : "Video in review", req.body.note ?? v.title);
-  await log(req, `video ${status}`, `video ${v.id}`);
-  res.json(v);
+    await notify(v.rep_id, "review", status === "approved" ? "Video approved" : status === "rejected" ? "Video not approved" : "Video in review", req.body.note ?? v.title, "videos");
+  await log(req, `video ${status}`, `video ${v._id}`);
+  res.json(out(v));
 }));
 
 // ── Settings both apps read ──────────────────────────────────────────────────
-r.get("/settings", h(async (_req, res) => res.json(await all("SELECT * FROM app_settings ORDER BY key"))));
+r.get("/settings", h(async (_req, res) => res.json((await M.AppSetting.find({}).sort({ key: 1 }).lean()).map(out))));
 
 r.put("/settings/:key", h(async (req, res) => {
   const key = String(req.params.key);
   if (!/^[a-z_]{2,40}$/.test(key)) fail(400, "bad key");
   if (req.body.value === undefined) fail(400, "value is required");
-  const s = await one(`INSERT INTO app_settings (key,value,updated_by,updated_at) VALUES ($1,$2,$3,now())
-                       ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_by=EXCLUDED.updated_by, updated_at=now() RETURNING *`,
-    key, JSON.stringify(req.body.value), req.user.id);
+  const s = await M.AppSetting.findOneAndUpdate({ key }, { $set: { value: req.body.value, updated_by: req.user.id, updated_at: new Date() } }, { upsert: true, returnDocument: "after" }).lean();
   forgetSettings();
   // the price is per product in the backend: one price for all of them
-  if (key === "price_month" && Number(req.body.value) > 0) await run("UPDATE commodities SET price_month=$1", Math.round(Number(req.body.value)));
+  if (key === "price_month" && Number(req.body.value) > 0) await M.Commodity.updateMany({}, { $set: { price_month: Math.round(Number(req.body.value)) } });
   await log(req, "setting changed", key, { value: req.body.value });
-  res.json(s);
+  res.json(out(s));
 }));
 
 // ── Payments, feedback, users ────────────────────────────────────────────────
-r.get("/payments", h(async (req, res) => res.json(await all(
-  `SELECT p.*, u.name user_name, u.phone user_phone,
-          (SELECT string_agg(c.name, ', ') FROM payment_items i JOIN commodities c ON c.id=i.commodity_id WHERE i.payment_id=p.id) products
-   FROM payments p JOIN users u ON u.id=p.user_id WHERE ($1::text IS NULL OR p.status=$1) ORDER BY p.id DESC LIMIT 200`, req.query.status || null))));
+r.get("/payments", h(async (req, res) => {
+  const list = await M.Payment.find(req.query.status ? { status: String(req.query.status) } : {}).sort({ _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((p) => p.user_id), { name: 1, phone: 1 });
+  const cs = await byId(M.Commodity, list.flatMap((p) => p.items.map((i) => i.commodity_id)), { name: 1 });
+  res.json(list.map(({ items, ...p }) => ({ ...out(p), user_name: us.get(p.user_id)?.name ?? null, user_phone: us.get(p.user_id)?.phone ?? null,
+    products: items.map((i) => cs.get(i.commodity_id)?.name).filter(Boolean).join(", ") || null })));
+}));
 
 r.patch("/payments/:id", h(async (req, res) => {
   const status = need(req.body.status, "status");
   if (!["paid", "failed"].includes(status)) fail(400, "status must be paid or failed");
-  const p = await one("UPDATE payments SET status=$1 WHERE id=$2 AND status='review' RETURNING *", status, id(req.params.id));
-  if (!p) fail(409, "only payments waiting for a check can be marked");
-  await log(req, `payment ${status}`, `payment ${p.id}`);
-  res.json(p);
+  const p = await tx(async () => {
+    const x = await M.Payment.findOneAndUpdate({ _id: id(req.params.id), status: "review" }, { $set: { status } }, { returnDocument: "after" }).lean();
+    if (!x) fail(409, "only payments waiting for a check can be marked");
+    await onDirectPaymentChecked(x);
+    return M.Payment.findById(x._id).lean();
+  });
+  await log(req, `payment ${status}`, `payment ${p._id}`);
+  const { items: _items, ...rest } = p;
+  res.json(out(rest));
 }));
 
-r.get("/feedback", h(async (_req, res) => res.json(await all(
-  `SELECT f.*, u.name user_name, u.role user_role FROM feedback f LEFT JOIN users u ON u.id=f.user_id ORDER BY f.id DESC LIMIT 200`))));
+r.get("/feedback", h(async (_req, res) => {
+  const list = await M.Feedback.find({}).sort({ _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((f) => f.user_id), { name: 1, role: 1 });
+  res.json(list.map((f) => ({ ...out(f), user_name: us.get(f.user_id)?.name ?? null, user_role: us.get(f.user_id)?.role ?? null })));
+}));
 
 r.patch("/feedback/:id", h(async (req, res) => {
-  const f = await one("UPDATE feedback SET status=$1 WHERE id=$2 RETURNING *", need(req.body.status, "status"), id(req.params.id));
+  const f = await M.Feedback.findOneAndUpdate({ _id: id(req.params.id) }, { $set: { status: need(req.body.status, "status") } }, { returnDocument: "after" }).lean();
   if (!f) fail(404, "no such message");
-  res.json(f);
+  res.json(out(f));
 }));
 
 r.get("/users", h(async (req, res) => {
-  const q = req.query.q ? `%${req.query.q}%` : null;
-  res.json(await all(
-    `SELECT u.id, u.role, u.name, u.phone, u.email, u.status, u.created_at, u.trial_ends_at, l.name city,
-            (SELECT string_agg(c.name, ', ') FROM subscriptions s JOIN commodities c ON c.id=s.commodity_id
-             WHERE s.user_id=u.id AND s.status='active' AND s.ends_at>now()) subscribed
-     FROM users u LEFT JOIN locations l ON l.id=u.location_id
-     WHERE u.role<>'admin' AND ($1::text IS NULL OR u.role=$1) AND ($2::text IS NULL OR u.name ILIKE $2 OR u.phone ILIKE $2 OR u.email ILIKE $2)
-     ORDER BY u.id DESC LIMIT 300`, req.query.role || null, q));
+  const filter = { role: req.query.role ? String(req.query.role) : { $ne: "admin" } };
+  if (req.query.role === "admin") filter.role = "__none__";
+  if (req.query.q) filter.$or = [{ name: contains(req.query.q) }, { phone: contains(req.query.q) }, { email: contains(req.query.q) }];
+  const list = await M.User.find(filter).sort({ _id: -1 }).limit(300).lean();
+  const ls = await byId(M.Location, list.map((u) => u.location_id), { name: 1 });
+  const subs = await M.Subscription.find({ user_id: { $in: list.map((u) => u._id) }, status: "active", ends_at: { $gt: new Date() } }, { user_id: 1, commodity_id: 1 }).lean();
+  const cs = await byId(M.Commodity, subs.map((s) => s.commodity_id), { name: 1 });
+  res.json(list.map((u) => ({
+    id: u._id, role: u.role, name: u.name, phone: u.phone, email: u.email, status: u.status, created_at: u.created_at, trial_ends_at: u.trial_ends_at,
+    city: ls.get(u.location_id)?.name ?? null,
+    subscribed: subs.filter((s) => s.user_id === u._id).map((s) => cs.get(s.commodity_id)?.name).filter(Boolean).join(", ") || null,
+  })));
 }));
 
 r.patch("/users/:id", h(async (req, res) => {
   const status = need(req.body.status, "status");
   if (!["active", "blocked"].includes(status)) fail(400, "status must be active or blocked");
-  const u = await one("UPDATE users SET status=$1 WHERE id=$2 AND role<>'admin' RETURNING id, status", status, id(req.params.id));
+  const u = await M.User.findOneAndUpdate({ _id: id(req.params.id), role: { $ne: "admin" } }, { $set: { status } }, { returnDocument: "after", projection: { status: 1 } }).lean();
   if (!u) fail(404, "no such user");
-  if (status === "blocked") await run("DELETE FROM sessions WHERE user_id=$1", u.id);
-  await log(req, `user ${status}`, `user ${u.id}`);
-  res.json(u);
+  if (status === "blocked") await M.Session.deleteMany({ user_id: u._id });
+  await log(req, `user ${status}`, `user ${u._id}`);
+  res.json({ id: u._id, status: u.status });
 }));
 
-r.get("/log", h(async (_req, res) => res.json(await all(
-  `SELECT g.*, u.name admin_name FROM admin_log g LEFT JOIN users u ON u.id=g.admin_id ORDER BY g.id DESC LIMIT 200`))));
+r.get("/log", h(async (_req, res) => {
+  const list = await M.AdminLog.find({}).sort({ _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((g) => g.admin_id), { name: 1 });
+  res.json(list.map((g) => ({ ...out(g), admin_name: us.get(g.admin_id)?.name ?? null })));
+}));
 
 export default r;

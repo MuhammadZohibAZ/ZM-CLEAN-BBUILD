@@ -1,5 +1,6 @@
 // Core price/arrival aggregation, implementing
-// docs/Zarai_Mandi_Mandatory_Optional_Attributes_and_Card_Policy.pdf.
+// docs/Zarai_Mandi_Mandatory_Optional_Attributes_and_Card_Policy.pdf, as MongoDB aggregation pipelines
+// over the price_records collection.
 //
 // Known, documented deviations from the policy (the source export doesn't
 // carry what the policy asks for — see policy section 2's own note: "no
@@ -14,27 +15,19 @@
 //     highest row_num as an ingestion-order "latest" proxy, and always
 //     label the result as an approximation with its contributing-market
 //     count alongside it.
+//
+// Stored documents leave empty fields out, so "is null" in the policy means "missing or null" here
+// (a query on `{ field: null }` matches both). price_valid, arrival_weight_known and
+// arrival_weight_kg are worked out when a record is written (backend/src/models.js marketRecord).
 
 import fs from "node:fs";
 
-import { pool } from "./db.js";
+import { byProducts, priceRecords } from "./db.js";
 
 // Card field qualification (the ">=80% filled -> show it" rule) and the
 // dominant price type are computed live from by_product_attribute_stats /
 // price_records on every request, not transcribed from a point-in-time PDF
-// brief. That table is rebuilt by api/db/etl_sqlite.py from the current
-// month's xlsx, so this stays correct for every catalog entry (not just a
-// hand-curated subset) and never drifts when the catalog's IDs change.
-const ATTR_DB_TO_TYPE = {
-  moisture: "moisture",
-  new_old: "newOld",
-  color: "color",
-  variety: "variety",
-  specification: "spec",
-  origin: "origin",
-  quality: "quality",
-};
-
+// brief.
 
 const ATTRIBUTE_COLUMNS = {
   color: "color",
@@ -45,43 +38,83 @@ const ATTRIBUTE_COLUMNS = {
   quality: "quality",
 };
 
-function buildAttributeFilter(filters, params) {
-  const clauses = [];
+// ── small pipeline helpers ────────────────────────────────────────────────────
+const KNOWN_MARKET = { province: { $ne: null }, district: { $ne: null }, station: { $ne: null } };
+const MARKET_KEY = { province: "$province", district: "$district", station: "$station" };
+const RATE_OR_MANDI = { $ifNull: ["$price_type", "Mandi Rate"] };
+const NUMERIC = ["double", "int", "long", "decimal"];
+const isNum = (expr) => ({ $in: [{ $type: expr }, NUMERIC] });
+const orNull = (expr) => ({ $ifNull: [expr, null] });
+/** Postgres' round(x::numeric, 2): half away from zero, on the value as printed (15 digits) */
+export function round2(x) {
+  if (x === null || x === undefined || Number.isNaN(Number(x))) return null;
+  const v = Number(Number(x).toPrecision(15));
+  return (Math.sign(v) * Math.round(Math.abs(v) * 100 + 1e-7)) / 100;
+}
+const and = (...parts) => {
+  const list = parts.filter((p) => p && Object.keys(p).length);
+  return list.length === 0 ? {} : list.length === 1 ? list[0] : { $and: list };
+};
+const run = async (pipeline) => (await priceRecords()).aggregate(pipeline, { allowDiskUse: true }).toArray();
+const day = (d) => String(d).slice(0, 10);
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** the special-attribute filters as equality matches (`color = 'Red'`) */
+function attributeMatch(filters) {
+  const m = {};
   for (const [key, column] of Object.entries(ATTRIBUTE_COLUMNS)) {
     const value = filters[key];
-    if (value !== undefined && value !== null && value !== "") {
-      params.push(value);
-      clauses.push(`${column} = $${params.length}`);
-    }
+    if (value !== undefined && value !== null && value !== "") m[column] = value;
   }
-  return clauses;
+  return m;
+}
+
+/** a place chosen in the app: Pakistan (no filter), a province, a district or one mandi (prefix match, any case) */
+function locationMatch(locationKind, locationLabel) {
+  if (!locationKind || locationKind === "pakistan" || !locationLabel) return {};
+  const label = locationLabel.replace(/\s*(mandi|منڈی)$/i, "").trim();
+  if (!label) return {};
+  const starts = new RegExp(`^${escapeRegex(label)}`, "i");
+  const exact = new RegExp(`^${escapeRegex(label)}$`, "i");
+  if (locationKind === "province") return { province: starts };
+  if (locationKind === "district") return { $or: [{ district: starts }, { station: exact }] };
+  if (locationKind === "mandi") return { station: starts };
+  return {};
 }
 
 async function resolveByProduct(byProductId) {
-  const { rows } = await pool.query(
-    `select id, product, matched_by_product as by_product, display_name,
-            moisture_rule_band, has_data
-     from by_products where id = $1`,
-    [byProductId]
-  );
-  return rows[0] || null;
+  const b = await (await byProducts()).findOne({ _id: Number(byProductId) });
+  if (!b) return null;
+  return {
+    id: b._id, product: b.product ?? null, by_product: b.matched_by_product ?? null, display_name: b.display_name,
+    moisture_rule_band: b.moisture_rule_band ?? null, has_data: !!b.has_data,
+  };
 }
+const of = (bp) => ({ product: bp.product, by_product: bp.by_product });
 
+/** market-day averages → market averages → one card average (equal weight per market) */
+const MARKET_BALANCED = [
+  { $group: { _id: { ...MARKET_KEY, d: "$record_date" }, md_min: { $avg: "$minimum" }, md_max: { $avg: "$maximum" }, n: { $sum: 1 } } },
+  { $group: { _id: { province: "$_id.province", district: "$_id.district", station: "$_id.station" }, m_min: { $avg: "$md_min" }, m_max: { $avg: "$md_max" }, n: { $sum: "$n" }, days: { $addToSet: "$_id.d" } } },
+  { $group: { _id: null, avg_min: { $avg: "$m_min" }, avg_max: { $avg: "$m_max" }, markets: { $sum: 1 }, records: { $sum: "$n" }, days: { $push: "$days" } } },
+  { $project: { avg_min: 1, avg_max: 1, markets: 1, records: 1, coverage_days: { $size: { $reduce: { input: "$days", initialValue: [], in: { $setUnion: ["$$value", "$$this"] } } } } } },
+];
+/** one average per market (no day level), then across markets — the card's price on one day */
+const MARKET_AVERAGE = [
+  { $group: { _id: MARKET_KEY, mn: { $avg: "$minimum" }, mx: { $avg: "$maximum" } } },
+  { $group: { _id: null, avg_min: { $avg: "$mn" }, avg_max: { $avg: "$mx" }, markets: { $sum: 1 } } },
+];
+const cardPrice = (row) => ({ avgMin: round2(row?.avg_min ?? 0), avgMax: round2(row?.avg_max ?? 0), markets: row?.markets ?? 0 });
+
+/** the most reported price type (ties: alphabetical) */
 async function defaultPriceType(product, byProduct, filters) {
-  const params = [product, byProduct];
-  const attrClauses = buildAttributeFilter(filters, params);
-  const { rows } = await pool.query(
-    `select price_type, count(*) as n
-     from price_records
-     where product = $1 and by_product = $2 and price_valid
-       ${attrClauses.length ? "and " + attrClauses.join(" and ") : ""}
-       and price_type is not null
-     group by price_type
-     order by n desc, price_type nulls first
-     limit 1`,
-    params
-  );
-  return rows[0]?.price_type ?? null;
+  const [top] = await run([
+    { $match: and({ product, by_product: byProduct, price_valid: true, price_type: { $ne: null } }, attributeMatch(filters)) },
+    { $group: { _id: "$price_type", n: { $sum: 1 } } },
+    { $sort: { n: -1, _id: 1 } },
+    { $limit: 1 },
+  ]);
+  return top?._id ?? null;
 }
 
 /**
@@ -115,42 +148,11 @@ export async function getPriceSummary(byProductId, filters = {}) {
     };
   }
 
-  const params = [byProduct.product, byProduct.by_product, priceType];
-  const attrClauses = buildAttributeFilter(filters, params);
-  const attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
-
-  const sql = `
-    with eligible as (
-      select * from price_records
-      where product = $1 and by_product = $2 and price_valid
-        and price_type = $3
-        and province is not null and district is not null and station is not null
-        ${attrSql}
-    ),
-    market_day as (
-      select province, district, station, record_date,
-             avg(minimum) as md_min, avg(maximum) as md_max, count(*) as quote_count
-      from eligible
-      group by province, district, station, record_date
-    ),
-    market as (
-      select province, district, station,
-             avg(md_min) as m_min, avg(md_max) as m_max, count(*) as day_count
-      from market_day
-      group by province, district, station
-    )
-    select
-      (select count(*) from eligible) as eligible_record_count,
-      (select count(distinct record_date) from eligible) as coverage_days,
-      round(avg(m_min)::numeric, 2) as card_avg_min,
-      round(avg(m_max)::numeric, 2) as card_avg_max,
-      count(*) as price_market_count
-    from market
-  `;
-
-  const { rows } = await pool.query(sql, params);
-  const row = rows[0];
-  const priceMarketCount = Number(row.price_market_count);
+  const [row] = await run([
+    { $match: and({ ...of(byProduct), price_valid: true, price_type: priceType }, KNOWN_MARKET, attributeMatch(filters)) },
+    ...MARKET_BALANCED,
+  ]);
+  const priceMarketCount = row?.markets ?? 0;
 
   if (priceMarketCount === 0) {
     return {
@@ -173,11 +175,11 @@ export async function getPriceSummary(byProductId, filters = {}) {
     displayName: byProduct.display_name,
     priceType,
     priceTypeWasDefaulted,
-    avgMin: Number(row.card_avg_min),
-    avgMax: Number(row.card_avg_max),
+    avgMin: round2(row.avg_min),
+    avgMax: round2(row.avg_max),
     priceMarketCount,
-    eligibleRecordCount: Number(row.eligible_record_count),
-    coverageDays: Number(row.coverage_days),
+    eligibleRecordCount: row.records,
+    coverageDays: row.coverage_days,
     noData: false,
   };
 }
@@ -190,56 +192,26 @@ export async function getPriceSummary(byProductId, filters = {}) {
 export async function getArrivalSummary(byProductId, filters = {}) {
   const byProduct = await resolveByProduct(byProductId);
   if (!byProduct) return null;
-
-  const params = [byProduct.product, byProduct.by_product];
-  const attrClauses = buildAttributeFilter(filters, params);
-  const attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
+  const attrs = attributeMatch(filters);
 
   // one arrival figure per (market, day) using the highest row_num as an
   // ingestion-order "latest accepted total" proxy (see module docstring).
-  const sql = `
-    with eligible as (
-      select * from price_records
-      where product = $1 and by_product = $2
-        and arrival_weight_known
-        and province is not null and district is not null and station is not null
-        ${attrSql}
-    ),
-    market_day as (
-      select province, district, station, record_date, arrival_weight_kg
-      from (
-        select province, district, station, record_date, arrival_weight_kg,
-               row_number() over (partition by province, district, station, record_date order by row_num desc) as rn
-        from eligible
-      ) ranked
-      where rn = 1
-    ),
-    market_total as (
-      select province, district, station, sum(arrival_weight_kg) as market_kg
-      from market_day
-      group by province, district, station
-    ),
-    price_locations as (
-      select count(*) as n from (
-        select distinct province, district, station
-        from price_records
-        where product = $1 and by_product = $2 and price_valid
-          and province is not null and district is not null and station is not null
-          ${attrSql}
-      ) places
-    )
-    select
-      coalesce(sum(mt.market_kg), 0) as total_kg,
-      count(*) as arrival_market_count,
-      (select n from price_locations) as price_location_count
-    from market_total mt
-  `;
+  const [arr] = await run([
+    { $match: and({ ...of(byProduct), arrival_weight_known: true }, KNOWN_MARKET, attrs) },
+    { $sort: { row_num: -1 } },
+    { $group: { _id: { ...MARKET_KEY, d: "$record_date" }, kg: { $first: "$arrival_weight_kg" } } },
+    { $group: { _id: { province: "$_id.province", district: "$_id.district", station: "$_id.station" }, market_kg: { $sum: "$kg" } } },
+    { $group: { _id: null, total_kg: { $sum: "$market_kg" }, markets: { $sum: 1 } } },
+  ]);
+  const [places] = await run([
+    { $match: and({ ...of(byProduct), price_valid: true }, KNOWN_MARKET, attrs) },
+    { $group: { _id: MARKET_KEY } },
+    { $count: "n" },
+  ]);
 
-  const { rows } = await pool.query(sql, params);
-  const row = rows[0];
-  const arrivalMarketCount = Number(row.arrival_market_count);
-  const priceLocationCount = Number(row.price_location_count);
-  const totalKg = Number(row.total_kg);
+  const arrivalMarketCount = arr?.markets ?? 0;
+  const priceLocationCount = places?.n ?? 0;
+  const totalKg = arr?.total_kg ?? 0;
 
   const coverageRatio = priceLocationCount > 0 ? arrivalMarketCount / priceLocationCount : 0;
 
@@ -269,40 +241,36 @@ export async function getMoistureSummary(byProductId, filters = {}) {
   const byProduct = await resolveByProduct(byProductId);
   if (!byProduct) return null;
 
-  const params = [byProduct.product, byProduct.by_product];
-  const attrClauses = buildAttributeFilter(filters, params);
-  const attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
-
   const band = byProduct.moisture_rule_band; // e.g. '11-14'
-  let bandSql = "";
+  const filled = isNum("$moisture_min");
+  let inBand = filled;
   if (band) {
     const [bandLow, bandHigh] = band.split("-").map(Number);
-    params.push(bandLow, bandHigh);
-    bandSql = `and moisture_min >= $${params.length - 1} and moisture_max <= $${params.length}`;
+    inBand = { $and: [filled, isNum("$moisture_max"), { $gte: ["$moisture_min", bandLow] }, { $lte: ["$moisture_max", bandHigh] }] };
   }
 
-  const sql = `
-    select
-      count(*) filter (where moisture_min is not null) as filled_count,
-      count(*) as total_count,
-      count(*) filter (where moisture_min is not null ${bandSql}) as in_band_count,
-      min(moisture_min) filter (where moisture_min is not null ${bandSql}) as observed_low,
-      max(moisture_max) filter (where moisture_min is not null ${bandSql}) as observed_high
-    from price_records
-    where product = $1 and by_product = $2
-      ${attrSql}
-  `;
-  const { rows } = await pool.query(sql, params);
-  const row = rows[0];
+  const [row] = await run([
+    { $match: and(of(byProduct), attributeMatch(filters)) },
+    {
+      $group: {
+        _id: null,
+        filled_count: { $sum: { $cond: [filled, 1, 0] } },
+        total_count: { $sum: 1 },
+        in_band_count: { $sum: { $cond: [inBand, 1, 0] } },
+        observed_low: { $min: { $cond: [inBand, "$moisture_min", null] } },
+        observed_high: { $max: { $cond: [inBand, "$moisture_max", null] } },
+      },
+    },
+  ]);
 
   return {
     byProductId,
     ruleBand: band,
-    filledCount: Number(row.filled_count),
-    totalCount: Number(row.total_count),
-    inBandCount: Number(row.in_band_count),
-    observedLow: row.observed_low !== null ? Number(row.observed_low) : null,
-    observedHigh: row.observed_high !== null ? Number(row.observed_high) : null,
+    filledCount: row?.filled_count ?? 0,
+    totalCount: row?.total_count ?? 0,
+    inBandCount: row?.in_band_count ?? 0,
+    observedLow: row?.observed_low ?? null,
+    observedHigh: row?.observed_high ?? null,
   };
 }
 
@@ -311,16 +279,28 @@ export async function getObservedAttributeTuples(byProductId) {
   const byProduct = await resolveByProduct(byProductId);
   if (!byProduct) return null;
 
-  const { rows } = await pool.query(
-    `select distinct color, new_old as "newOld", origin, variety, specification, quality, count(*) over (
-       partition by color, new_old, origin, variety, specification, quality
-     ) as n
-     from price_records
-     where product = $1 and by_product = $2
-     order by n desc, color nulls first, new_old nulls first, origin nulls first, variety nulls first, specification nulls first, quality nulls first`,
-    [byProduct.product, byProduct.by_product]
+  const rows = await run([
+    { $match: of(byProduct) },
+    {
+      $group: {
+        _id: { color: orNull("$color"), newOld: orNull("$new_old"), origin: orNull("$origin"), variety: orNull("$variety"), specification: orNull("$specification"), quality: orNull("$quality") },
+        n: { $sum: 1 },
+      },
+    },
+    { $sort: { n: -1, "_id.color": 1, "_id.newOld": 1, "_id.origin": 1, "_id.variety": 1, "_id.specification": 1, "_id.quality": 1 } },
+  ]);
+  return rows.map((r) => ({ ...r._id, n: r.n }));
+}
+
+const RECORD_FIELDS = ["record_date", "price_type", "province", "district", "station", "origin", "variety", "color", "minimum", "maximum", "arrivals", "arrivals_unit", "arrival_weight_kg", "moisture_raw", "new_old", "specification", "quality"];
+const RECORD_PROJECTION = { _id: 0, id: "$_id", ...Object.fromEntries(RECORD_FIELDS.map((f) => [f, orNull(`$${f}`)])) };
+
+function recordsMatch(byProduct, filters) {
+  return and(
+    { ...of(byProduct), price_valid: true, station: { $ne: null } },
+    attributeMatch(filters),
+    filters.priceType ? { price_type: filters.priceType } : {},
   );
-  return rows;
 }
 
 /** Paginated raw rows for the "view all records" table screen. */
@@ -328,44 +308,18 @@ export async function getRecords(byProductId, filters = {}, page = 1, pageSize =
   const byProduct = await resolveByProduct(byProductId);
   if (!byProduct) return null;
 
-  const params = [byProduct.product, byProduct.by_product];
-  const attrClauses = buildAttributeFilter(filters, params);
-  let attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
-
-  if (filters.priceType) {
-    params.push(filters.priceType);
-    attrSql += ` and price_type = $${params.length}`;
-  }
-
+  const match = recordsMatch(byProduct, filters);
   const offset = (Math.max(1, page) - 1) * pageSize;
-  params.push(pageSize, offset);
+  const rows = await run([{ $match: match }, { $sort: { record_date: -1, _id: -1 } }, { $skip: offset }, { $limit: pageSize }, { $project: RECORD_PROJECTION }]);
+  const total = await (await priceRecords()).countDocuments(match);
 
-  const { rows } = await pool.query(
-    `select id, record_date, price_type, province, district, station, origin, variety,
-            color, minimum, maximum, arrivals, arrivals_unit, arrival_weight_kg,
-            moisture_raw, new_old, specification, quality
-     from price_records
-     where product = $1 and by_product = $2 and price_valid and station is not null
-       ${attrSql}
-     order by record_date desc, id desc
-     limit $${params.length - 1} offset $${params.length}`,
-    params
-  );
-
-  const { rows: countRows } = await pool.query(
-    `select count(*) as n from price_records
-     where product = $1 and by_product = $2 and price_valid and station is not null ${attrSql}`,
-    params.slice(0, params.length - 2)
-  );
-
-  return { rows, total: Number(countRows[0].n), page, pageSize };
+  return { rows, total, page, pageSize };
 }
 
 /**
  * Every valid row for a by-product (no pagination), for screens that do
  * their own client-side grouping/filtering (mandi/district/province
- * tables, attribute sheets). The dataset is a single-month snapshot
- * capped at a few thousand rows per by-product, so this is cheap.
+ * tables, attribute sheets).
  * Rows with no station are left out, as in the summaries, until the data
  * team supplies the names.
  */
@@ -374,26 +328,7 @@ export async function getAllRecords(byProductId, filters = {}) {
   if (!byProduct) return null;
   if (!byProduct.by_product) return { rows: [], total: 0 };
 
-  const params = [byProduct.product, byProduct.by_product];
-  const attrClauses = buildAttributeFilter(filters, params);
-  let attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
-
-  if (filters.priceType) {
-    params.push(filters.priceType);
-    attrSql += ` and price_type = $${params.length}`;
-  }
-
-  const { rows } = await pool.query(
-    `select id, record_date, price_type, province, district, station, origin, variety,
-            color, minimum, maximum, arrivals, arrivals_unit, arrival_weight_kg,
-            moisture_raw, new_old, specification, quality
-     from price_records
-     where product = $1 and by_product = $2 and price_valid and station is not null
-       ${attrSql}
-     order by record_date desc, id desc`,
-    params
-  );
-
+  const rows = await run([{ $match: recordsMatch(byProduct, filters) }, { $sort: { record_date: -1, _id: -1 } }, { $project: RECORD_PROJECTION }]);
   return { rows, total: rows.length };
 }
 
@@ -407,56 +342,27 @@ export async function getTrendAllRateTypes(byProductId, filters = {}, location =
   if (!byProduct) return null;
   if (!byProduct.by_product) return { byProductId, byRateType: {} };
 
-  const params = [byProduct.product, byProduct.by_product];
-  const attrClauses = buildAttributeFilter(filters, params);
-  const locClause = buildLocationFilter(location.locationKind, location.locationLabel, params);
-  const attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
-
-  const sql = `
-    with eligible as (
-      select * from price_records
-      where product = $1 and by_product = $2 and price_valid
-        and price_type is not null
-        and province is not null and district is not null and station is not null
-        ${attrSql} ${locClause}
-    ),
-    market_day as (
-      select price_type, province, district, station, record_date,
-             avg(minimum) as md_min, avg(maximum) as md_max
-      from eligible
-      group by price_type, province, district, station, record_date
-    ),
-    price_by_day as (
-      select price_type, record_date,
-             round(avg(md_min)::numeric, 2) as avg_min,
-             round(avg(md_max)::numeric, 2) as avg_max,
-             count(*) as market_count
-      from market_day
-      group by price_type, record_date
-    ),
-    arrivals_by_day as (
-      select price_type, record_date,
-             coalesce(sum(arrivals) filter (where arrivals > 0), 0) as total_arrival
-      from eligible
-      group by price_type, record_date
-    )
-    select p.price_type, p.record_date, p.avg_min, p.avg_max, p.market_count,
-           coalesce(a.total_arrival, 0) as total_arrival
-    from price_by_day p
-    left join arrivals_by_day a using (price_type, record_date)
-    order by p.price_type, p.record_date
-  `;
-  const { rows } = await pool.query(sql, params);
+  const rows = await run([
+    { $match: and({ ...of(byProduct), price_valid: true, price_type: { $ne: null } }, KNOWN_MARKET, attributeMatch(filters), locationMatch(location.locationKind, location.locationLabel)) },
+    {
+      $group: {
+        _id: { pt: "$price_type", ...MARKET_KEY, d: "$record_date" },
+        md_min: { $avg: "$minimum" }, md_max: { $avg: "$maximum" },
+        arr: { $sum: { $cond: [{ $and: [isNum("$arrivals"), { $gt: ["$arrivals", 0] }] }, "$arrivals", 0] } },
+      },
+    },
+    { $group: { _id: { pt: "$_id.pt", d: "$_id.d" }, avg_min: { $avg: "$md_min" }, avg_max: { $avg: "$md_max" }, market_count: { $sum: 1 }, total_arrival: { $sum: "$arr" } } },
+    { $sort: { "_id.pt": 1, "_id.d": 1 } },
+  ]);
 
   const byRateType = {};
   for (const r of rows) {
-    if (!byRateType[r.price_type]) byRateType[r.price_type] = [];
-    byRateType[r.price_type].push({
-      date: r.record_date,
-      avgMin: Number(r.avg_min),
-      avgMax: Number(r.avg_max),
-      marketCount: Number(r.market_count),
-      totalArrival: Number(r.total_arrival),
+    (byRateType[r._id.pt] ??= []).push({
+      date: r._id.d,
+      avgMin: round2(r.avg_min),
+      avgMax: round2(r.avg_max),
+      marketCount: r.market_count,
+      totalArrival: r.total_arrival,
     });
   }
   return { byProductId, byRateType };
@@ -473,59 +379,25 @@ export async function getTrend(byProductId, filters = {}) {
   }
   if (!priceType) return { byProductId, priceType: null, points: [] };
 
-  const params = [byProduct.product, byProduct.by_product, priceType];
-  const attrClauses = buildAttributeFilter(filters, params);
-  const attrSql = attrClauses.length ? "and " + attrClauses.join(" and ") : "";
-
-  const sql = `
-    with eligible as (
-      select * from price_records
-      where product = $1 and by_product = $2 and price_valid
-        and price_type = $3
-        and province is not null and district is not null and station is not null
-        ${attrSql}
-    ),
-    market_day as (
-      select province, district, station, record_date,
-             avg(minimum) as md_min, avg(maximum) as md_max
-      from eligible
-      group by province, district, station, record_date
-    )
-    select record_date,
-           round(avg(md_min)::numeric, 2) as avg_min,
-           round(avg(md_max)::numeric, 2) as avg_max,
-           count(*) as market_count
-    from market_day
-    group by record_date
-    order by record_date
-  `;
-  const { rows } = await pool.query(sql, params);
+  const rows = await run([
+    { $match: and({ ...of(byProduct), price_valid: true, price_type: priceType }, KNOWN_MARKET, attributeMatch(filters)) },
+    { $group: { _id: { ...MARKET_KEY, d: "$record_date" }, md_min: { $avg: "$minimum" }, md_max: { $avg: "$maximum" } } },
+    { $group: { _id: "$_id.d", avg_min: { $avg: "$md_min" }, avg_max: { $avg: "$md_max" }, market_count: { $sum: 1 } } },
+    { $sort: { _id: 1 } },
+  ]);
   return {
     byProductId,
     priceType,
     points: rows.map((r) => ({
-      date: r.record_date,
-      avgMin: Number(r.avg_min),
-      avgMax: Number(r.avg_max),
-      marketCount: Number(r.market_count),
+      date: r._id,
+      avgMin: round2(r.avg_min),
+      avgMax: round2(r.avg_max),
+      marketCount: r.market_count,
     })),
   };
 }
 
-function buildLocationFilter(locationKind, locationLabel, params) {
-  if (!locationKind || locationKind === "pakistan" || !locationLabel) return "";
-  const label = locationLabel.replace(/\s*(mandi|منڈی)$/i, "").trim();
-  if (!label) return "";
-  params.push(label);
-  const idx = params.length;
-  if (locationKind === "province") return `and (lower(province) = lower($${idx}) or lower(province) like lower($${idx} || '%'))`;
-  if (locationKind === "district") return `and (lower(district) = lower($${idx}) or lower(station) = lower($${idx}) or lower(district) like lower($${idx} || '%'))`;
-  if (locationKind === "mandi") return `and (lower(station) = lower($${idx}) or lower(station) = lower($${idx} || ' mandi') or lower(station) like lower($${idx} || '%'))`;
-  params.pop();
-  return "";
-}
-
-// Moisture is handled separately above (computeCardStats): it's a
+// Moisture is handled separately below (computeCardStats): it's a
 // continuous measurement, not a category, so "most common raw string"
 // was never the right summary for it -- a computed average is.
 // User-designated special attribute per product/by-product. Shared with the
@@ -565,6 +437,51 @@ export function getProductSpecialAttrType(byproduct, matchedByproduct) {
   return null;
 }
 
+// Paddy moisture is filtered in four bands (business rule; the app's
+// PADDY_MOISTURE_BANDS): a reading goes by the middle of its range ("12-20" → 16 → 15-22).
+const PADDY_MID = { $divide: [{ $add: ["$moisture_min", { $ifNull: ["$moisture_max", "$moisture_min"] }] }, 2] };
+const PADDY_MOISTURE_BAND = {
+  $switch: {
+    branches: [
+      { case: { $not: [isNum("$moisture_min")] }, then: null },
+      { case: { $lt: [PADDY_MID, 10] }, then: "Under 10" },
+      { case: { $lt: [PADDY_MID, 15] }, then: "10-15" },
+      { case: { $lte: [PADDY_MID, 22] }, then: "15-22" },
+    ],
+    default: "Above 22",
+  },
+};
+/** What a by-product's moisture is filtered on: Paddy's band, or the reading as written. */
+const moistureColumn = (row) => (String(row.division || "").trim().toLowerCase() === "paddy" ? PADDY_MOISTURE_BAND : "$moisture_raw");
+
+/** The value a by-product's special attribute is read from (null = nothing to filter on), as an expression. */
+function attributeColumn(row) {
+  const attrType = getProductSpecialAttrType(row.by_product, row.matched_by_product);
+  if (!attrType) return null;
+  // Maize grades have one declared moisture band; nothing to filter on.
+  if (attrType === "moisture" && row.moisture_rule_band) return null;
+  const col = attrType === "moisture" ? moistureColumn(row) : ATTR_TYPE_TO_COL[attrType] && `$${ATTR_TYPE_TO_COL[attrType]}`;
+  return col ? { attrType, col } : null;
+}
+
+const trimmed = (expr) => ({ $trim: { input: expr } });
+/** a real attribute value: text, not blank, not the word "null" */
+const hasValue = (expr) => ({
+  $expr: { $and: [{ $eq: [{ $type: expr }, "string"] }, { $ne: [trimmed(expr), ""] }, { $ne: [{ $toLower: trimmed(expr) }, "null"] }] },
+});
+
+// Extra filter for one split card (tester screens): one special-attribute value
+// (`attrCol`/`attrValue`) or one forced rate type (`rateType`).
+function splitMatch(split) {
+  if (!split?.attrCol) return {};
+  // One value (split cards) or several (the by-product screen's attribute filter).
+  const values = split.attrValues?.length ? split.attrValues : [split.attrValue];
+  return { $expr: { $in: [trimmed({ $ifNull: [split.attrCol, ""] }), values] } };
+}
+
+/** value → count for an expression, most first (ties alphabetical) */
+const countBy = (match, expr, extra = []) => run([{ $match: match }, { $group: { _id: expr, n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }, ...extra]);
+
 /**
  * One card's worth of stats for a single by-product, matching the
  * frontend's `ByproductNationalStats` shape (see
@@ -573,19 +490,6 @@ export function getProductSpecialAttrType(byproduct, matchedByproduct) {
  * bilingual label/dot-color mapping for each type and should keep using
  * it, rather than duplicating that table here.
  */
-// Extra filter for one split card (tester screens): one special-attribute value
-// (`attrCol`/`attrValue`) or one forced rate type (`rateType`).
-function splitAttrClause(split, params) {
-  if (!split?.attrCol) return "";
-  // One value (split cards) or several (the by-product screen's attribute filter).
-  const values = split.attrValues?.length ? split.attrValues : [split.attrValue];
-  const marks = values.map((v) => {
-    params.push(v);
-    return `$${params.length}`;
-  });
-  return `and trim(${split.attrCol}) in (${marks.join(", ")})`;
-}
-
 async function computeCardStats(row, targetDate, locationKind, locationLabel, split = null) {
   const base = {
     catalogId: row.id,
@@ -604,150 +508,79 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
     specialAttrs: [],
   };
   if (!row.has_data || !row.matched_by_product) return base;
+  if (targetDate) targetDate = day(targetDate);
 
-  const rtParams = [row.product, row.matched_by_product];
-  const rtLocClause = buildLocationFilter(locationKind, locationLabel, rtParams);
-  const rtSplitClause = splitAttrClause(split, rtParams);
-  const { rows: rtRows } = await pool.query(
-    `select coalesce(price_type, 'Mandi Rate') as rt, count(*) as n
-     from price_records
-     where product = $1 and by_product = $2 ${rtLocClause} ${rtSplitClause}
-     group by rt order by n desc, rt`,
-    rtParams
-  );
+  const who = { product: row.product, by_product: row.matched_by_product };
+  const loc = locationMatch(locationKind, locationLabel);
+  const splitM = splitMatch(split);
+
+  const rtRows = await countBy(and(who, loc, splitM), RATE_OR_MANDI);
   if (rtRows.length === 0) return base;
 
-  const allRateTypes = rtRows.map((r) => r.rt);
+  const allRateTypes = rtRows.map((r) => r._id);
   // rtRows is already ordered by record count desc, so its head is the
   // live-computed dominant (most-occurring) price type for this by-product.
-  // A chosen rate type with no reports here (e.g. under an attribute filter)
-  // falls back to the most-reported one.
-  let defaultRateType = rtRows[0].rt;
+  let defaultRateType = rtRows[0]._id;
   // A card for one attribute value (e.g. Wheat · New) takes the rate type most
   // reported for that value in the 30 days up to the day, so it shows a current
   // rate rather than one that was common months ago.
   if (split?.attrCol && targetDate) {
-    const from = new Date(`${String(targetDate).slice(0, 10)}T00:00:00Z`);
+    const from = new Date(`${targetDate}T00:00:00Z`);
     from.setUTCDate(from.getUTCDate() - 30);
-    const recentParams = [row.product, row.matched_by_product];
-    const recentLoc = buildLocationFilter(locationKind, locationLabel, recentParams) + " " + splitAttrClause(split, recentParams);
-    recentParams.push(from.toISOString().slice(0, 10), String(targetDate).slice(0, 10));
-    const { rows: recent } = await pool.query(
-      `select coalesce(price_type, 'Mandi Rate') as rt, count(*) as n
-       from price_records
-       where product = $1 and by_product = $2 ${recentLoc}
-         and record_date >= $${recentParams.length - 1} and record_date <= $${recentParams.length}
-       group by rt order by n desc, rt limit 1`,
-      recentParams
-    );
-    if (recent[0]?.rt) defaultRateType = recent[0].rt;
+    const [recent] = await countBy(and(who, loc, splitM, { record_date: { $gte: from.toISOString().slice(0, 10), $lte: targetDate } }), RATE_OR_MANDI, [{ $limit: 1 }]);
+    if (recent?._id) defaultRateType = recent._id;
   }
   const mostOccurringRateType = split?.rateType && allRateTypes.includes(split.rateType) ? split.rateType : defaultRateType;
   const otherRateTypesCount = Math.max(0, allRateTypes.length - 1);
+  const priced = { ...who, price_valid: true, price_type: mostOccurringRateType };
 
-  const priceParams = [row.product, row.matched_by_product, mostOccurringRateType];
-  const priceLocClause = buildLocationFilter(locationKind, locationLabel, priceParams);
-  const priceSplitClause = splitAttrClause(split, priceParams);
-  let priceDateSql = "";
-  if (targetDate) {
-    priceParams.push(targetDate);
-    priceDateSql = `and record_date = $${priceParams.length}`;
-  }
-
-  const { rows: priceRows } = await pool.query(
-    `with eligible as (
-       select * from price_records
-       where product = $1 and by_product = $2 and price_valid and price_type = $3
-         and province is not null and district is not null and station is not null
-         ${priceDateSql} ${priceLocClause} ${priceSplitClause}
-     ),
-     market as (
-       select province, district, station, avg(minimum) mn, avg(maximum) mx
-       from eligible group by province, district, station
-     )
-     select coalesce(round(avg(mn)::numeric, 2), 0) as avg_min,
-            coalesce(round(avg(mx)::numeric, 2), 0) as avg_max
-     from market`,
-    priceParams
-  );
-  let avgMin = Number(priceRows[0].avg_min);
-  let avgMax = Number(priceRows[0].avg_max);
+  const [priceRow] = await run([{ $match: and(priced, KNOWN_MARKET, targetDate ? { record_date: targetDate } : {}, loc, splitM) }, ...MARKET_AVERAGE]);
+  let { avgMin, avgMax } = cardPrice(priceRow);
   // Day the card describes: the selected day, or the latest report day before
   // it when the by-product wasn't reported that day (see fallback below).
   let statsDate = targetDate;
 
   if (targetDate && avgMin === 0 && avgMax === 0) {
-    const fbParams = [row.product, row.matched_by_product, mostOccurringRateType];
-    const fbLoc = buildLocationFilter(locationKind, locationLabel, fbParams) + " " + splitAttrClause(split, fbParams);
-    fbParams.push(targetDate);
-    const onOrBefore = `$${fbParams.length}`;
-    const { rows: fbRows } = await pool.query(
-      `with latest_date as (
-         select max(record_date) as md from price_records
-         where product = $1 and by_product = $2 and price_valid and price_type = $3 ${fbLoc}
-           and record_date <= ${onOrBefore}
-       ),
-       eligible as (
-         select * from price_records
-         where product = $1 and by_product = $2 and price_valid and price_type = $3
-           and record_date = (select md from latest_date)
-           and province is not null and district is not null and station is not null
-           ${fbLoc}
-       ),
-       market as (
-         select province, district, station, avg(minimum) mn, avg(maximum) mx
-         from eligible group by province, district, station
-       )
-       select coalesce(round(avg(mn)::numeric, 2), 0) as avg_min,
-              coalesce(round(avg(mx)::numeric, 2), 0) as avg_max,
-              (select md from latest_date) as md
-       from market`,
-      fbParams
-    );
-    if (fbRows[0] && Number(fbRows[0].avg_min) > 0) {
-      avgMin = Number(fbRows[0].avg_min);
-      avgMax = Number(fbRows[0].avg_max);
-      statsDate = fbRows[0].md || targetDate;
+    const [latest] = await run([
+      { $match: and(priced, loc, splitM, { record_date: { $lte: targetDate } }) },
+      { $group: { _id: null, md: { $max: "$record_date" } } },
+    ]);
+    if (latest?.md) {
+      const [fb] = await run([{ $match: and(priced, KNOWN_MARKET, { record_date: latest.md }, loc, splitM) }, ...MARKET_AVERAGE]);
+      const p = cardPrice(fb);
+      if (p.avgMin > 0) {
+        avgMin = p.avgMin;
+        avgMax = p.avgMax;
+        statsDate = latest.md || targetDate;
+      }
     }
   }
 
-  const arrParams = [row.product, row.matched_by_product];
-  let arrLocClause = buildLocationFilter(locationKind, locationLabel, arrParams);
-  arrLocClause += " " + splitAttrClause(split, arrParams);
   // Arrivals and mandis for the card's own rate type, as the rates screen
   // counts them for the rate (+ attribute) the card opens it with.
-  arrParams.push(mostOccurringRateType);
-  arrLocClause += ` and coalesce(price_type, 'Mandi Rate') = $${arrParams.length}`;
-  let arrDateSql = "";
-  if (statsDate) {
-    arrParams.push(statsDate);
-    arrDateSql = `and record_date = $${arrParams.length}`;
-  }
-
-  const { rows: arrRows } = await pool.query(
-    `select coalesce(sum(arrivals) filter (where arrivals > 0), 0) as total_arrival,
-            count(distinct station) as markets,
-            count(*) as total_rows,
-            count(*) filter (where arrival_weight_known and arrivals > 0) as valid_arrival_rows
-     from price_records
-     where product = $1 and by_product = $2 and price_valid ${arrDateSql} ${arrLocClause}`,
-    arrParams
-  );
-  let totalArrival = Number(arrRows[0].total_arrival);
-  let markets = Number(arrRows[0].markets);
+  const [arrRow] = await run([
+    { $match: and({ ...who, price_valid: true }, statsDate ? { record_date: statsDate } : {}, loc, splitM, { $expr: { $eq: [RATE_OR_MANDI, mostOccurringRateType] } }) },
+    {
+      $group: {
+        _id: null,
+        total_arrival: { $sum: { $cond: [{ $and: [isNum("$arrivals"), { $gt: ["$arrivals", 0] }] }, "$arrivals", 0] } },
+        stations: { $addToSet: "$station" },
+        total_rows: { $sum: 1 },
+        valid_arrival_rows: { $sum: { $cond: [{ $and: [{ $eq: ["$arrival_weight_known", true] }, { $gt: ["$arrivals", 0] }] }, 1, 0] } },
+      },
+    },
+  ]);
+  let totalArrival = arrRow?.total_arrival ?? 0;
+  let markets = (arrRow?.stations ?? []).filter((s) => s != null).length;
   if (markets === 0 && avgMin > 0) {
-    const mktParams = [row.product, row.matched_by_product, mostOccurringRateType];
-    const mktLoc = buildLocationFilter(locationKind, locationLabel, mktParams) + " " + splitAttrClause(split, mktParams);
-    const { rows: mktRows } = await pool.query(
-      `select count(distinct station) as m
-       from price_records
-       where product = $1 and by_product = $2 and price_type = $3 ${mktLoc}`,
-      mktParams
-    );
-    markets = Number(mktRows[0]?.m || 1);
+    const [m] = await run([
+      { $match: and({ ...who, price_type: mostOccurringRateType }, loc, splitM) },
+      { $group: { _id: null, stations: { $addToSet: "$station" } } },
+    ]);
+    markets = (m?.stations ?? []).filter((s) => s != null).length || 1;
   }
-  const totalRows = Number(arrRows[0].total_rows || 0);
-  const validArrivalRows = Number(arrRows[0].valid_arrival_rows || 0);
+  const totalRows = arrRow?.total_rows ?? 0;
+  const validArrivalRows = arrRow?.valid_arrival_rows ?? 0;
   const arrivalCoverage = totalRows > 0 ? validArrivalRows / totalRows : 0;
 
   let specialAttr = null;
@@ -765,16 +598,12 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
       specialAttr = { type: "moisture", value: `${row.moisture_rule_band}%`, isDeclaredRule: true };
       specialAttrs.push(specialAttr);
     } else {
-      const { rows: moistRows } = await pool.query(
-        `select
-           count(*) as total,
-           count(*) filter (where moisture_min is not null and moisture_max is not null) as filled,
-           avg((moisture_min + moisture_max) / 2.0) filter (where moisture_min is not null and moisture_max is not null) as avg_mid
-         from price_records
-         where product = $1 and by_product = $2`,
-        [row.product, row.matched_by_product]
-      );
-      const mAvg = moistRows[0]?.avg_mid !== null && moistRows[0]?.avg_mid !== undefined ? Number(moistRows[0].avg_mid) : null;
+      const both = { $and: [isNum("$moisture_min"), isNum("$moisture_max")] };
+      const [moist] = await run([
+        { $match: who },
+        { $group: { _id: null, avg_mid: { $avg: { $cond: [both, { $divide: [{ $add: ["$moisture_min", "$moisture_max"] }, 2] }, null] } } } },
+      ]);
+      const mAvg = moist?.avg_mid ?? null;
       if (mAvg !== null) {
         specialAttr = { type: "moisture", value: `${Math.round(mAvg * 10) / 10}%`, isDeclaredRule: false };
         specialAttrs.push(specialAttr);
@@ -783,83 +612,35 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
   } else if (targetAttrType) {
     const col = ATTR_TYPE_TO_COL[targetAttrType];
     if (col) {
+      const field = `$${col}`;
       // Most common value among the card's rate type, on the day the card shows
       // first, so the rate + attribute the card opens the rates screen with
       // actually have reports together (e.g. Wheat Stock Rate is all "Old").
-      const modeFor = async (onDate) => {
-        const attrParams2 = [row.product, row.matched_by_product, mostOccurringRateType];
-        let attrLocClause2 = buildLocationFilter(locationKind, locationLabel, attrParams2);
-        if (onDate) {
-          attrParams2.push(onDate);
-          attrLocClause2 += ` and record_date = $${attrParams2.length}`;
-        }
-        const { rows } = await pool.query(
-          `select ${col} as val, count(*) as c
-           from price_records
-           where product = $1 and by_product = $2 and price_type = $3 ${attrLocClause2}
-             and ${col} is not null and trim(${col}) != '' and lower(trim(${col})) != 'null'
-           group by ${col} order by count(*) desc, ${col} limit 1`,
-          attrParams2
-        );
-        return rows;
-      };
+      const modeFor = (onDate, withRate = true) =>
+        countBy(and(who, withRate ? { price_type: mostOccurringRateType } : {}, loc, onDate ? { record_date: onDate } : {}, hasValue(field)), field, [{ $limit: 1 }]);
       let modeRows = statsDate ? await modeFor(statsDate) : [];
-      if (!modeRows[0]?.val) modeRows = await modeFor(null);
-      if (!modeRows[0]?.val) {
-        const attrParamsFallback = [row.product, row.matched_by_product];
-        const attrLocClauseFallback = buildLocationFilter(locationKind, locationLabel, attrParamsFallback);
-        const { rows: fallbackRows } = await pool.query(
-          `select ${col} as val, count(*) as c
-           from price_records
-           where product = $1 and by_product = $2 ${attrLocClauseFallback}
-             and ${col} is not null and trim(${col}) != '' and lower(trim(${col})) != 'null'
-           group by ${col} order by count(*) desc, ${col} limit 1`,
-          attrParamsFallback
-        );
-        modeRows = fallbackRows;
-      }
-      const val = modeRows[0]?.val;
+      if (!modeRows[0]?._id) modeRows = await modeFor(null);
+      if (!modeRows[0]?._id) modeRows = await modeFor(null, false);
+      const val = modeRows[0]?._id;
       if (val && val !== "null" && String(val).trim() !== "") {
         specialAttr = { type: targetAttrType, value: String(val).trim() };
         specialAttrs.push(specialAttr);
         // The card opens the rates screen filtered to this rate + attribute, so
         // its price and mandi count are for that pair too (same numbers there).
         if (statsDate && avgMin > 0) {
-          const pairParams = [row.product, row.matched_by_product, mostOccurringRateType, statsDate, specialAttr.value];
-          const pairLoc = buildLocationFilter(locationKind, locationLabel, pairParams);
-          const { rows: pairRows } = await pool.query(
-            `with eligible as (
-               select * from price_records
-               where product = $1 and by_product = $2 and price_valid and price_type = $3
-                 and record_date = $4 and trim(${col}) = $5
-                 and province is not null and district is not null and station is not null
-                 ${pairLoc}
-             ),
-             market as (
-               select province, district, station, avg(minimum) mn, avg(maximum) mx
-               from eligible group by province, district, station
-             )
-             select coalesce(round(avg(mn)::numeric, 2), 0) as avg_min,
-                    coalesce(round(avg(mx)::numeric, 2), 0) as avg_max,
-                    count(*) as markets
-             from market`,
-            pairParams
-          );
-          if (pairRows[0] && Number(pairRows[0].avg_min) > 0) {
-            avgMin = Number(pairRows[0].avg_min);
-            avgMax = Number(pairRows[0].avg_max);
-            markets = Number(pairRows[0].markets);
+          const pairValue = { $expr: { $eq: [trimmed({ $ifNull: [field, ""] }), specialAttr.value] } };
+          const [pair] = await run([{ $match: and(priced, { record_date: statsDate }, pairValue, KNOWN_MARKET, loc) }, ...MARKET_AVERAGE]);
+          const p = cardPrice(pair);
+          if (p.avgMin > 0) {
+            avgMin = p.avgMin;
+            avgMax = p.avgMax;
+            markets = p.markets;
             // ... and its arrivals (the rates screen's "Arrival" for the pair).
-            const pairArrParams = [row.product, row.matched_by_product, mostOccurringRateType, statsDate, specialAttr.value];
-            const pairArrLoc = buildLocationFilter(locationKind, locationLabel, pairArrParams);
-            const { rows: pairArr } = await pool.query(
-              `select coalesce(sum(arrivals) filter (where arrivals > 0), 0) as total_arrival
-               from price_records
-               where product = $1 and by_product = $2 and price_valid and coalesce(price_type, 'Mandi Rate') = $3
-                 and record_date = $4 and trim(${col}) = $5 ${pairArrLoc}`,
-              pairArrParams
-            );
-            totalArrival = Number(pairArr[0]?.total_arrival || 0);
+            const [pairArr] = await run([
+              { $match: and({ ...who, price_valid: true, record_date: statsDate }, pairValue, loc, { $expr: { $eq: [RATE_OR_MANDI, mostOccurringRateType] } }) },
+              { $group: { _id: null, total_arrival: { $sum: { $cond: [{ $and: [isNum("$arrivals"), { $gt: ["$arrivals", 0] }] }, "$arrivals", 0] } } } },
+            ]);
+            totalArrival = pairArr?.total_arrival ?? 0;
           }
         }
       }
@@ -891,31 +672,13 @@ async function computeCardStats(row, targetDate, locationKind, locationLabel, sp
   };
 }
 
-/**
- * Card stats for every catalog entry in a division (frontend "product"),
- * including entries with no data this month (hasData: false), so the
- * frontend can render its existing "No Data Available" overlay exactly
- * as it does today.
- */
-// Paddy moisture is filtered in four bands (business rule; the app's
-// PADDY_MOISTURE_BANDS): a reading goes by the middle of its range ("12-20" → 16 → 15-22).
-const PADDY_MOISTURE_BAND_SQL = `(case
-  when moisture_min is null then null
-  when (moisture_min + coalesce(moisture_max, moisture_min)) / 2.0 < 10 then 'Under 10'
-  when (moisture_min + coalesce(moisture_max, moisture_min)) / 2.0 < 15 then '10-15'
-  when (moisture_min + coalesce(moisture_max, moisture_min)) / 2.0 <= 22 then '15-22'
-  else 'Above 22' end)`;
-/** What a by-product's moisture is filtered on: Paddy's band, or the reading as written. */
-const moistureColumn = (row) => (String(row.division || "").trim().toLowerCase() === "paddy" ? PADDY_MOISTURE_BAND_SQL : "moisture_raw");
-
-/** The column a by-product's special attribute is stored in (null = nothing to filter on). */
-function attributeColumn(row) {
-  const attrType = getProductSpecialAttrType(row.by_product, row.matched_by_product);
-  if (!attrType) return null;
-  // Maize grades have one declared moisture band; nothing to filter on.
-  if (attrType === "moisture" && row.moisture_rule_band) return null;
-  const col = attrType === "moisture" ? moistureColumn(row) : ATTR_TYPE_TO_COL[attrType];
-  return col ? { attrType, col } : null;
+/** a division's catalogue rows, in catalogue order */
+async function divisionRows(division, extra = {}) {
+  const rows = await (await byProducts()).find({ division, ...extra }).sort({ _id: 1 }).toArray();
+  return rows.map((b) => ({
+    id: b._id, division: b.division, by_product: b.by_product, product: b.product ?? null, matched_by_product: b.matched_by_product ?? null,
+    has_data: !!b.has_data, moisture_rule_band: b.moisture_rule_band ?? null,
+  }));
 }
 
 /**
@@ -931,12 +694,7 @@ function attributeColumn(row) {
 export async function getVerticalCardStats(division, options = {}) {
   // `rate`: one rate type for every card (a card's own choice in `rates` wins).
   const { date, locationKind, locationLabel, attrs = [], rates = {}, rate = null } = options;
-
-  const { rows: catalogRows } = await pool.query(
-    `select id, division, by_product, product, matched_by_product, has_data, moisture_rule_band
-     from by_products where division = $1 order by id`,
-    [division]
-  );
+  const catalogRows = await divisionRows(division);
 
   const wanted = new Map(); // attrType -> values
   for (const a of attrs) {
@@ -973,33 +731,25 @@ export async function getVerticalCardStats(division, options = {}) {
   return perRow.flat();
 }
 
+/** a by-product's reported values of one attribute expression, most first */
+const attributeCounts = (row, col, loc) =>
+  countBy(and({ product: row.product, by_product: row.matched_by_product }, loc, hasValue(col)), trimmed(col));
+
 /**
  * Special-attribute values reported for each by-product of a division (for
  * the by-product screen's filter chips): [{ catalogId, byproduct, type, value, count }].
  */
 export async function getVerticalAttributeValues(division, options = {}) {
   const { locationKind, locationLabel } = options;
-  const { rows: catalogRows } = await pool.query(
-    `select id, division, by_product, product, matched_by_product, has_data, moisture_rule_band
-     from by_products where division = $1 order by id`,
-    [division]
-  );
+  const catalogRows = await divisionRows(division);
+  const loc = locationMatch(locationKind, locationLabel);
   const perRow = await Promise.all(
     catalogRows.map(async (row) => {
       if (!row.has_data || !row.matched_by_product) return [];
       const attr = attributeColumn(row);
       if (!attr) return [];
-      const params = [row.product, row.matched_by_product];
-      const loc = buildLocationFilter(locationKind, locationLabel, params);
-      const { rows } = await pool.query(
-        `select trim(${attr.col}) as v, count(*) as n
-         from price_records
-         where product = $1 and by_product = $2 ${loc}
-           and ${attr.col} is not null and trim(${attr.col}) != '' and lower(trim(${attr.col})) != 'null'
-         group by trim(${attr.col}) order by n desc, v`,
-        params
-      );
-      return rows.map((r) => ({ catalogId: row.id, byproduct: row.by_product, type: attr.attrType, value: r.v, count: Number(r.n) }));
+      const rows = await attributeCounts(row, attr.col, loc);
+      return rows.map((r) => ({ catalogId: row.id, byproduct: row.by_product, type: attr.attrType, value: r._id, count: r.n }));
     })
   );
   return perRow.flat();
@@ -1014,11 +764,8 @@ export async function getVerticalAttributeValues(division, options = {}) {
  */
 export async function getVerticalSplitCardStats(division, options = {}) {
   const { date, locationKind, locationLabel, by } = options;
-  const { rows: catalogRows } = await pool.query(
-    `select id, division, by_product, product, matched_by_product, has_data, moisture_rule_band
-     from by_products where division = $1 order by id`,
-    [division]
-  );
+  const catalogRows = await divisionRows(division);
+  const loc = locationMatch(locationKind, locationLabel);
 
   const cardsPerRow = await Promise.all(
     catalogRows.map(async (row) => {
@@ -1026,48 +773,20 @@ export async function getVerticalSplitCardStats(division, options = {}) {
       if (!row.has_data || !row.matched_by_product) return single();
 
       if (by === "rateType") {
-        const params = [row.product, row.matched_by_product];
-        const loc = buildLocationFilter(locationKind, locationLabel, params);
-        const { rows } = await pool.query(
-          `select coalesce(price_type, 'Mandi Rate') as v, count(*) as n
-           from price_records where product = $1 and by_product = $2 ${loc}
-           group by v order by n desc, v`,
-          params
-        );
+        const rows = await countBy(and({ product: row.product, by_product: row.matched_by_product }, loc), RATE_OR_MANDI);
         if (rows.length === 0) return single();
-        return Promise.all(
-          rows.map((r) =>
-            computeCardStats(row, date || null, locationKind, locationLabel, { by, value: r.v, rateType: r.v })
-          )
-        );
+        return Promise.all(rows.map((r) => computeCardStats(row, date || null, locationKind, locationLabel, { by, value: r._id, rateType: r._id })));
       }
 
       const attrType = getProductSpecialAttrType(row.by_product, row.matched_by_product);
       // Maize grades have one declared moisture band; nothing to split on.
       if (attrType === "moisture" && row.moisture_rule_band) return single();
-      const col = attrType === "moisture" ? moistureColumn(row) : ATTR_TYPE_TO_COL[attrType];
+      const col = attrType === "moisture" ? moistureColumn(row) : ATTR_TYPE_TO_COL[attrType] && `$${ATTR_TYPE_TO_COL[attrType]}`;
       if (!col) return single();
-      const params = [row.product, row.matched_by_product];
-      const loc = buildLocationFilter(locationKind, locationLabel, params);
-      const { rows } = await pool.query(
-        `select trim(${col}) as v, count(*) as n
-         from price_records
-         where product = $1 and by_product = $2 ${loc}
-           and ${col} is not null and trim(${col}) != '' and lower(trim(${col})) != 'null'
-         group by trim(${col}) order by n desc, v`,
-        params
-      );
+      const rows = await attributeCounts(row, col, loc);
       if (rows.length === 0) return single();
       return Promise.all(
-        rows.map((r) =>
-          computeCardStats(row, date || null, locationKind, locationLabel, {
-            by,
-            value: r.v,
-            attrType,
-            attrCol: col,
-            attrValue: r.v,
-          })
-        )
+        rows.map((r) => computeCardStats(row, date || null, locationKind, locationLabel, { by, value: r._id, attrType, attrCol: col, attrValue: r._id }))
       );
     })
   );
@@ -1081,33 +800,12 @@ export async function getVerticalSplitCardStats(division, options = {}) {
  */
 export async function getVerticalRateCounts(division, options = {}) {
   const { date, locationKind, locationLabel } = options;
-  const { rows: catalogRows } = await pool.query(
-    `select product, matched_by_product from by_products
-     where division = $1 and has_data and matched_by_product is not null`,
-    [division]
-  );
+  const catalogRows = await divisionRows(division, { has_data: true, matched_by_product: { $ne: null } });
   if (catalogRows.length === 0) return { date: null, counts: [] };
-  const params = [];
-  const pairs = catalogRows.map((r) => {
-    params.push(r.product, r.matched_by_product);
-    return `(product = $${params.length - 1} and by_product = $${params.length})`;
-  });
-  const where = `(${pairs.join(" or ")}) ${buildLocationFilter(locationKind, locationLabel, params)}`;
-  let dayClause = "";
-  if (date) {
-    params.push(String(date).slice(0, 10));
-    dayClause = `and record_date <= $${params.length}`;
-  }
-  const { rows: dayRows } = await pool.query(`select max(record_date) as d from price_records where ${where} ${dayClause}`, params);
-  const day = dayRows[0]?.d;
-  if (!day) return { date: null, counts: [] };
-  const countParams = params.slice(0, date ? params.length - 1 : params.length);
-  countParams.push(day);
-  const { rows } = await pool.query(
-    `select coalesce(price_type, 'Mandi Rate') as rt, count(*) as n
-     from price_records where ${where} and record_date = $${countParams.length}
-     group by rt order by n desc, rt`,
-    countParams
-  );
-  return { date: String(day).slice(0, 10), counts: rows.map((r) => ({ rateType: r.rt, count: Number(r.n) })) };
+  const where = and({ $or: catalogRows.map((r) => ({ product: r.product, by_product: r.matched_by_product })) }, locationMatch(locationKind, locationLabel));
+  const [top] = await run([{ $match: and(where, date ? { record_date: { $lte: day(date) } } : {}) }, { $group: { _id: null, d: { $max: "$record_date" } } }]);
+  const d = top?.d;
+  if (!d) return { date: null, counts: [] };
+  const rows = await countBy(and(where, { record_date: d }), RATE_OR_MANDI);
+  return { date: day(d), counts: rows.map((r) => ({ rateType: r._id, count: r.n })) };
 }
