@@ -65,6 +65,21 @@ recent weeks (same mandis, weekday pattern, rate types and attributes), and the 
 the year before from where the real data ends. Re-running it replaces its earlier sample records; imported, rep and
 admin records are never touched.
 
+### The approval bot
+
+`src/bot.js` checks every report the moment a rep sends it and approves it by itself when every rate is in line
+with that mandi's recent rates (allowing the move the product normally makes) and with the other mandis' rates of
+the day (robust median / MAD). A doubtful rate sends the report to ops ("With ops" in Rate approvals) with the
+reason, e.g. "looks like a price per 100 kg instead of per 40 kg (×2.5)" and the likely right price, and the rep
+gets a note to check it; when the rep sends it again corrected, it is checked again. Every decision is in the
+admin log ("bot: …"). Admin panel → App settings → Approval bot: on/off, approve by itself or only advise, how sure
+it must be. Missed reports are picked up by the 10-minute jobs.
+
+```bash
+node scripts/calibrate-bot.js   # learns each product's normal daily move and range width from the history (re-run monthly)
+node scripts/backtest-bot.js    # real quotes + the same quotes with typical mistakes: how many it approves / catches
+```
+
 ### Moving from Postgres (Supabase)
 
 `scripts/migrate-from-postgres.js` copies every table into MongoDB with the same ids (payment_items go inside their

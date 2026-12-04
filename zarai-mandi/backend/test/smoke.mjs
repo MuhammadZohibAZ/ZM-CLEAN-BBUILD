@@ -29,6 +29,8 @@ const adm = await call("POST", "/admin/login", { email: "admin@test.pk", passwor
 ok("admin signs in", adm.status === 200 && adm.body.user?.role === "admin", adm.body);
 const at = adm.body.token;
 ok("admin summary", typeof (await call("GET", "/admin/summary", null, at)).body.price_records === "number");
+// the approval bot is tested on its own at the end; until then every report waits for the admin as before
+ok("approval bot off for the manual tests", (await call("PUT", "/admin/settings/bot", { value: { enabled: false } }, at)).status === 200);
 
 // Wheat is a catalogue product with price history, so its approved rates reach the market views
 const com = (await call("GET", "/commodities?q=Wheat")).body;
@@ -361,6 +363,92 @@ ok("rep app's \"Retail (Parchun)\" joins the data's Retail Rate (one line, not a
   const { canonicalRateType } = await import("../src/events.js");
   const names = ["Broker/Dealer", "Farmgate", "Stock", "Mandi Rate", "ex-mill"].map(canonicalRateType);
   ok("rep app rate types → the data's names", names.join() === "Broker Rate,Farm Rate,Stock Rate,Mandi Rate,Ex-Mill Rate", names);
+}
+// ── the approval bot (src/bot.js): dummy market data, then right and wrong rates from a rep ──
+{
+  const addDays = (d, n) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86400e3).toISOString().slice(0, 10);
+  const T = pkToday();
+  ok("approval bot on, approving by itself", (await call("PUT", "/admin/settings/bot", { value: { enabled: true, auto_approve: true, min_confidence: 0.85, ask_rep: true } }, at)).status === 200);
+  // a by-product with a commodity linked to it, and a mandi with a province
+  const bp = await M.ByProduct.findOne({ has_data: true, product: { $ne: null } }).sort({ _id: 1 }).lean();
+  const bc = await M.Commodity.findOne({ by_product_id: bp._id }).lean();
+  const home = await M.Location.findOne({ province: { $ne: null }, name: { $ne: null } }).sort({ _id: 1 }).lean();
+  const P = (station, date, min, max, price_type = "Mandi Rate") => ({
+    record_date: date, price_type, product: bp.product, by_product: bp.matched_by_product, province: home.province, district: home.district ?? home.name, station,
+    minimum: min, maximum: max, source: "sample", price_valid: true, arrival_reported: false, arrival_weight_known: false, row_num: 0, created_at: new Date(),
+  });
+  // eight other mandis around Rs 4,600 for the last four days, and this mandi's own last three days
+  const dummy = [];
+  let nextId = 9_000_000;
+  for (let k = 1; k <= 4; k++)
+    for (let i = 0; i < 8; i++) dummy.push(P(`Peer Mandi ${i}`, addDays(T, -k), 4500 + i * 25, 4650 + i * 25));
+  for (let k = 1; k <= 3; k++) dummy.push(P(home.name, addDays(T, -k), 4550, 4700));
+  await M.PriceRecord.collection.insertMany(dummy.map((d) => ({ _id: nextId++, ...d })));
+  await M.ByProduct.updateOne({ _id: bp._id }, { $set: { volatility: { all: { p95: 0.02, p99: 0.05, spread_p99: 0.12, n: 500 }, types: {} } } });
+
+  const br = await call("POST", "/auth/test-rep", { device_id: "bot-test-device-1", city: home.name });
+  const bt = br.body.token;
+  const bst = (await call("GET", "/rep/stations", null, bt)).body.stations;
+  const bAid = bst.find((x) => x.category === "Grain")?.id ?? bst[0].id;
+  const send = (min, max, extra = {}) => call("PUT", "/rep/submissions", { assignment_id: bAid, items: [{ commodity_id: bc._id, price_min: min, price_max: max, rate_type: "Mandi Rate", ...extra }] }, bt);
+  const pub = async (sid) => M.PriceRecord.exists({ rate_id: { $in: await M.Rate.distinct("_id", { submission_id: sid }) } });
+
+  // 1. a right rate: in line with this mandi and the others → live at once, no admin
+  const good = await send(4600, 4720);
+  ok("bot: right rate approved by itself", good.body.status === "accepted" && good.body.ai_review?.applied === "accepted" && good.body.ai_review.confidence >= 0.85, good.body.ai_review);
+  ok("bot: approved rate is on the customer cards", !!(await pub(good.body.id)));
+  ok("bot: logged as the bot", !!(await M.AdminLog.exists({ action: "bot: report accepted", target: `submission ${good.body.id}` })));
+
+  // 2. the same rate per 100 kg (×2.5): held for ops, with the reason and the likely right price; the rep is asked
+  await M.RateSubmission.updateOne({ _id: good.body.id }, { $set: { report_date: addDays(T, -10) } }); // yesterday's report out of the way
+  await M.Rate.updateMany({ submission_id: good.body.id }, { $set: { rate_date: addDays(T, -10) } });
+  const slip = await send(11500, 11800);
+  const sr = slip.body.items?.[0]?.ai_review;
+  ok("bot: ×2.5 slip held for ops", slip.body.status === "ops" && slip.body.ai_review?.decision === "hold", slip.body.ai_review);
+  ok("bot: says it looks like per 100 kg, suggests ~Rs 4,600", sr?.flags.includes("unit_slip") && /100 kg/.test(sr.reasons.join(" ")) && Math.abs(sr.stats.suggested.min - 4600) < 250, sr);
+  ok("bot: held rate not on the customer cards", !(await pub(slip.body.id)));
+  ok("bot: rep asked to check", !!(await M.Notification.exists({ user_id: br.body.user.id, title: "Please check your rate" })));
+  ok("bot: held report waits in the admin panel", (await call("GET", "/admin/submissions", null, at)).body.some((x) => x.id === slip.body.id && x.status === "ops" && x.items[0].ai_review?.decision === "hold"));
+
+  // 3. the rep corrects it: the bot checks again and it goes live
+  const fixed = await send(4620, 4740);
+  ok("bot: corrected rate approved by itself", fixed.body.id === slip.body.id && fixed.body.status === "accepted", fixed.body.ai_review);
+
+  // 4. a missing zero, an extra zero, a wide range, max below min
+  await M.RateSubmission.updateOne({ _id: slip.body.id }, { $set: { report_date: addDays(T, -11) } });
+  await M.Rate.updateMany({ submission_id: slip.body.id }, { $set: { rate_date: addDays(T, -11) } });
+  const zero = await send(46000, 47000);
+  ok("bot: extra zero held (×10)", zero.body.status === "ops" && /extra zero/.test(zero.body.items[0].ai_review.reasons.join(" ")), zero.body.items?.[0]?.ai_review);
+  const wide = await send(3000, 6500);
+  ok("bot: very wide range held", wide.body.status === "ops" && wide.body.items[0].ai_review.flags.includes("wide_range"), wide.body.items?.[0]?.ai_review);
+
+  // 5. one rep +15% while every other mandi is flat: held
+  const jump = await send(5280, 5420);
+  ok("bot: lone +15% jump held", jump.body.status === "ops" && jump.body.items[0].ai_review.flags.includes("peer_outlier"), jump.body.items?.[0]?.ai_review);
+
+  // 6. the whole market moved +12% today (other mandis already report it): the same move here is the market, approved
+  await M.PriceRecord.collection.insertMany(Array.from({ length: 8 }, (_, i) => ({ _id: nextId++, ...P(`Peer Mandi ${i}`, T, 5050 + i * 25, 5200 + i * 25) })));
+  const market = await send(5150, 5300);
+  ok("bot: market-wide move recognised and approved", market.body.status === "accepted" && market.body.items[0].ai_review.decision === "approve", market.body.items?.[0]?.ai_review);
+
+  // 7. advise only: the verdict is written, the admin approves
+  await M.RateSubmission.updateOne({ _id: market.body.id }, { $set: { report_date: addDays(T, -12) } });
+  await M.Rate.updateMany({ submission_id: market.body.id }, { $set: { rate_date: addDays(T, -12) } });
+  await call("PUT", "/admin/settings/bot", { value: { enabled: true, auto_approve: false, min_confidence: 0.85 } }, at);
+  const adv = await send(5150, 5300);
+  ok("bot: advise mode leaves it to the admin", adv.body.status === "sent" && adv.body.ai_review?.decision === "approve" && adv.body.ai_review.mode === "advise", adv.body.ai_review);
+  await call("PUT", "/admin/settings/bot", { value: { enabled: true, auto_approve: true, min_confidence: 0.85 } }, at);
+  const run = await call("POST", "/admin/bot/run", { ids: [adv.body.id] }, at);
+  ok("bot: 'check again' approves it once allowed", run.body.accepted === 1 && (await M.RateSubmission.findById(adv.body.id).lean()).status === "accepted", run.body);
+  const sum = (await call("GET", "/admin/bot/summary", null, at)).body;
+  ok("bot: today's numbers", sum.today.accepted >= 4 && sum.today.to_ops >= 3, sum);
+
+  // 8. off: reports wait for the admin
+  await call("PUT", "/admin/settings/bot", { value: { enabled: false } }, at);
+  await M.RateSubmission.updateOne({ _id: adv.body.id }, { $set: { report_date: addDays(T, -13) } });
+  await M.Rate.updateMany({ submission_id: adv.body.id }, { $set: { rate_date: addDays(T, -13) } });
+  const off = await send(4600, 4720);
+  ok("bot: off → waits for the admin", off.body.status === "sent" && !off.body.ai_review, off.body);
 }
 await close();
 console.log(fails ? `${fails} FAILED` : "all passed");

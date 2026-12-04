@@ -152,6 +152,8 @@ const defs = {
     completeness: oneOf(["full", "partial"], "full"),
     rate_type: str(), sent_by: str(), note: str(), review_note: str(),
     submitted_at: { type: Date, default: null },
+    // the approval bot's verdict on the rates it last checked (src/bot.js): decision, confidence, summary, message for ops
+    ai_review: { type: Mixed, default: null },
     updated_at: created,
   }, { numericId: true, indexes: [[{ assignment_id: 1, report_date: 1 }, { unique: true }], [{ status: 1, submitted_at: -1 }], [{ report_date: 1 }]] }),
 
@@ -164,6 +166,7 @@ const defs = {
     rate_type: str(),
     attributes: { type: Mixed, default: () => ({}) },
     published: { type: Boolean, default: false },
+    ai_review: { type: Mixed, default: null }, // the approval bot's check of this rate (src/bot.js)
     created_at: created,
   }, { numericId: true, indexes: [[{ commodity_id: 1, location_id: 1, rate_date: 1 }], [{ submission_id: 1 }], [{ published: 1, _id: -1 }]] }),
 
@@ -345,6 +348,8 @@ const defs = {
     small_sample: { type: Boolean, default: false },
     has_data: { type: Boolean, default: false },
     moisture_rule_band: str(),
+    // how far its prices normally move, learnt from the price history (scripts/calibrate-bot.js), for the approval bot
+    volatility: { type: Mixed, default: null },
   }, { numericId: true, indexes: [[{ division: 1, _id: 1 }]] }),
 
   CatalogEntry: schema("catalog_entries", {
@@ -418,4 +423,6 @@ export const DEFAULT_SETTINGS = {
   price_month: 2000,
   features: { tutorial: true, videos: true, voice: true, product_trials: true },
   rep: { video_pay: 50, auto_approve_reps: false },
+  // the approval bot (src/bot.js): checks every report as it is sent; auto_approve off = it only advises
+  bot: { enabled: true, auto_approve: true, min_confidence: 0.85, ask_rep: true },
 };

@@ -41,7 +41,7 @@ function rateTypeChoices(t) {
 }
 /** The rate type a rate is stored under for this product: of the names it may stand for ("Broker/Dealer"),
  * the one the product's history uses most. */
-async function datasetRateType(t, product, byProduct) {
+export async function datasetRateType(t, product, byProduct) {
   const choices = rateTypeChoices(t);
   if (choices.length === 1) return choices[0];
   const counts = await Promise.all(choices.map((price_type) => M.PriceRecord.countDocuments({ product, by_product: byProduct, price_type })));
@@ -64,7 +64,7 @@ function moistureRange(v) {
 }
 
 /** A commodity's catalogue entry, linking it by name the first time if it was never linked. */
-async function catalogueOf(commodity) {
+export async function catalogueOf(commodity) {
   if (commodity.by_product_id != null) return M.ByProduct.findById(commodity.by_product_id).lean();
   const name = new RegExp(`^${escapeRegex(commodity.name)}$`, "i");
   const b = await M.ByProduct.findOne({ division: commodity.category, $or: [{ display_name: name }, { display_name: { $in: [null, ""] }, by_product: name }] }).lean();

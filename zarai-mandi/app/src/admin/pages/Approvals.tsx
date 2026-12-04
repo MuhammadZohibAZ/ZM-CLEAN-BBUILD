@@ -1,7 +1,8 @@
-// Rate approvals: reports reps sent, waiting for the admin. Each rate shows the last price at that
-// mandi so a wrong number stands out; prices can be corrected before approving.
+// Rate approvals: reports reps sent. The approval bot (backend src/bot.js) checks each one as it arrives and
+// approves the ones in line with the market by itself; the rest wait here "With ops", with the bot's reasons.
+// Each rate shows the last price at that mandi so a wrong number stands out; prices can be corrected first.
 import { useMemo, useState } from "react"
-import { api, type Submission } from "../api"
+import { api, type Item, type Submission } from "../api"
 import { PageHead } from "../AdminApp"
 import { Button, Notice, Pill, Tabs, day, rs, useAction, useLoad, when } from "../ui"
 
@@ -20,6 +21,19 @@ export function ApprovalsPage({ onChange }: { onChange: () => void }) {
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const act = useAction()
   const pending = (data ?? []).filter((s) => ["sent", "waiting", "ops"].includes(s.status))
+  const bot = useLoad<{ settings: { enabled: boolean; auto_approve: boolean; min_confidence: number }; today: { accepted: number; to_ops: number } }>("/admin/bot/summary")
+  const [ran, setRan] = useState<string | null>(null)
+  const recheck = async () => {
+    const ok = await act.run("bot", async () => {
+      const r = await api<{ checked: number; accepted: number; to_ops: number }>("POST", "/admin/bot/run", {})
+      setRan(`Checked ${r.checked} report${r.checked === 1 ? "" : "s"}: ${r.accepted} approved, ${r.to_ops} need a check.`)
+    })
+    if (ok) {
+      reload()
+      bot.reload()
+      onChange()
+    }
+  }
 
   const bulk = async () => {
     const ok = await act.run("bulk", () => api("POST", "/admin/submissions/bulk", { ids: [...picked], status: "accepted" }))
@@ -33,10 +47,11 @@ export function ApprovalsPage({ onChange }: { onChange: () => void }) {
     <>
       <PageHead
         title="Rate approvals"
-        sub="Rates from reps reach customers only after you approve them."
+        sub="Rates from reps reach customers once approved. The approval bot approves the ones in line with the market by itself; the rest wait here."
         right={
           filter === "pending" && pending.length > 0 ? (
             <div className="zm-row">
+              <Button tone="plain" busy={act.busy === "bot"} onClick={recheck}>Check all with the bot</Button>
               <Button tone="plain" onClick={() => setPicked(picked.size === pending.length ? new Set() : new Set(pending.map((s) => s.id)))}>
                 {picked.size === pending.length ? "Clear selection" : "Select all"}
               </Button>
@@ -47,6 +62,14 @@ export function ApprovalsPage({ onChange }: { onChange: () => void }) {
           ) : null
         }
       />
+      {bot.data && (
+        <div className="zm-muted" style={{ fontSize: 13, margin: "-4px 0 10px" }}>
+          {!bot.data.settings.enabled
+            ? "Approval bot is off (App settings → Approval bot)."
+            : `Approval bot ${bot.data.settings.auto_approve ? "approves by itself" : "advises only"} · today: ${bot.data.today.accepted} approved by the bot, ${bot.data.today.to_ops} sent to ops`}
+        </div>
+      )}
+      {ran && <Notice tone="good">{ran}</Notice>}
       <Tabs value={filter} onChange={(f) => { setFilter(f); setPicked(new Set()) }} options={[["pending", "Waiting"], ["accepted", "Approved"], ["rejected", "Sent back"], ["all", "All"]]} />
       {act.error && <Notice tone="bad">{act.error}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
@@ -108,8 +131,22 @@ function Report({ s, picked, onPick, onDone }: { s: Submission; picked: boolean;
             </div>
           </div>
         </div>
-        <Pill tone={tone}>{label}</Pill>
+        <div className="zm-row">
+          {s.ai_review && <BotBadge r={s.ai_review} />}
+          <Pill tone={tone}>{label}</Pill>
+        </div>
       </div>
+      {s.ai_review?.decision === "hold" && open && (
+        <div className="zm-notice info" style={{ marginTop: 8 }}>
+          <b>Bot:</b> {s.ai_review.summary}
+          {s.ai_review.ops_message && (
+            <div className="zm-row" style={{ marginTop: 6 }}>
+              <Button tone="plain" onClick={() => navigator.clipboard?.writeText(`${s.ai_review!.ops_message}\n\n${s.ai_review!.ops_message_ur ?? ""}`)}>Copy message for the rep</Button>
+              <span className="zm-muted" style={{ fontSize: 12 }}>The rep was also sent a note in the app.</span>
+            </div>
+          )}
+        </div>
+      )}
       {s.note && <Notice>Rep's note: {s.note}</Notice>}
       {s.review_note && !open && <div className="zm-muted" style={{ fontSize: 12, marginTop: 6 }}>Your note: {s.review_note}</div>}
       <table style={{ marginTop: 10 }}>
@@ -121,6 +158,7 @@ function Report({ s, picked, onPick, onDone }: { s: Submission; picked: boolean;
             <th style={{ textAlign: "right" }}>Max</th>
             <th>Last at this mandi</th>
             <th>Change</th>
+            <th>Bot</th>
           </tr>
         </thead>
         <tbody>
@@ -151,6 +189,12 @@ function Report({ s, picked, onPick, onDone }: { s: Submission; picked: boolean;
               )}
               <td className="zm-muted">{it.last ? `${rs(it.last.min)}–${rs(it.last.max).replace("Rs ", "")} on ${it.last.date}` : "no earlier rate"}</td>
               <td>{change == null ? "—" : <Pill tone={Math.abs(change) > 20 ? "bad" : Math.abs(change) > 8 ? "warn" : "plain"}>{change > 0 ? "+" : ""}{change.toFixed(1)}%</Pill>}</td>
+              <td style={{ maxWidth: 320 }}>
+                <RateVerdict
+                  it={it}
+                  onUse={open ? (sg) => setEdits((x) => ({ ...x, [it.id]: { price_min: String(sg.min), price_max: String(sg.max) } })) : undefined}
+                />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -176,6 +220,42 @@ function Report({ s, picked, onPick, onDone }: { s: Submission; picked: boolean;
       {s.status === "accepted" && (
         <div className="zm-row" style={{ marginTop: 10 }}>
           <Button tone="plain" busy={act.busy === "waiting"} onClick={() => review("waiting")}>Take off the apps (back to waiting)</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const pctText = (x?: number) => (x == null ? "" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(1)}%`)
+
+function BotBadge({ r }: { r: NonNullable<Submission["ai_review"]> }) {
+  const conf = `${Math.round(r.confidence * 100)}%`
+  if (r.applied === "accepted") return <Pill tone="good">Approved by bot · {conf}</Pill>
+  if (r.decision === "hold") return <Pill tone="bad">Bot: {r.held} to check</Pill>
+  return <Pill tone="plain">Bot: looks right · {conf}</Pill>
+}
+
+/** The bot's verdict on one rate: ✓ with how it compares, or the reasons it was held (and a suggested fix). */
+function RateVerdict({ it, onUse }: { it: Item; onUse?: (sg: { min: number; max: number }) => void }) {
+  const r = it.ai_review
+  if (!r) return <span className="zm-muted">—</span>
+  const st = r.stats ?? {}
+  const vs = [
+    st.station_delta != null && `${pctText(st.station_delta)} vs this mandi`,
+    st.peer_dev != null && `${pctText(st.peer_dev)} vs ${st.peer_scope === "province" ? "province" : "Pakistan"} (${st.peer_count})`,
+  ].filter(Boolean).join(" · ")
+  if (r.decision === "approve")
+    return (
+      <span style={{ fontSize: 12 }}>
+        <Pill tone="good">✓ {Math.round(r.confidence * 100)}%</Pill> <span className="zm-muted">{vs}</span>
+      </span>
+    )
+  return (
+    <div style={{ fontSize: 12 }}>
+      <Pill tone="bad">Check</Pill> {r.reasons.join(" ")}
+      {st.suggested && onUse && (
+        <div style={{ marginTop: 4 }}>
+          <Button tone="plain" onClick={() => onUse(st.suggested!)}>Use Rs {st.suggested.min.toLocaleString()}–{st.suggested.max.toLocaleString()}</Button>
         </div>
       )}
     </div>

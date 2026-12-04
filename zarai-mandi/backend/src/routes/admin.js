@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { M, byId, insert, out, outAll, tx } from "../db.js";
 import { auth, contains, emailOk, fail, h, id, need, newSession, pkDayStart, today } from "../http.js";
 import { forgetSettings } from "../settings.js";
+import { botReview, botSettings } from "../bot.js";
 import {
   acceptNewRates, notify, onDirectPaymentChecked, onPayoutStatus, onRepApproved, onStationReply,
   publishRateRecord, setSubmissionStatus, unpublishRates,
@@ -115,6 +116,7 @@ async function submissionRows(subs) {
         id: x._id, commodity_id: x.commodity_id, commodity: c.name ?? null, commodity_ur: c.name_ur ?? null, category: c.category ?? null,
         in_catalogue: c.by_product_id != null,
         price_min: x.price_min, price_max: x.price_max, rate_type: x.rate_type, attributes: x.attributes, published: x.published,
+        ai_review: x.ai_review ?? null,
         last: last ? { min: last.minimum, max: last.maximum, date: last.record_date } : null,
       };
     }));
@@ -180,6 +182,31 @@ r.post("/submissions/bulk", h(async (req, res) => {
   if (!Array.isArray(ids) || !ids.length) fail(400, "ids must be a list");
   for (const sid of ids) await review(req, id(sid), { status: req.body.status, review_note: req.body.review_note });
   res.json({ ok: true, count: ids.length });
+}));
+
+// ── Approval bot (src/bot.js) ────────────────────────────────────────────────
+/** Check reports again (all waiting ones, or these ids) and apply the verdict as the settings say. */
+r.post("/bot/run", h(async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) && req.body.ids.length
+    ? req.body.ids.map((x) => id(x))
+    : await M.RateSubmission.distinct("_id", await pendingFilter());
+  const results = [];
+  for (const sid of ids.slice(0, 200)) {
+    const v = await botReview(sid, { force: true });
+    if (v) results.push({ id: sid, decision: v.decision, applied: v.applied ?? null, confidence: v.confidence, summary: v.summary });
+  }
+  await log(req, "bot run", `${results.length} reports`, { accepted: results.filter((x) => x.applied === "accepted").length });
+  res.json({ checked: results.length, accepted: results.filter((x) => x.applied === "accepted").length, to_ops: results.filter((x) => x.decision === "hold").length, results });
+}));
+
+/** What the bot did today. */
+r.get("/bot/summary", h(async (_req, res) => {
+  const since = pkDayStart(today());
+  const [accepted, toOps] = await Promise.all([
+    M.AdminLog.countDocuments({ action: "bot: report accepted", created_at: { $gte: since } }),
+    M.AdminLog.countDocuments({ action: "bot: report to ops", created_at: { $gte: since } }),
+  ]);
+  res.json({ settings: await botSettings(), today: { accepted, to_ops: toOps } });
 }));
 
 // ── Rates on the apps ────────────────────────────────────────────────────────

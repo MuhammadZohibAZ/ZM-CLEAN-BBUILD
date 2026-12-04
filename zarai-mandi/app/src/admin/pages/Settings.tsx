@@ -9,6 +9,8 @@ type Banner = { on: boolean; text: string; text_ur: string; tone: "info" | "warn
 type Trial = { account_days: number; product_days: number; history_days: number }
 type Features = Record<string, boolean>
 type RepSet = { video_pay: number; auto_approve_reps: boolean }
+type BotSet = { enabled: boolean; auto_approve: boolean; min_confidence: number; ask_rep: boolean }
+const BOT_DEFAULT: BotSet = { enabled: true, auto_approve: true, min_confidence: 0.85, ask_rep: true }
 
 const FEATURE_LABELS: Record<string, string> = {
   tutorial: "First-time tutorial (customer app)",
@@ -76,6 +78,34 @@ export function SettingsPage() {
           {(v, set) => (
             <>
               <Field label="Pay for a mandi video (Rs per station per day)"><input type="number" min={0} value={v.video_pay} onChange={(e) => set({ ...v, video_pay: Number(e.target.value) })} style={{ width: 200 }} /></Field>
+            </>
+          )}
+        </Group>
+        <Group title="Approval bot" k="bot" at={at("bot")} initial={{ ...BOT_DEFAULT, ...get<Partial<BotSet>>("bot", {}) }} onSaved={rows.reload}>
+          {(v, set) => (
+            <>
+              <p className="zm-muted" style={{ marginTop: 0, fontSize: 13 }}>
+                Checks every report as a rep sends it, against that mandi's recent rates and the other mandis' rates. Reports in line with the market go live by themselves; the rest wait in Rate approvals with the reason.
+              </p>
+              <label className="zm-row" style={{ marginBottom: 8 }}>
+                <input type="checkbox" checked={v.enabled} onChange={(e) => set({ ...v, enabled: e.target.checked })} style={{ width: 18 }} />
+                Check reports as they arrive (off: every report waits for you)
+              </label>
+              <label className="zm-row" style={{ marginBottom: 8 }}>
+                <input type="checkbox" checked={v.auto_approve} disabled={!v.enabled} onChange={(e) => set({ ...v, auto_approve: e.target.checked })} style={{ width: 18 }} />
+                Approve by itself (off: it only shows its verdict, you approve)
+              </label>
+              <label className="zm-row" style={{ marginBottom: 8 }}>
+                <input type="checkbox" checked={v.ask_rep} disabled={!v.enabled} onChange={(e) => set({ ...v, ask_rep: e.target.checked })} style={{ width: 18 }} />
+                Ask the rep to check a doubtful rate (a note in the rep app)
+              </label>
+              <Field label="Approve only when it is at least this sure">
+                <select value={String(v.min_confidence)} onChange={(e) => set({ ...v, min_confidence: Number(e.target.value) })} style={{ width: 360 }}>
+                  <option value="0.85">85% — this mandi or the market agrees (more automatic)</option>
+                  <option value="0.88">88% — one agrees and the other has no objection</option>
+                  <option value="0.97">97% — both this mandi and the market agree (strictest)</option>
+                </select>
+              </Field>
             </>
           )}
         </Group>

@@ -84,6 +84,32 @@ export type Item = {
   /** false: the product isn't in the customer catalogue, so approving it won't show it to customers */
   in_catalogue?: boolean
   last: { min: number; max: number; date: string } | null
+  /** the approval bot's check of this rate (backend src/bot.js) */
+  ai_review?: RateReview | null
+}
+export type RateReview = {
+  decision: "approve" | "hold"
+  confidence: number
+  flags: string[]
+  reasons: string[]
+  stats: {
+    price_type?: string
+    station_ref?: number; station_delta?: number; station_allowed?: number
+    peer_scope?: "province" | "pakistan"; peer_count?: number; peer_median?: number; peer_dev?: number; peer_z?: number
+    suggested?: { min: number; max: number }
+  }
+}
+export type ReportReview = {
+  decision: "approve" | "hold"
+  confidence: number
+  checked: number
+  held: number
+  summary: string
+  ops_message?: string
+  ops_message_ur?: string
+  mode: "auto" | "advise"
+  applied?: "accepted" | "ops" | null
+  reviewed_at: string
 }
 export type Submission = {
   id: number
@@ -102,6 +128,7 @@ export type Submission = {
   rep_phone: string | null
   rep_code: string | null
   items: Item[]
+  ai_review?: ReportReview | null
 }
 export type Commodity = { id: number; name: string; name_ur: string | null; category: string }
 export type Place = { id: number; name: string; district: string | null; province: string | null }

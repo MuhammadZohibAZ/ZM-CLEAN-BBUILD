@@ -5,6 +5,7 @@ import { pkDayStart, today } from "./http.js";
 import { chargeSaved, sendPush } from "./providers.js";
 import { createPayment, quote } from "./routes/customer.js";
 import { activatePayment, notify } from "./events.js";
+import { botPass } from "./bot.js";
 
 const REMINDER_HOUR = Number(process.env.REMINDER_HOUR || 11);
 const RETRY_DAYS = [1, 2, 3];
@@ -78,6 +79,7 @@ export async function runJobsOnce() {
   await housekeeping();
   await renewals();
   await rateReminders();
+  await botPass();
 }
 
 export function startJobs() {
@@ -85,6 +87,7 @@ export function startJobs() {
     housekeeping().catch((e) => console.error("jobs:", e.message));
     renewals().catch((e) => console.error("renewals:", e.message));
     rateReminders().catch((e) => console.error("reminders:", e.message));
+    botPass().catch((e) => console.error("bot:", e.message));
   };
   tick();
   setInterval(tick, 10 * 60_000).unref();

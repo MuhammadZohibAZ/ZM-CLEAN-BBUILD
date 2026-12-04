@@ -4,6 +4,7 @@ import { auth, escapeRegex, fail, h, id, need, now, today } from "../http.js";
 import { placeId } from "../places.js";
 import { videoPay } from "../settings.js";
 import { unpublishRates } from "../events.js";
+import { botReviewSafe } from "../bot.js";
 
 const r = Router();
 r.use(auth("rep"));
@@ -201,6 +202,8 @@ r.put("/submissions", h(async (req, res) => {
     }
     return s;
   });
+  // the approval bot checks the new rates at once: a report in line with the market goes live by itself
+  if (status === "sent") await botReviewSafe(sid);
   res.status(old ? 200 : 201).json(await submission(sid, req.user.id));
 }));
 
