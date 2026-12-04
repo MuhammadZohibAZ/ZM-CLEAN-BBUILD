@@ -380,7 +380,7 @@ const defs = {
     arrivals: Number, arrivals_unit: Number,
     moisture_raw: String, moisture_min: Number, moisture_max: Number,
     new_old: String, specification: String, quality: String,
-    source: oneOf(["import", "rep", "admin"], "import"), // the imported sheets, an approved rep report, or the panel
+    source: oneOf(["import", "rep", "admin", "sample"], "import"), // the imported sheets, an approved rep report, the panel, or scripts/fill-sample-prices.js
     rate_id: Number,
     created_at: created,
     price_valid: Boolean, arrival_reported: Boolean, arrival_weight_known: Boolean, arrival_weight_kg: Number,
@@ -416,6 +416,6 @@ export const DEFAULT_SETTINGS = {
   banner: { on: false, text: "", text_ur: "", tone: "info" },
   trial: { account_days: 2, product_days: 2, history_days: 7 },
   price_month: 2000,
-  features: { tutorial: true, videos: true, voice: true, product_trials: true, live_rep_rates: true },
+  features: { tutorial: true, videos: true, voice: true, product_trials: true },
   rep: { video_pay: 50, auto_approve_reps: false },
 };

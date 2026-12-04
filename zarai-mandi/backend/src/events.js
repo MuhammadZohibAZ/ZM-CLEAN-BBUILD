@@ -17,10 +17,35 @@ export const notify = (user_id, kind, title, body = null, link = null) =>
 
 /** "Ex-mill rate" / "mandi" / null → "Ex-Mill Rate" / "Mandi Rate" / "Mandi Rate" (the names in price_records). */
 export function canonicalRateType(t) {
+  return rateTypeChoices(t)[0];
+}
+
+// The rep app's price-type options are named differently from the market data's rate types; a rate must
+// land on the data's name, or the customer app shows it as a rate type of its own beside the history.
+const REP_RATE_TYPES = {
+  "retail (parchun)": ["Retail Rate"], parchun: ["Retail Rate"], retail: ["Retail Rate"],
+  "broker/dealer": ["Broker Rate", "Dealer Rate"], "dealer/broker": ["Dealer Rate", "Broker Rate"],
+  farmgate: ["Farm Rate"], "farm gate": ["Farm Rate"], farm: ["Farm Rate"],
+  stock: ["Stock Rate"], mandi: ["Mandi Rate"], wholesale: ["Wholesale Rate"], export: ["Export Rate"],
+  "ex-mill": ["Ex-Mill Rate"], "ex mill": ["Ex-Mill Rate"], mill: ["Ex-Mill Rate"], "mill gate": ["Ex-Mill Rate"], millgate: ["Ex-Mill Rate"],
+  broker: ["Broker Rate"], dealer: ["Dealer Rate"],
+};
+/** The market data's names a rate type may stand for, most likely first. */
+function rateTypeChoices(t) {
   const s = String(t ?? "").trim();
-  if (!s) return "Mandi Rate";
+  if (!s) return ["Mandi Rate"];
+  const key = s.toLowerCase().replace(/\s+rate$/, "").replace(/\s+/g, " ");
+  if (REP_RATE_TYPES[key]) return REP_RATE_TYPES[key];
   const cap = s.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (_, a, b) => a + b.toUpperCase());
-  return / rate$/i.test(s) ? cap : `${cap} Rate`;
+  return [/ rate$/i.test(s) ? cap : `${cap} Rate`];
+}
+/** The rate type a rate is stored under for this product: of the names it may stand for ("Broker/Dealer"),
+ * the one the product's history uses most. */
+async function datasetRateType(t, product, byProduct) {
+  const choices = rateTypeChoices(t);
+  if (choices.length === 1) return choices[0];
+  const counts = await Promise.all(choices.map((price_type) => M.PriceRecord.countDocuments({ product, by_product: byProduct, price_type })));
+  return choices[counts.indexOf(Math.max(...counts))];
 }
 
 const rs = (n) => Math.round(Number(n)).toLocaleString("en-US");
@@ -70,7 +95,7 @@ export async function publishRateRecord(rateId, source = "rep") {
   const a = r.attributes ?? {};
   const [mMin, mMax] = a.moisture ? moistureRange(a.moisture) : [null, null];
   const record = {
-    record_date: r.rate_date, price_type: canonicalRateType(r.rate_type), product, by_product: byProduct,
+    record_date: r.rate_date, price_type: await datasetRateType(r.rate_type, product, byProduct), product, by_product: byProduct,
     province: province || "Pakistan", district: l.district || l.name || "Unknown", station: l.name || "Unknown",
     minimum: r.price_min ?? r.price_max ?? r.price_avg, maximum: r.price_max ?? r.price_min ?? r.price_avg,
     arrivals: numOrNull(a.arrivals), arrivals_unit: numOrNull(a.arrivals_unit),

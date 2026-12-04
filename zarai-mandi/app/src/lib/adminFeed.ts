@@ -10,7 +10,7 @@ export type AppConfig = {
   banner?: { on: boolean; text: string; text_ur: string; tone: "info" | "warn" | "good" }
   trial?: { account_days: number; product_days: number; history_days: number }
   price_month?: number
-  features?: Partial<Record<"tutorial" | "videos" | "voice" | "product_trials" | "live_rep_rates", boolean>>
+  features?: Partial<Record<"tutorial" | "videos" | "voice" | "product_trials", boolean>>
 }
 export type AppUpdate = {
   id: number

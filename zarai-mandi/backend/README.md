@@ -55,7 +55,15 @@ every start (safe to re-run).
 MONGODB_URI=mongodb+srv://… node scripts/import-market.js            # catalogue + every price record, links commodities
 MONGODB_URI=mongodb+srv://… node scripts/import-market.js --replace  # after a new sheet import: imported records replaced, rep/admin records kept
 MONGODB_URI=mongodb+srv://… node scripts/make-admin.js you@example.com 'a long password' "Your Name"
+MONGODB_URI=mongodb+srv://… node scripts/fill-sample-prices.js --to 2026-12-04  # sample prices from the end of the imported year to that day
+MONGODB_URI=mongodb+srv://… node scripts/fill-sample-prices.js --remove         # takes every sample record out again
 ```
+
+The imported sheets end on 23 Sep 2026. `fill-sample-prices.js` fills the days after that (marked `source: "sample"`)
+so every by-product's charts run on until the reps' approved rates take over. Each day copies the by-product's own
+recent weeks (same mandis, weekday pattern, rate types and attributes), and the price level follows the same season of
+the year before from where the real data ends. Re-running it replaces its earlier sample records; imported, rep and
+admin records are never touched.
 
 ### Moving from Postgres (Supabase)
 

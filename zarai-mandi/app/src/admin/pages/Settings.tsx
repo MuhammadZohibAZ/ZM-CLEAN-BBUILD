@@ -15,7 +15,6 @@ const FEATURE_LABELS: Record<string, string> = {
   videos: "Videos tab (customer app)",
   voice: "Voice read-out",
   product_trials: "Free trial of single products (View All)",
-  live_rep_rates: "“Live from mandi representatives” panel on the rates screen",
 }
 
 export function SettingsPage() {
@@ -63,7 +62,7 @@ export function SettingsPage() {
         <Group title="Features" k="features" at={at("features")} initial={get<Features>("features", {})} onSaved={rows.reload}>
           {(v, set) => (
             <>
-              {Object.keys({ ...FEATURE_LABELS, ...v }).map((f) => (
+              {Object.keys(FEATURE_LABELS).map((f) => (
                 <label key={f} className="zm-row" style={{ marginBottom: 8 }}>
                   <input type="checkbox" checked={v[f] !== false} onChange={(e) => set({ ...v, [f]: e.target.checked })} style={{ width: 18 }} />
                   {FEATURE_LABELS[f] ?? f}
