@@ -28,6 +28,13 @@ const P = {
   table: "M4 4h16v16H4z M4 10h16 M10 4v16",
   layers: "M12 3l9 5-9 5-9-5 9-5z M3 13l9 5 9-5",
   info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-4 M12 8h.01",
+  news: "M4 5h12v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2V5z M16 9h4v9a2 2 0 0 1-2 2 M7.5 9h5 M7.5 12.5h5 M7.5 16h3",
+  share: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8.6 13.5l6.8 4 M15.4 6.5l-6.8 4",
+  arrowRight: "M5 12h14 M13 6l6 6-6 6",
+  trend: "M3 17l6-6 4 4 8-8 M15 7h6v6",
+  box: "M21 8l-9-5-9 5 9 5 9-5z M3 8v8l9 5 9-5V8 M12 13v8",
+  drop: "M12 3s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11z",
+  store: "M4 10v10h16V10 M3 10l2-6h14l2 6z M9 20v-5h6v5",
 };
 export type IconName = keyof typeof P;
 

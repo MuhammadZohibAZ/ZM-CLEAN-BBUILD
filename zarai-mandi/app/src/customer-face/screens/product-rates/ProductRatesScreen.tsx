@@ -16,8 +16,10 @@ import { BestPlaces } from "./BestPlaces";
 import { FilterDock, type FilterUiProps } from "./FilterDock";
 import { FilterDrawer } from "./FilterDrawer";
 import { FilterRail } from "./FilterRail";
-import { makeFmt, shortRate, stripMandi } from "./format";
+import { makeFmt, normLoc, shortRate, stripMandi } from "./format";
 import { MandiDetailSheet } from "./MandiDetailSheet";
+import { isUpdateSeen, resolveMandiUpdates } from "./mandiUpdates";
+import { MandiUpdateSheet } from "./MandiUpdateSheet";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
 import { PriceHero } from "./PriceHero";
@@ -222,6 +224,50 @@ export function ProductRatesScreen({
     );
   }, [rows, dates, tableDay, interval, inList, sort, scope, tableRange]);
   const periodLabel = tableRange ? `${f.day(tableRange.start)} – ${f.day(tableRange.end)}` : undefined;
+
+  // ─── Mandi updates ────────────────────────────────────────────
+  // Zarai Mandi's daily note per mandi (the WhatsApp "Update" message) for the
+  // day shown, limited to the mandis this screen lists. Its numbers come from
+  // the same approved reports as the table.
+  const mandiUpdates = useMemo(
+    () =>
+      busy
+        ? []
+        : resolveMandiUpdates(rows, name, day).filter((u) =>
+            inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow),
+          ),
+    [busy, rows, name, day, inList],
+  );
+  const [updateSheet, setUpdateSheet] = useState<number | null>(null);
+  const [, setSeenTick] = useState(0);
+  const openUpdate = (mandi?: string) => {
+    const i = mandi ? mandiUpdates.findIndex((u) => normLoc(u.mandiName) === normLoc(mandi)) : 0;
+    setUpdateSheet(Math.max(0, i));
+    say("Mandi update", "منڈی اپڈیٹ");
+  };
+  const hasUpdate = (mandi: string) => mandiUpdates.some((u) => normLoc(u.mandiName) === normLoc(mandi));
+  const updateLine = (() => {
+    const n = mandiUpdates.length;
+    if (!n) return null;
+    const names = mandiUpdates.map((u) => tm(stripMandi(u.mandiName)));
+    // One short line under the title; the sheet names every mandi.
+    const when = day === latest ? f.tx("today", "آج") : f.day(day);
+    const text =
+      n === 1
+        ? f.tx(`${names[0]} update ${day === latest ? "today" : when}`, `${names[0]} کی ${when} کی اپڈیٹ`)
+        : f.tx(`${n} mandi updates ${day === latest ? "today" : when}`, `${when} کی ${f.digits(n)} منڈی اپڈیٹس`);
+    return {
+      text,
+      label: f.tx(`Open ${n === 1 ? "the mandi update" : `${n} mandi updates`}: ${names.join(", ")}`, `منڈی اپڈیٹ کھولیں: ${names.join("، ")}`),
+      unread: mandiUpdates.some((u) => !isUpdateSeen(name, u)),
+      onOpen: () => openUpdate(),
+    };
+  })();
+  // The table tags mandis only while it shows the same day as the updates.
+  const updateMandis = useMemo(
+    () => (tableRange || tableDay !== day ? undefined : new Set(mandiUpdates.map((u) => normLoc(u.mandiName)))),
+    [mandiUpdates, tableRange, tableDay, day],
+  );
 
   // Same maths as the headline number, so tapping a day shows matching values.
   const sparkSource = useMemo(() => {
@@ -456,6 +502,7 @@ export function ProductRatesScreen({
           say(next === "overview" ? "Overview" : "Trends", next === "overview" ? "جائزہ" : "رجحانات");
         }}
         compact={headerCompact && tab === "overview" && stats.count > 0 ? { price: f.rs(stats.mid), change: heroChangeText, dir: heroDir } : null}
+        updates={updateLine}
       />
 
       <div
@@ -590,6 +637,8 @@ export function ProductRatesScreen({
               primary={primaryAttr(getProductSpecialAttrType(byproduct, product))}
               loading={busy}
               emptyNote={tableRange || tableDate ? null : emptyState}
+              updateMandis={updateMandis}
+              onOpenUpdate={openUpdate}
               onOpen={(e) => {
                 setDetail({ mandi: e.row.mandiName, rate: e.row.rateType });
                 const m = stripMandi(e.row.mandiName);
@@ -664,6 +713,25 @@ export function ProductRatesScreen({
             setScope({ kind: "mandi", label: detail.mandi });
             setDetail(null);
           }}
+          onOpenUpdate={hasUpdate(detail.mandi) ? () => openUpdate(detail.mandi) : undefined}
+        />
+      )}
+
+      {updateSheet !== null && mandiUpdates.length > 0 && (
+        <MandiUpdateSheet
+          f={f}
+          tm={tm}
+          tr={tr}
+          byproduct={name}
+          byproductLabel={tc(name)}
+          updates={mandiUpdates}
+          startIndex={updateSheet}
+          isLatest={day === latest}
+          onClose={() => {
+            setUpdateSheet(null);
+            setSeenTick((n) => n + 1);
+          }}
+          onListen={(text) => speakText(text)}
         />
       )}
     </div>

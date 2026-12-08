@@ -50,7 +50,10 @@ export function MandiDetailSheet({
   onListen,
   onSetLocation,
   revealHeader = true,
+  onOpenUpdate,
 }: {
+  /** This mandi has a mandi update for the day: a banner at the top opens it. */
+  onOpenUpdate?: () => void;
   f: Fmt;
   t: (s: string) => string;
   tm: (s: string) => string;
@@ -477,6 +480,25 @@ export function MandiDetailSheet({
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {onOpenUpdate && (
+          <button
+            type="button"
+            onClick={onOpenUpdate}
+            className="transition active:scale-[0.99]"
+            style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 18, border: `1px solid ${C.brandBorder}`, background: C.brandTint, textAlign: "start", fontFamily: f.font, color: C.ink }}
+          >
+            <span style={{ width: 40, height: 40, borderRadius: 13, background: C.brand, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Icon name="news" size={20} width={2.1} color="#fff" />
+            </span>
+            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+              <span style={{ fontSize: 15, fontWeight: 700, color: C.brandDeep, lineHeight: f.lh }}>{f.tx("Today's mandi update", "آج کی منڈی اپڈیٹ")}</span>
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: C.ink2, lineHeight: f.lh }}>
+                {f.tx("Rate, arrivals, last week and outlook", "ریٹ، آمد، گزشتہ ہفتہ اور اندازہ")}
+              </span>
+            </span>
+            <Icon name="chevRight" size={16} width={2.5} color={C.brandDeep} flip={f.ur} />
+          </button>
+        )}
         {/* Mandi Wikipedia / Location Details card */}
         {showInfo && (
           <div

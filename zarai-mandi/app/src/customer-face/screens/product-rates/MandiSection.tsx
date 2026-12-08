@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { attrValue } from "./Filters";
-import { arrow, bagSize, shortRate, signed, stripMandi, type Fmt } from "./format";
+import { arrow, bagSize, normLoc, shortRate, signed, stripMandi, type Fmt } from "./format";
 import { ALL_RATES, ATTR_KEYS, type MandiEntry } from "./selectors";
 import { C } from "./theme";
 import type { AttrFilters, AttrKey, ChangeInterval, SortKey } from "./types";
@@ -41,7 +41,13 @@ export function MandiSection({
   mode,
   rate,
   railFilters,
+  updateMandis,
+  onOpenUpdate,
 }: {
+  /** Mandis (normLoc) with a mandi update for the day shown: their rows carry an "Update" tag. */
+  updateMandis?: Set<string>;
+  /** Opens that mandi's update. */
+  onOpenUpdate?: (mandiName: string) => void;
   f: Fmt;
   t: (s: string) => string;
   tm: (s: string) => string;
@@ -134,6 +140,7 @@ export function MandiSection({
   const mandiCount = new Set(entries.map((e) => e.row.mandiName)).size;
   const visible = showAll ? entries : entries.slice(0, PREVIEW);
   const isSel = (e: MandiEntry) => !!selectedMandi && stripMandi(e.row.mandiName).toLowerCase() === stripMandi(selectedMandi).toLowerCase();
+  const hasUpdate = (mandiName: string) => !!updateMandis?.has(normLoc(mandiName));
 
   const sortLabel: Record<SortKey, string> = {
     none: f.tx("Sort", "ترتیب"),
@@ -319,6 +326,19 @@ export function MandiSection({
               <tr key={e.key} onClick={() => onOpen(e)} style={{ cursor: "pointer" }}>
                 <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: 128, whiteSpace: "normal", lineHeight: 1.25 }}>
                   {tm(stripMandi(r.mandiName))}
+                  {hasUpdate(r.mandiName) && (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        onOpenUpdate?.(r.mandiName);
+                      }}
+                      aria-label={f.tx(`${stripMandi(r.mandiName)}: read today's mandi update`, `${tm(stripMandi(r.mandiName))}: آج کی منڈی اپڈیٹ پڑھیں`)}
+                      style={{ marginTop: 3, display: "flex", width: "fit-content", padding: 0, border: "none", background: "transparent" }}
+                    >
+                      <UpdateTag f={f} />
+                    </button>
+                  )}
                 </td>
                 <td style={{ ...td, fontWeight: 700, color: C.brand, padding: "8px 4px", fontSize: 12.5 }}><bdi dir="ltr">{r.min > 0 ? `${f.num(r.min)} – ${f.num(r.max)}` : "—"}</bdi></td>
                 <td style={{ ...td, padding: "8px 3px" }}>
@@ -598,7 +618,7 @@ export function MandiSection({
       ) : (
         <div style={{ margin: "0 16px", borderRadius: 20, background: C.surface, overflow: "hidden" }}>
           {visible.map((e, k) => (
-            <MandiRow key={e.key} f={f} t={t} tm={tm} tr={tr} e={e} first={k === 0} index={k} selected={isSel(e)} primary={primary} onOpen={() => onOpen(e)} />
+            <MandiRow key={e.key} f={f} t={t} tm={tm} tr={tr} e={e} first={k === 0} index={k} selected={isSel(e)} primary={primary} onOpen={() => onOpen(e)} update={hasUpdate(e.row.mandiName)} />
           ))}
           {showMoreBtn}
         </div>
@@ -670,6 +690,32 @@ export function MandiSection({
   );
 }
 
+/** Small "Update" tag on a mandi that has a mandi update for the day. */
+function UpdateTag({ f }: { f: Fmt }) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        padding: "1px 7px 1px 5px",
+        borderRadius: 999,
+        border: `1px solid ${C.brandBorder}`,
+        background: C.brandTint,
+        color: C.brandDeep,
+        fontSize: 11,
+        fontWeight: 700,
+        lineHeight: f.ur ? 1.7 : 1.5,
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+      }}
+    >
+      <Icon name="news" size={12} width={2.2} color={C.brandDeep} />
+      {f.tx("Update", "اپڈیٹ")}
+    </span>
+  );
+}
+
 function changeColor(c: number | null) {
   if (c === null) return C.faint;
   return signed(c) > 0 ? C.up : signed(c) < 0 ? C.down : C.muted;
@@ -700,6 +746,7 @@ function MandiRow({
   selected,
   primary,
   onOpen,
+  update,
 }: {
   f: Fmt;
   t: (s: string) => string;
@@ -711,6 +758,8 @@ function MandiRow({
   selected: boolean;
   primary: AttrKey | null;
   onOpen: () => void;
+  /** This mandi has a mandi update today (shown in its detail sheet). */
+  update?: boolean;
 }) {
   const r = e.row;
   const order: AttrKey[] = [...(primary ? [primary] : []), ...(["newOld", "variety", "moisture", "color", "spec"] as AttrKey[]).filter((k) => k !== primary)];
@@ -754,6 +803,7 @@ function MandiRow({
           {selected && (
             <span style={{ fontSize: 11.5, fontWeight: 700, padding: "2px 6px", borderRadius: 6, background: C.brand, color: "#fff", flexShrink: 0 }}>{f.tx("Selected", "منتخب")}</span>
           )}
+          {update && <UpdateTag f={f} />}
         </span>
         {sub ? (
           <span style={{ overflowWrap: "break-word", fontSize: 12.5, fontWeight: 500, color: C.muted, lineHeight: f.lh, whiteSpace: "normal", }}>

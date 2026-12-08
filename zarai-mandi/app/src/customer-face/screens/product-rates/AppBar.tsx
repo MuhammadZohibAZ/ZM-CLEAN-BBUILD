@@ -15,7 +15,10 @@ export function AppBar({
   tab,
   onTab,
   compact,
+  updates,
 }: {
+  /** Mandi updates published for this by-product on the day shown: a line under the title opens them. */
+  updates?: { text: string; label: string; unread: boolean; onOpen: () => void } | null;
   f: Fmt;
   title: string;
   subtitle?: string;
@@ -82,10 +85,52 @@ export function AppBar({
               );
             })()}
           </h1>
-          {(subtitle || compact) && (
+          {(subtitle || updates || compact) && (
             // Both lines share one grid cell (cross-fade) and can wrap, so nothing is cut off.
             <div style={{ display: "grid" }}>
-              {subtitle && (
+              {updates ? (
+                <button
+                  type="button"
+                  data-tour="rates-updates"
+                  onClick={updates.onOpen}
+                  aria-label={updates.label}
+                  aria-hidden={!!compact}
+                  tabIndex={compact ? -1 : 0}
+                  className="transition active:scale-[0.98]"
+                  style={{
+                    gridArea: "1 / 1",
+                    justifySelf: "start",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    maxWidth: "100%",
+                    marginTop: 3,
+                    padding: "3px 10px 3px 8px",
+                    borderRadius: 999,
+                    border: `1px solid ${C.brandBorder}`,
+                    background: C.brandTint,
+                    color: C.brandDeep,
+                    fontFamily: f.font,
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    lineHeight: f.lh,
+                    textAlign: "start",
+                    transition: "opacity 200ms ease, transform 200ms ease",
+                    opacity: compact ? 0 : 1,
+                    transform: compact ? "translateY(-6px)" : "none",
+                    pointerEvents: compact ? "none" : "auto",
+                  }}
+                >
+                  <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+                    <Icon name="news" size={15} width={2.1} color={C.brandDeep} />
+                    {updates.unread && (
+                      <span aria-hidden="true" style={{ position: "absolute", top: -3, insetInlineEnd: -3, width: 7, height: 7, borderRadius: 4, background: C.fav, boxShadow: `0 0 0 1.5px ${C.brandTint}` }} />
+                    )}
+                  </span>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{updates.text}</span>
+                  <Icon name="chevRight" size={13} width={2.6} color={C.brandDeep} flip={f.ur} />
+                </button>
+              ) : subtitle && (
                 <p
                   aria-hidden={!!compact}
                   style={{ overflowWrap: "break-word", gridArea: "1 / 1", margin: 0, fontSize: 12, fontWeight: 500, color: C.muted, whiteSpace: "normal", lineHeight: f.lh, transition: "opacity 200ms ease, transform 200ms ease", opacity: compact ? 0 : 1, transform: compact ? "translateY(-6px)" : "none" }}
