@@ -254,8 +254,8 @@ export function ProductRatesScreen({
     const when = day === latest ? f.tx("today", "آج") : f.day(day);
     const text =
       n === 1
-        ? f.tx(`${names[0]} update ${day === latest ? "today" : when}`, `${names[0]} کی ${when} کی اپڈیٹ`)
-        : f.tx(`${n} mandi updates ${day === latest ? "today" : when}`, `${when} کی ${f.digits(n)} منڈی اپڈیٹس`);
+        ? f.tx(`${names[0]} update ${day === latest ? "today" : `on ${when}`}`, `${names[0]} کی ${when} کی اپڈیٹ`)
+        : f.tx(`${n} mandi updates ${day === latest ? "today" : `on ${when}`}`, `${when} کی ${f.digits(n)} منڈی اپڈیٹس`);
     return {
       text,
       label: f.tx(`Open ${n === 1 ? "the mandi update" : `${n} mandi updates`}: ${names.join(", ")}`, `منڈی اپڈیٹ کھولیں: ${names.join("، ")}`),
