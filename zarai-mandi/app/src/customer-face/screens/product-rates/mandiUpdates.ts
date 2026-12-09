@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import { MANDI_UPDATES, type MandiUpdateEntry } from "../../shared/data/mandiUpdates";
 import { normLoc } from "./format";
 import type { MarketRow } from "./types";
@@ -127,11 +129,36 @@ export function isUpdateSeen(byproduct: string, u: MandiUpdate) {
 }
 
 export function markUpdateSeen(byproduct: string, u: MandiUpdate) {
+  markUpdatesSeen(byproduct, [u]);
+}
+
+/** Marks several updates read at once; everything showing read state re-renders. */
+export function markUpdatesSeen(byproduct: string, list: MandiUpdate[]) {
   try {
     const seen = readSeen();
-    seen.add(seenKey(byproduct, u));
+    const before = seen.size;
+    for (const u of list) seen.add(seenKey(byproduct, u));
+    if (seen.size === before) return;
     localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-300)));
   } catch {
     /* private mode: nothing to remember */
   }
+  seenVersion++;
+  seenListeners.forEach((l) => l());
+}
+
+// One read/unread state for every place that shows updates (title line, floating
+// pill, Updates tab, mandi sheet): marking an update read anywhere updates them all.
+let seenVersion = 0;
+const seenListeners = new Set<() => void>();
+const subscribeSeen = (l: () => void) => {
+  seenListeners.add(l);
+  return () => {
+    seenListeners.delete(l);
+  };
+};
+
+/** Re-renders the caller whenever an update is marked read. */
+export function useSeenVersion() {
+  return useSyncExternalStore(subscribeSeen, () => seenVersion);
 }

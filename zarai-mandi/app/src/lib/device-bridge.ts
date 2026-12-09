@@ -70,7 +70,13 @@ export function sendDevCommand(frame: HTMLIFrameElement | null) {
 const VARIANTS = "zm-screen-variants";
 const VARIANT_PICK = "zm-screen-variant-pick";
 
-export type ScreenVariants = { title: string; active: string; options: { id: string; label: string }[] };
+export type ScreenVariants = {
+  title: string;
+  active: string;
+  options: { id: string; label: string; /** Tooltip. */ hint?: string }[];
+  /** "side": a vertical rail beside the phone, centred on it (default: under the testing pill). */
+  placement?: "side";
+};
 
 /** App → mockup: the versions the current screen offers (null when it closes). */
 export function publishScreenVariants(variants: ScreenVariants | null) {

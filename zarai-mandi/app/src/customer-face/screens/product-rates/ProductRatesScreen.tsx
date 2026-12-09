@@ -18,8 +18,10 @@ import { FilterDrawer } from "./FilterDrawer";
 import { FilterRail } from "./FilterRail";
 import { makeFmt, normLoc, shortRate, stripMandi } from "./format";
 import { MandiDetailSheet } from "./MandiDetailSheet";
-import { isUpdateSeen, resolveMandiUpdates } from "./mandiUpdates";
+import { isUpdateSeen, markUpdatesSeen, resolveMandiUpdates, useSeenVersion, type MandiUpdate } from "./mandiUpdates";
 import { MandiUpdateSheet } from "./MandiUpdateSheet";
+import { FloatingUpdatesPill, UpdatesTabPanel } from "./MandiUpdatesEntry";
+import { updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
 import { PriceHero } from "./PriceHero";
@@ -229,14 +231,21 @@ export function ProductRatesScreen({
   // Zarai Mandi's daily note per mandi (the WhatsApp "Update" message) for the
   // day shown, limited to the mandis this screen lists. Its numbers come from
   // the same approved reports as the table.
+  // Demo (Paddy 1509 only, behind a flag): where the updates entry point sits.
+  // 1 = the line under the title (current); 2 = floating pill; 3 = Updates tab;
+  // 4 = pill beside the mandi name in the mandi detail sheet.
+  const variant = useUpdatesVariant(updatesVariantsEnabled(name));
+  // Version 1 shows the updates of the day picked; 2–4 always the latest day's
+  // (today), whatever day the filter is on.
+  const updatesDay = variant === 1 ? day : latest;
   const mandiUpdates = useMemo(
     () =>
       busy
         ? []
-        : resolveMandiUpdates(rows, name, day).filter((u) =>
+        : resolveMandiUpdates(rows, name, updatesDay).filter((u) =>
             inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow),
           ),
-    [busy, rows, name, day, inList],
+    [busy, rows, name, updatesDay, inList],
   );
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
   const [, setSeenTick] = useState(0);
@@ -263,10 +272,19 @@ export function ProductRatesScreen({
       onOpen: () => openUpdate(),
     };
   })();
+  // Every version reads the updates and read state above.
+  useSeenVersion(); // re-render when any version marks an update read
+  const isUnread = (u: MandiUpdate) => !isUpdateSeen(name, u);
+  const unreadUpdates = mandiUpdates.filter(isUnread).length;
+  const [pillDismissed, setPillDismissed] = useState(false);
+  useEffect(() => {
+    if (variant !== 3 && tab === "updates") setTab("overview");
+  }, [variant, tab]);
+
   // The table tags mandis only while it shows the same day as the updates.
   const updateMandis = useMemo(
-    () => (tableRange || tableDay !== day ? undefined : new Set(mandiUpdates.map((u) => normLoc(u.mandiName)))),
-    [mandiUpdates, tableRange, tableDay, day],
+    () => (tableRange || tableDay !== updatesDay ? undefined : new Set(mandiUpdates.map((u) => normLoc(u.mandiName)))),
+    [mandiUpdates, tableRange, tableDay, updatesDay],
   );
 
   // Same maths as the headline number, so tapping a day shows matching values.
@@ -499,10 +517,12 @@ export function ProductRatesScreen({
         onTab={(next) => {
           setTab(next);
           setHeaderCompact(false);
-          say(next === "overview" ? "Overview" : "Trends", next === "overview" ? "جائزہ" : "رجحانات");
+          if (next === "updates") say("Updates", "اپڈیٹس");
+          else say(next === "overview" ? "Overview" : "Trends", next === "overview" ? "جائزہ" : "رجحانات");
         }}
         compact={headerCompact && tab === "overview" && stats.count > 0 ? { price: f.rs(stats.mid), change: heroChangeText, dir: heroDir } : null}
-        updates={updateLine}
+        updates={variant === 1 ? updateLine : null}
+        updatesTab={variant === 3 ? { count: mandiUpdates.length } : null}
       />
 
       <div
@@ -522,7 +542,7 @@ export function ProductRatesScreen({
           paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)",
         }}
       >
-        {FILTER_UI === "rail" && <FilterRail {...filterUi} showDate={tab === "overview"} />}
+        {FILTER_UI === "rail" && <FilterRail {...filterUi} showDate={tab !== "trends"} />}
         {tab === "overview" && FILTER_UI === "drawer" && <FilterDrawer {...filterUi} scrollRef={scrollRef} />}
 
         {error && (
@@ -650,6 +670,22 @@ export function ProductRatesScreen({
             />
             <div style={{ height: FILTER_UI === "dock" ? 116 : "calc(env(safe-area-inset-bottom, 0px) + 96px)" }} />
           </div>
+        ) : tab === "updates" ? (
+          <div key="updates" className="zm-tab-in">
+            <UpdatesTabPanel
+              f={f}
+              tm={tm}
+              updates={busy ? [] : mandiUpdates}
+              dateText={updatesDay === latest ? f.tx(`Today · ${f.day(updatesDay)}`, `آج · ${f.day(updatesDay)}`) : f.day(updatesDay)}
+              isLatest={updatesDay === latest}
+              isUnread={isUnread}
+              onOpen={(i) => {
+                setUpdateSheet(i);
+                say("Mandi update", "منڈی اپڈیٹ");
+              }}
+              onMarkAllRead={() => markUpdatesSeen(name, mandiUpdates)}
+            />
+          </div>
         ) : (
           <div key="trends" className="zm-tab-in" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)" }}>
             <TrendsTab
@@ -672,6 +708,21 @@ export function ProductRatesScreen({
       </div>
 
       {tab === "overview" && FILTER_UI === "dock" && <FilterDock {...filterUi} />}
+
+      {/* Today: up while there are updates; earlier days: only while some are unread. */}
+      {variant === 2 && mandiUpdates.length > 0 && (unreadUpdates > 0 || updatesDay === latest) && !pillDismissed && !busy && !detail && updateSheet === null && !locSheet && !bpPicker && (
+        <FloatingUpdatesPill
+          f={f}
+          unread={unreadUpdates}
+          total={mandiUpdates.length}
+          dateText={f.day(updatesDay)}
+          onView={() => {
+            markUpdatesSeen(name, mandiUpdates);
+            openUpdate();
+          }}
+          onDismiss={() => setPillDismissed(true)}
+        />
+      )}
 
       {locSheet && (
         <FilterLocationSheet f={f} tm={tm} rows={rows} value={scope} onPick={setScope} onClose={() => setLocSheet(false)} />
@@ -713,7 +764,26 @@ export function ProductRatesScreen({
             setScope({ kind: "mandi", label: detail.mandi });
             setDetail(null);
           }}
-          onOpenUpdate={hasUpdate(detail.mandi) ? () => openUpdate(detail.mandi) : undefined}
+          hideUpdateBanner={updatesVariantsEnabled(name)}
+          onOpenUpdate={
+            !hasUpdate(detail.mandi)
+              ? undefined
+              : variant === 4
+                ? () => {
+                    markUpdatesSeen(name, mandiUpdates.filter((u) => normLoc(u.mandiName) === normLoc(detail.mandi)));
+                    openUpdate(detail.mandi);
+                  }
+                : () => openUpdate(detail.mandi)
+          }
+          updatePill={
+            variant === 4 && hasUpdate(detail.mandi)
+              ? {
+                  count: mandiUpdates.filter((u) => normLoc(u.mandiName) === normLoc(detail.mandi)).length,
+                  isLatest: updatesDay === latest,
+                  dateText: f.day(updatesDay),
+                }
+              : undefined
+          }
         />
       )}
 
@@ -726,7 +796,7 @@ export function ProductRatesScreen({
           byproductLabel={tc(name)}
           updates={mandiUpdates}
           startIndex={updateSheet}
-          isLatest={day === latest}
+          isLatest={updatesDay === latest}
           onClose={() => {
             setUpdateSheet(null);
             setSeenTick((n) => n + 1);

@@ -250,3 +250,23 @@ input[type="range"].zm-scrub-dark::-moz-range-thumb {
   clip: rect(0 0 0 0) !important;
   white-space: nowrap !important;
 }
+
+/* Mandi updates, Version 2: the floating pill rises and fades in */
+@keyframes zm-upd-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.zm-upd-pill-in {
+  animation: zm-upd-pill-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zm-upd-pill-in {
+    animation: none;
+  }
+}

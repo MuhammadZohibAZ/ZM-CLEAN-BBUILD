@@ -227,6 +227,7 @@ function DevPill({ controls, onAction }: { controls: DevControls | null; onActio
 /** Testing: the current screen's alternative versions, on the desk below the testing pill. */
 function VariantPanel({ variants, onPick }: { variants: ScreenVariants | null; onPick: (id: string) => void }) {
   if (!variants) return null;
+  if (variants.placement === "side") return <SideVariantRail variants={variants} onPick={onPick} />;
   return (
     <div
       className="fixed right-5 top-[68px] z-20 flex w-[236px] flex-col gap-1 rounded-2xl p-2"
@@ -252,6 +253,59 @@ function VariantPanel({ variants, onPick }: { variants: ScreenVariants | null; o
             style={{ background: on ? "#2FAE68" : "rgba(255,255,255,0.06)", color: on ? "#fff" : "#E3F4EC" }}
           >
             {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Testing: numbered versions stacked under the testing pill, right edges in line
+ * with its Reset button. Picking one switches the screen inside the phone in place.
+ */
+function SideVariantRail({ variants, onPick }: { variants: ScreenVariants; onPick: (id: string) => void }) {
+  return (
+    <div
+      role="group"
+      aria-label={`${variants.title}: versions`}
+      className="fixed right-5 top-[72px] z-20 flex w-[212px] flex-col gap-1.5 rounded-2xl p-2"
+      style={{
+        background: "rgba(255, 255, 255, 0.92)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        border: "1px solid #DCE4E0",
+        boxShadow: "0 10px 28px rgba(7, 51, 47, 0.14)",
+        fontFamily: "'Inter', system-ui, sans-serif",
+      }}
+    >
+      <span className="px-1.5 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#5B6B66]">Testing · {variants.title}</span>
+      {variants.options.map((o, i) => {
+        const on = o.id === variants.active;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => onPick(o.id)}
+            aria-pressed={on}
+            aria-label={`Version ${i + 1}: ${o.label}`}
+            title={o.hint || `Version ${i + 1}: ${o.label}`}
+            className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-left text-[12.5px] font-semibold transition hover:brightness-[0.98] active:scale-[0.98]"
+            style={{
+              background: on ? "#0F6B4A" : "#FFFFFF",
+              color: on ? "#FFFFFF" : "#15201A",
+              border: `1px solid ${on ? "#0F6B4A" : "#D5DDD9"}`,
+              boxShadow: on ? "0 4px 12px rgba(15, 107, 74, 0.28)" : "0 1px 2px rgba(7, 51, 47, 0.06)",
+            }}
+          >
+            <span
+              aria-hidden
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold"
+              style={{ background: on ? "rgba(255,255,255,0.18)" : "#EEF3F1", color: on ? "#FFFFFF" : "#0F6B4A" }}
+            >
+              {i + 1}
+            </span>
+            <span className="min-w-0 leading-tight">{o.label}</span>
           </button>
         );
       })}

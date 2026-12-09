@@ -35,6 +35,7 @@ const P = {
   box: "M21 8l-9-5-9 5 9 5 9-5z M3 8v8l9 5 9-5V8 M12 13v8",
   drop: "M12 3s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11z",
   store: "M4 10v10h16V10 M3 10l2-6h14l2 6z M9 20v-5h6v5",
+  truck: "M3 6h11v10H3z M14 9h4l3 3.5V16h-7 M7.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z M17.5 18.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
 };
 export type IconName = keyof typeof P;
 
@@ -247,6 +248,7 @@ export function BottomSheet({
   onClose,
   title,
   subtitle,
+  titleExtra,
   action,
   footer,
   children,
@@ -261,6 +263,8 @@ export function BottomSheet({
   revealHeader?: boolean;
   title: string;
   subtitle?: string;
+  /** Optional pill beside the title (wraps under it when there is no room). */
+  titleExtra?: React.ReactNode;
   action?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -304,7 +308,14 @@ export function BottomSheet({
         <div style={{ width: 44, height: 5, borderRadius: 3, background: "#C3CFC9", margin: landscape ? "6px auto 0" : "10px auto 0", flexShrink: 0 }} />
         <div style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: landscape ? "6px 20px 6px" : "12px 16px 10px" }}>
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ overflowWrap: "break-word", fontFamily: display, fontSize: landscape ? 18 : 20, fontWeight: 700, lineHeight: 1.25, whiteSpace: "normal", }}>{title}</span>
+            {titleExtra ? (
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 8, rowGap: 4, minWidth: 0 }}>
+                <span style={{ overflowWrap: "break-word", fontFamily: display, fontSize: landscape ? 18 : 20, fontWeight: 700, lineHeight: 1.25, whiteSpace: "normal", minWidth: 0 }}>{title}</span>
+                {titleExtra}
+              </div>
+            ) : (
+              <span style={{ overflowWrap: "break-word", fontFamily: display, fontSize: landscape ? 18 : 20, fontWeight: 700, lineHeight: 1.25, whiteSpace: "normal", }}>{title}</span>
+            )}
             {subtitle && (
               <span
                 style={{
@@ -386,7 +397,8 @@ export function Tabs<T extends string>({
   font,
 }: {
   value: T;
-  options: { id: T; label: string }[];
+  /** badge: a small red count after the label (hidden at 0); badgeLabel is read out with it. */
+  options: { id: T; label: string; badge?: number; badgeLabel?: string }[];
   onChange: (v: T) => void;
   font?: string;
 }) {
@@ -433,9 +445,19 @@ export function Tabs<T extends string>({
               fontFamily: font,
               color: on ? C.ink : C.muted,
               transition: "color 200ms ease",
+              ...(o.badge ? { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minWidth: 0, whiteSpace: "nowrap" } : null),
             }}
+            aria-label={o.badge ? `${o.label}, ${o.badgeLabel ?? o.badge}` : undefined}
           >
             {o.label}
+            {!!o.badge && (
+              <span
+                aria-hidden="true"
+                style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: "#C62F21", color: "#FFFFFF", fontSize: 11, fontWeight: 700, lineHeight: "18px", textAlign: "center", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}
+              >
+                {o.badge}
+              </span>
+            )}
           </button>
         );
       })}

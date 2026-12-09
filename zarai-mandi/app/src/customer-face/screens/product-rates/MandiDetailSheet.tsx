@@ -9,6 +9,7 @@ import { C } from "./theme";
 import { ExpandButton, FullscreenLayer, useBoxSize } from "./FullscreenLayer";
 import { IntradayChart, type IntradayPoint } from "./IntradayChart";
 import { cleanQuality, colLabel } from "./MandiSection";
+import { SheetUpdatesChip, UpdateBanner } from "./MandiUpdatesEntry";
 import { makeZoomThrottle, stepPreset } from "./zoomPresets";
 import { RangeSheet } from "./RangeSheet";
 import { TrendChart } from "./TrendChart";
@@ -51,9 +52,15 @@ export function MandiDetailSheet({
   onSetLocation,
   revealHeader = true,
   onOpenUpdate,
+  updatePill,
+  hideUpdateBanner = false,
 }: {
+  /** Demo (Paddy 1509 versions): no "Today's mandi update" banner in this sheet. */
+  hideUpdateBanner?: boolean;
   /** This mandi has a mandi update for the day: a banner at the top opens it. */
   onOpenUpdate?: () => void;
+  /** Demo Version 4: a "1 update today" pill beside the mandi name opens it instead of the banner. */
+  updatePill?: { count: number; isLatest: boolean; dateText: string };
   f: Fmt;
   t: (s: string) => string;
   tm: (s: string) => string;
@@ -443,6 +450,11 @@ export function MandiDetailSheet({
     <BottomSheet
       onClose={onClose}
       title={f.tx(`${name} Mandi`, `${name} منڈی`)}
+      titleExtra={
+        updatePill && onOpenUpdate ? (
+          <SheetUpdatesChip f={f} count={updatePill.count} isLatest={updatePill.isLatest} dateText={updatePill.dateText} onToggle={onOpenUpdate} />
+        ) : undefined
+      }
       subtitle={subtitle}
       revealHeader={revealHeader}
       dir={f.dir}
@@ -480,24 +492,13 @@ export function MandiDetailSheet({
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {onOpenUpdate && (
-          <button
-            type="button"
+        {onOpenUpdate && !updatePill && !hideUpdateBanner && (
+          <UpdateBanner
+            f={f}
+            title={f.tx("Today's mandi update", "آج کی منڈی اپڈیٹ")}
+            subtitle={f.tx("Rate, arrivals, last week and outlook", "ریٹ، آمد، گزشتہ ہفتہ اور اندازہ")}
             onClick={onOpenUpdate}
-            className="transition active:scale-[0.99]"
-            style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 18, border: `1px solid ${C.brandBorder}`, background: C.brandTint, textAlign: "start", fontFamily: f.font, color: C.ink }}
-          >
-            <span style={{ width: 40, height: 40, borderRadius: 13, background: C.brand, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <Icon name="news" size={20} width={2.1} color="#fff" />
-            </span>
-            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-              <span style={{ fontSize: 15, fontWeight: 700, color: C.brandDeep, lineHeight: f.lh }}>{f.tx("Today's mandi update", "آج کی منڈی اپڈیٹ")}</span>
-              <span style={{ fontSize: 12.5, fontWeight: 500, color: C.ink2, lineHeight: f.lh }}>
-                {f.tx("Rate, arrivals, last week and outlook", "ریٹ، آمد، گزشتہ ہفتہ اور اندازہ")}
-              </span>
-            </span>
-            <Icon name="chevRight" size={16} width={2.5} color={C.brandDeep} flip={f.ur} />
-          </button>
+          />
         )}
         {/* Mandi Wikipedia / Location Details card */}
         {showInfo && (

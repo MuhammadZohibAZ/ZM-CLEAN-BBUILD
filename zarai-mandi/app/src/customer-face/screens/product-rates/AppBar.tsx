@@ -2,7 +2,7 @@ import type { Fmt } from "./format";
 import { C } from "./theme";
 import { Icon, IconButton, Tabs } from "./ui";
 
-export type Tab = "overview" | "trends";
+export type Tab = "overview" | "trends" | "updates";
 
 export function AppBar({
   f,
@@ -16,7 +16,10 @@ export function AppBar({
   onTab,
   compact,
   updates,
+  updatesTab,
 }: {
+  /** A third "Updates" tab with a red badge: today's number of updates (left out when not given). */
+  updatesTab?: { count: number } | null;
   /** Mandi updates published for this by-product on the day shown: a line under the title opens them. */
   updates?: { text: string; label: string; unread: boolean; onOpen: () => void } | null;
   f: Fmt;
@@ -170,6 +173,16 @@ export function AppBar({
         options={[
           { id: "overview", label: f.tx("Overview", "جائزہ") },
           { id: "trends", label: f.tx("Trends", "رجحانات") },
+          ...(updatesTab
+            ? [
+                {
+                  id: "updates" as Tab,
+                  label: f.tx("Updates", "اپڈیٹس"),
+                  badge: updatesTab.count,
+                  badgeLabel: f.tx(`${updatesTab.count} updates`, `${f.digits(updatesTab.count)} اپڈیٹس`),
+                },
+              ]
+            : []),
         ]}
       />
       </div>
