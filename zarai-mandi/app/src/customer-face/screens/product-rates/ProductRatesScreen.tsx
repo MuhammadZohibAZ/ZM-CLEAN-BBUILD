@@ -235,18 +235,24 @@ export function ProductRatesScreen({
   // 1 = the line under the title (current); 2 = floating pill; 3 = Updates tab;
   // 4 = pill beside the mandi name in the mandi detail sheet.
   const variant = useUpdatesVariant(updatesVariantsEnabled(name));
-  // Version 1 shows the updates of the day picked; 2–4 always the latest day's
-  // (today), whatever day the filter is on.
-  const updatesDay = variant === 1 ? day : latest;
-  const mandiUpdates = useMemo(
-    () =>
-      busy
-        ? []
-        : resolveMandiUpdates(rows, name, updatesDay).filter((u) =>
-            inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow),
-          ),
-    [busy, rows, name, updatesDay, inList],
+  const updatesFor = useCallback(
+    (d: string) =>
+      resolveMandiUpdates(rows, name, d).filter((u) =>
+        inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow),
+      ),
+    [rows, name, inList],
   );
+  // The most recent day that has updates: the newest day in the data can have
+  // no report from the update mandis yet, which would leave versions 2–4 empty.
+  const updatesLatest = useMemo(() => {
+    if (busy || !updatesVariantsEnabled(name)) return latest;
+    for (let i = dates.length - 1; i >= 0; i--) if (updatesFor(dates[i]).length) return dates[i];
+    return latest;
+  }, [busy, name, dates, latest, updatesFor]);
+  // Version 1 shows the updates of the day picked; 2–4 always the most recent
+  // day's, whatever day the filter is on.
+  const updatesDay = variant === 1 ? day : updatesLatest;
+  const mandiUpdates = useMemo(() => (busy ? [] : updatesFor(updatesDay)), [busy, updatesFor, updatesDay]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
@@ -676,8 +682,8 @@ export function ProductRatesScreen({
               f={f}
               tm={tm}
               updates={busy ? [] : mandiUpdates}
-              dateText={updatesDay === latest ? f.tx(`Today · ${f.day(updatesDay)}`, `آج · ${f.day(updatesDay)}`) : f.day(updatesDay)}
-              isLatest={updatesDay === latest}
+              dateText={updatesDay === updatesLatest ? f.tx(`Today · ${f.day(updatesDay)}`, `آج · ${f.day(updatesDay)}`) : f.day(updatesDay)}
+              isLatest={updatesDay === updatesLatest}
               isUnread={isUnread}
               onOpen={(i) => {
                 setUpdateSheet(i);
@@ -710,7 +716,7 @@ export function ProductRatesScreen({
       {tab === "overview" && FILTER_UI === "dock" && <FilterDock {...filterUi} />}
 
       {/* Today: up while there are updates; earlier days: only while some are unread. */}
-      {variant === 2 && mandiUpdates.length > 0 && (unreadUpdates > 0 || updatesDay === latest) && !pillDismissed && !busy && !detail && updateSheet === null && !locSheet && !bpPicker && (
+      {variant === 2 && mandiUpdates.length > 0 && (unreadUpdates > 0 || updatesDay === updatesLatest) && !pillDismissed && !busy && !detail && updateSheet === null && !locSheet && !bpPicker && (
         <FloatingUpdatesPill
           f={f}
           unread={unreadUpdates}
@@ -779,7 +785,7 @@ export function ProductRatesScreen({
             variant === 4 && hasUpdate(detail.mandi)
               ? {
                   count: mandiUpdates.filter((u) => normLoc(u.mandiName) === normLoc(detail.mandi)).length,
-                  isLatest: updatesDay === latest,
+                  isLatest: updatesDay === updatesLatest,
                   dateText: f.day(updatesDay),
                 }
               : undefined
@@ -796,7 +802,7 @@ export function ProductRatesScreen({
           byproductLabel={tc(name)}
           updates={mandiUpdates}
           startIndex={updateSheet}
-          isLatest={updatesDay === latest}
+          isLatest={updatesDay === updatesLatest}
           onClose={() => {
             setUpdateSheet(null);
             setSeenTick((n) => n + 1);
