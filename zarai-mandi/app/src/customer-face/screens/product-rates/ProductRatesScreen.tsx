@@ -266,11 +266,11 @@ export function ProductRatesScreen({
     if (!n) return null;
     const names = mandiUpdates.map((u) => tm(stripMandi(u.mandiName)));
     // One short line under the title; the sheet names every mandi.
-    const when = day === latest ? f.tx("today", "آج") : f.day(day);
+    const when = day === updatesLatest ? f.tx("today", "آج") : f.day(day);
     const text =
       n === 1
-        ? f.tx(`${names[0]} update ${day === latest ? "today" : `on ${when}`}`, `${names[0]} کی ${when} کی اپڈیٹ`)
-        : f.tx(`${n} mandi updates ${day === latest ? "today" : `on ${when}`}`, `${when} کی ${f.digits(n)} منڈی اپڈیٹس`);
+        ? f.tx(`${names[0]} update ${day === updatesLatest ? "today" : `on ${when}`}`, `${names[0]} کی ${when} کی اپڈیٹ`)
+        : f.tx(`${n} mandi updates ${day === updatesLatest ? "today" : `on ${when}`}`, `${when} کی ${f.digits(n)} منڈی اپڈیٹس`);
     return {
       text,
       label: f.tx(`Open ${n === 1 ? "the mandi update" : `${n} mandi updates`}: ${names.join(", ")}`, `منڈی اپڈیٹ کھولیں: ${names.join("، ")}`),

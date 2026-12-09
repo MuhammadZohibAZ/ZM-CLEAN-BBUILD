@@ -18,6 +18,8 @@ export type MandiUpdateEntry = {
   mandi: string;
   /** Rate type the numbers come from; default: the mandi's first report that day. */
   rateType?: string;
+  /** Only show the update when the mandi reported this rateType that day (no fallback). */
+  onlyRateType?: boolean;
   /** Major buyer over the last week. */
   topBuyer?: Bilingual;
   /** Analyst outlook. The target price is worked out from today's maximum + change. */
@@ -56,5 +58,11 @@ export const MANDI_UPDATES: MandiUpdateEntry[] = [
   {
     byproduct: "Paddy 1509",
     mandi: "Gujranwala",
+  },
+  {
+    byproduct: "Paddy 1509",
+    mandi: "Sialkot",
+    rateType: "Mandi Rate",
+    onlyRateType: true,
   },
 ];

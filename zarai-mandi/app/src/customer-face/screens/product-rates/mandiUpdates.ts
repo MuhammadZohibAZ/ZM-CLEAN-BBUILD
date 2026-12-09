@@ -69,6 +69,7 @@ export function resolveMandiUpdates(rows: MarketRow[], byproduct: string, day: s
     const mine = rows.filter((r) => normLoc(r.mandiName) === key);
     const today = mine.filter((r) => r.date === day);
     if (!today.length) continue;
+    if (u.onlyRateType && !today.some((r) => r.rateType === u.rateType)) continue;
     const rateType = u.rateType && today.some((r) => r.rateType === u.rateType) ? u.rateType : today[0].rateType;
     const sameRate = mine.filter((r) => r.rateType === rateType);
     const now = sum(sameRate.filter((r) => r.date === day));
