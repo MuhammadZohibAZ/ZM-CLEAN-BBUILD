@@ -329,6 +329,24 @@ await call("PATCH", `/admin/updates/${ol2.body.id}`, { hidden: true }, at);
 ok("outlooks: hidden one falls back to the earlier", (await call("GET", "/outlooks?by_product=Paddy 1509")).body.find((o) => o.mandi.startsWith("Narowal"))?.id === ol1.body.id);
 ok("admin lists outlooks", (await call("GET", "/admin/outlooks?by_product=Paddy 1509", null, at)).body.length === 3);
 ok("outlook mandis answer", Array.isArray((await call("GET", "/admin/outlook-mandis?by_product=Paddy 1509", null, at)).body));
+
+// Ops' mandi news bulletins: English and Urdu text, newest first, hidden like an update, not in the updates feed
+const blt = { by_product: "Maize - Grade A", by_product_ur: "مکئی", mandi: "Chishtian", mandi_ur: "چشتیاں", province: "Punjab", date: "2026-08-03",
+  headline_en: "New maize Rs 2,400–2,650 in Chishtian", text_en: "Today the new maize rate in Chishtian stayed at Rs. 2,400 - 2,650/40 kg.", text_ur: "آج چشتیاں میں نئی مکئی کا ریٹ 2,400 سے 2,650 روپے فی 40 کلو رہا۔",
+  facts: { rate_min: 2400, rate_max: 2650, moisture: "12-16", arrivals: 250, bag_kg: 50, week_arrivals: 1000, top_buyer: "Khaleel ur Rehman & Co.", outlook: { change: 200, days_from: 10, days_to: 15, target: 2850, reason: "Lower arrivals, higher demand" } } };
+ok("bulletin: needs a text", (await call("POST", "/admin/bulletins", { ...blt, text_en: "", text_ur: "" }, at)).status === 400);
+ok("bulletin: customers can't publish", (await call("POST", "/admin/bulletins", blt, ct)).status === 403);
+const b1 = await call("POST", "/admin/bulletins", blt, at);
+ok("bulletin published", b1.status === 201 && b1.body.text_ur.startsWith("آج") && b1.body.facts.outlook.target === 2850, b1.body);
+const b2 = await call("POST", "/admin/bulletins", { ...blt, date: "2026-08-17", text_ur: null }, at);
+const bl = (await call("GET", "/bulletins?by_product=Maize Grade A")).body;
+ok("bulletins: newest first, by forgiving name", bl.length === 2 && bl[0].id === b2.body.id, bl);
+ok("bulletins: not in the updates feed", !(await call("GET", "/updates?audience=customer")).body.some((u) => u.kind === "bulletin"));
+const be = await call("PUT", `/admin/bulletins/${b1.body.id}`, { ...blt, text_en: "Corrected text." }, at);
+ok("bulletin edited", be.body.text_en === "Corrected text.", be.body);
+await call("PATCH", `/admin/updates/${b2.body.id}`, { hidden: true }, at);
+ok("bulletins: hidden one gone", (await call("GET", "/bulletins?by_product=Maize - Grade A")).body.length === 1);
+ok("bulletin prefill answers", (await call("GET", "/admin/bulletin-prefill?by_product=Maize - Grade A&mandi=Chishtian", null, at)).status === 200);
 ok("setting changed", (await call("PUT", "/admin/settings/banner", { value: { on: true, text: "Hello", text_ur: "", tone: "info" } }, at)).status === 200);
 ok("apps read the setting", (await call("GET", "/config")).body.banner.text === "Hello");
 ok("admin lists users", (await call("GET", "/admin/users?q=Farmer", null, at)).body.length === 2);

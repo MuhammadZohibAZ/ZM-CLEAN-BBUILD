@@ -307,10 +307,11 @@ const defs = {
   }, { indexes: [[{ user_id: 1 }, { unique: true }]] }),
 
   // What the admin publishes to the apps: rate updates, announcements, media (GET /updates),
-  // and Ops' next-week outlook per by-product and mandi (kind "outlook", GET /outlooks)
+  // Ops' next-week outlook per by-product and mandi (kind "outlook", GET /outlooks),
+  // and Ops' mandi news bulletins (kind "bulletin", GET /bulletins, src/bulletins.js)
   Update: schema("updates", {
     audience: oneOf(["all", "customer", "rep"], "all"),
-    kind: oneOf(["rate", "announcement", "media", "config", "outlook"], "announcement"),
+    kind: oneOf(["rate", "announcement", "media", "config", "outlook", "bulletin"], "announcement"),
     title: { type: String, required: true },
     title_ur: str(), body: str(), body_ur: str(),
     commodity_id: ref(), location_id: ref(),

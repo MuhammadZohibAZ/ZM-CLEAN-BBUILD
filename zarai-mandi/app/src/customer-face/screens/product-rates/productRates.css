@@ -300,3 +300,11 @@ input[type="range"].zm-scrub-dark::-moz-range-thumb {
   .zm-upd-glow, .zm-upd-glow > td, .zm-upd-nudge { animation: none; }
   .zm-upd-timer { animation: none; }
 }
+
+/* Mandi news slider: each headline slides in (NewsBulletins.tsx) */
+@keyframes zm-news-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.zm-news-slide { animation: zm-news-in .35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .zm-news-slide { animation: none; } }

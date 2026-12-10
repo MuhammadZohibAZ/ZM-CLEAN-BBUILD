@@ -317,7 +317,8 @@ export default function DevicePreview() {
   const [orientation, setOrientation] = useState<DeviceOrientation>("portrait");
   const [scale, setScale] = useState(() => fitScale("portrait"));
   const [controls, setControls] = useState<DevControls | null>(null);
-  const [variants, setVariants] = useState<ScreenVariants | null>(null);
+  // one picker per key (screens can offer several tests at once)
+  const [variants, setVariants] = useState<Record<string, ScreenVariants>>({});
   const frameRef = useRef<HTMLIFrameElement>(null);
   const time = useClock();
   const landscape = orientation === "landscape";
@@ -325,7 +326,18 @@ export default function DevicePreview() {
 
   useEffect(() => onDeviceOrientationRequest(setOrientation), []);
   useEffect(() => onDevControls(setControls), []);
-  useEffect(() => onScreenVariants(setVariants), []);
+  useEffect(
+    () =>
+      onScreenVariants((v, key) =>
+        setVariants((all) => {
+          const next = { ...all };
+          if (v) next[key] = v;
+          else delete next[key];
+          return next;
+        }),
+      ),
+    [],
+  );
   useEffect(() => {
     const onResize = () => setScale(fitScale(orientation));
     onResize();
@@ -354,7 +366,9 @@ export default function DevicePreview() {
       style={{ background: "radial-gradient(ellipse at 50% 35%, #EEF5F1 0%, #D5E3DC 55%, #BFD1C9 100%)" }}
     >
       <DevPill controls={controls} onAction={() => sendDevCommand(frameRef.current)} />
-      <VariantPanel variants={variants} onPick={(id) => sendScreenVariantPick(frameRef.current, id)} />
+      {Object.entries(variants).map(([key, v]) => (
+        <VariantPanel key={key} variants={v} onPick={(id) => sendScreenVariantPick(frameRef.current, id, key)} />
+      ))}
       <div
         style={{
           position: "absolute",

@@ -65,6 +65,15 @@ recent weeks (same mandis, weekday pattern, rate types and attributes), and the 
 the year before from where the real data ends. Re-running it replaces its earlier sample records; imported, rep and
 admin records are never touched.
 
+### Mandi news bulletins
+
+Ops' written update on one by-product at one mandi (about every second week; the "Zarai Mandi New Maize Update,
+Chishtian" WhatsApp message), published from Admin Panel → Mandi news. "Fill from reports" takes the mandi's latest
+rate, moisture and arrivals from the approved reports; the English and Urdu texts are written from the figures in
+the house style and can be edited. Stored as updates of kind "bulletin" (`src/bulletins.js`): `GET /bulletins?by_product=`
+for the apps (newest first), `POST/PUT /admin/bulletins`, hidden with `PATCH /admin/updates/:id`. The customer app
+shows them on the by-product's rates screen in the reader's language, below the table or as a floating slider.
+
 ### The approval bot
 
 `src/bot.js` checks every report the moment a rep sends it and approves it by itself when every rate is in line

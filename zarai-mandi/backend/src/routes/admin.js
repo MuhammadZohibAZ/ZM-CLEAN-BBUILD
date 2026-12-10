@@ -9,6 +9,7 @@ import { auth, contains, emailOk, fail, h, id, need, newSession, pkDayStart, tod
 import { forgetSettings } from "../settings.js";
 import { botReview, botSettings } from "../bot.js";
 import { nameKey, outlookOut } from "../outlooks.js";
+import { bulletinData, bulletinOut } from "../bulletins.js";
 import {
   acceptNewRates, notify, onDirectPaymentChecked, onPayoutStatus, onRepApproved, onStationReply,
   publishRateRecord, setSubmissionStatus, unpublishRates,
@@ -375,7 +376,7 @@ r.put("/payouts", h(async (req, res) => {
 
 // ── Announcements and other updates to the apps ──────────────────────────────
 r.get("/updates", h(async (_req, res) => {
-  const list = await M.Update.find({ kind: { $ne: "outlook" } }).sort({ _id: -1 }).limit(200).lean();
+  const list = await M.Update.find({ kind: { $nin: ["outlook", "bulletin"] } }).sort({ _id: -1 }).limit(200).lean();
   const cs = await byId(M.Commodity, list.map((u) => u.commodity_id), { name: 1 });
   const us = await byId(M.User, list.map((u) => u.created_by), { name: 1 });
   res.json(list.map((u) => ({ ...out(u), commodity: cs.get(u.commodity_id)?.name ?? null, created_by_name: us.get(u.created_by)?.name ?? null })));
@@ -461,6 +462,75 @@ r.get("/outlook-mandis", h(async (req, res) => {
 r.get("/outlook-byproducts", h(async (_req, res) => {
   const bps = await M.ByProduct.find({}, { display_name: 1, has_data: 1 }).sort({ has_data: -1, display_name: 1 }).lean();
   res.json([...new Set(bps.map((x) => x.display_name).filter(Boolean))]);
+}));
+
+// ── Mandi news bulletins (src/bulletins.js): Ops' written update per by-product and mandi ──
+// Hidden / shown with PATCH /updates/:id like any other update.
+r.get("/bulletins", h(async (req, res) => {
+  const filter = { kind: "bulletin" };
+  if (req.query.by_product) filter["data.by_product_key"] = nameKey(req.query.by_product);
+  const list = await M.Update.find(filter).sort({ "data.date": -1, _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((u) => u.created_by), { name: 1 });
+  res.json(list.map((u) => ({ ...bulletinOut(u), created_by_name: us.get(u.created_by)?.name ?? null })));
+}));
+
+const bulletinBody = (b) => {
+  try {
+    return bulletinData(b);
+  } catch (e) {
+    fail(400, e.message);
+  }
+};
+const bulletinTitle = (d) => d.headline_en || `${d.by_product} update, ${d.mandi}`;
+
+r.post("/bulletins", h(async (req, res) => {
+  const data = bulletinBody(req.body);
+  const u = await insert(M.Update, {
+    audience: "customer", kind: "bulletin", title: bulletinTitle(data), title_ur: data.headline_ur,
+    body: data.text_en, body_ur: data.text_ur, data, created_by: req.user.id,
+  });
+  await log(req, "bulletin published", `update ${u._id}`, { by_product: data.by_product, mandi: data.mandi, date: data.date });
+  res.status(201).json(bulletinOut(u));
+}));
+
+r.put("/bulletins/:id", h(async (req, res) => {
+  const bid = id(req.params.id);
+  if (!(await M.Update.exists({ _id: bid, kind: "bulletin" }))) fail(404, "no such bulletin");
+  const data = bulletinBody(req.body);
+  await M.Update.updateOne({ _id: bid }, { $set: { title: bulletinTitle(data), title_ur: data.headline_ur, body: data.text_en, body_ur: data.text_ur, data } });
+  await log(req, "bulletin edited", `update ${bid}`, { by_product: data.by_product, mandi: data.mandi });
+  res.json(bulletinOut(await M.Update.findById(bid).lean()));
+}));
+
+/** The figures for a bulletin from the approved reports: the mandi's latest report day for this by-product
+ * (rate, rate type, moisture, arrivals and bag size) and the arrivals over the 7 days before it. */
+r.get("/bulletin-prefill", h(async (req, res) => {
+  const key = nameKey(need(req.query.by_product, "by_product"));
+  const mk = nameKey(need(req.query.mandi, "mandi"));
+  const bps = await M.ByProduct.find({}, { by_product: 1, display_name: 1, product: 1, matched_by_product: 1 }).lean();
+  const bp = bps.find((x) => nameKey(x.display_name) === key) ?? bps.find((x) => nameKey(x.by_product) === key);
+  if (!bp?.product || !bp?.matched_by_product) return res.json(null);
+  const f = { product: bp.product, by_product: bp.matched_by_product };
+  const since = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const station = (await M.PriceRecord.distinct("station", { ...f, record_date: { $gte: since } })).find((s) => nameKey(s) === mk);
+  if (!station) return res.json(null);
+  const latest = await M.PriceRecord.findOne({ ...f, station, price_valid: true }, { record_date: 1 }).sort({ record_date: -1 }).lean();
+  if (!latest) return res.json(null);
+  const day = latest.record_date;
+  const rows = await M.PriceRecord.find({ ...f, station, record_date: day, price_valid: true }).lean();
+  const type = rows.find((x) => x.price_type === "Mandi Rate")?.price_type ?? rows[0].price_type ?? null;
+  const same = rows.filter((x) => x.price_type === type);
+  const weekFrom = new Date(Date.parse(`${day}T00:00:00Z`) - 7 * 864e5).toISOString().slice(0, 10);
+  const week = await M.PriceRecord.find({ ...f, station, price_type: type, record_date: { $gte: weekFrom, $lt: day } }, { arrivals: 1 }).lean();
+  const ms = rows.flatMap((x) => [x.moisture_min, x.moisture_max]).filter((x) => x != null);
+  const arrivals = same.reduce((a, x) => a + (x.arrivals > 0 ? x.arrivals : 0), 0);
+  const weekArrivals = week.reduce((a, x) => a + (x.arrivals > 0 ? x.arrivals : 0), 0);
+  res.json({
+    mandi: station, province: same[0]?.province ?? null, district: same[0]?.district ?? null, date: day, rate_type: type,
+    rate_min: Math.min(...same.map((x) => x.minimum)), rate_max: Math.max(...same.map((x) => x.maximum)),
+    moisture: ms.length ? (Math.min(...ms) === Math.max(...ms) ? `${Math.min(...ms)}` : `${Math.min(...ms)}-${Math.max(...ms)}`) : null,
+    arrivals: arrivals || null, bag_kg: same.find((x) => x.arrivals_unit > 0)?.arrivals_unit ?? null, week_arrivals: weekArrivals || null,
+  });
 }));
 
 // ── Videos (media) ───────────────────────────────────────────────────────────

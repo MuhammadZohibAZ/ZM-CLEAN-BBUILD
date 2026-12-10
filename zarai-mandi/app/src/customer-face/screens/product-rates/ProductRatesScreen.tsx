@@ -34,6 +34,8 @@ import { headlineOf, NextWeekSheet } from "./NextWeekSheet";
 import { NextWeekNotice } from "./NextWeekNotice";
 import { FloatingUpdatesPill, UpdatesTabPanel } from "./MandiUpdatesEntry";
 import { updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
+import { useMandiNews, useNewsPlacement } from "./mandiNews";
+import { NewsArticleSheet, NewsBelowTable, NewsSlider } from "./NewsBulletins";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
 import { PriceHero } from "./PriceHero";
@@ -327,6 +329,19 @@ export function ProductRatesScreen({
     return list;
   }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, day, inList, division]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
+  // ─── Mandi news (Admin Panel → Mandi news): Ops' bulletins as articles, below the table or in a floating slider
+  const news = useMandiNews(name);
+  const newsPlacement = useNewsPlacement(news.length > 0);
+  const [newsOpen, setNewsOpen] = useState<number | null>(null);
+  const [sliderHidden, setSliderHidden] = useState(false);
+  useEffect(() => {
+    setNewsOpen(null);
+    setSliderHidden(false);
+  }, [name]);
+  const openNews = (i: number) => {
+    setNewsOpen(i);
+    say("Mandi news", "منڈی خبریں");
+  };
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
     const i = mandi ? mandiUpdates.findIndex((u) => normLoc(u.mandiName) === normLoc(mandi)) : 0;
@@ -731,6 +746,7 @@ export function ProductRatesScreen({
                 );
               }}
             />
+            {newsPlacement === "below" && !busy && <NewsBelowTable f={f} news={news} onOpen={openNews} />}
             <div style={{ height: FILTER_UI === "dock" ? 116 : "calc(env(safe-area-inset-bottom, 0px) + 96px)" }} />
           </div>
         ) : tab === "updates" ? (
@@ -785,6 +801,14 @@ export function ProductRatesScreen({
           onOpen={(mandi) => openUpdate(mandi)}
           onDismiss={() => markUpdatesSeen(name, mandiUpdates)}
         />
+      )}
+
+      {/* Mandi news, floating slider placement: slides through the headlines; tap to read. */}
+      {tab === "overview" && newsPlacement === "slider" && news.length > 0 && !sliderHidden && variant !== 2 && !busy && !detail && updateSheet === null && newsOpen === null && !locSheet && !bpPicker && (
+        <NewsSlider f={f} news={news} onOpen={openNews} onHide={() => setSliderHidden(true)} />
+      )}
+      {newsOpen !== null && news.length > 0 && (
+        <NewsArticleSheet f={f} news={news} startIndex={newsOpen} onClose={() => setNewsOpen(null)} onListen={(text) => speakText(text)} />
       )}
 
       {/* Today: up while there are updates; earlier days: only while some are unread. */}

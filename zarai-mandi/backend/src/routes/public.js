@@ -1,18 +1,20 @@
 // What the admin publishes, read by both apps without signing in.
 //   GET /updates?audience=customer|rep&after=<id>&commodity_id=   newest first (rate updates, announcements, videos)
 //   GET /outlooks?by_product=                                      Ops' newest next-week outlook per mandi
+//   GET /bulletins?by_product=&limit=                              Ops' mandi news bulletins, newest first
 //   GET /config                                                    the settings the admin controls (app_settings)
 import { Router } from "express";
 import { M, byId } from "../db.js";
 import { h, id } from "../http.js";
 import { nameKey, outlookOut } from "../outlooks.js";
+import { bulletinOut } from "../bulletins.js";
 
 const r = Router();
 
 r.get("/updates", h(async (req, res) => {
   const audience = ["customer", "rep"].includes(req.query.audience) ? req.query.audience : null;
   const ids = req.query.commodity_id ? String(req.query.commodity_id).split(",").filter(Boolean).map((x) => id(x, "commodity_id")) : null;
-  const filter = { hidden: false, kind: { $ne: "outlook" }, _id: { $gt: Number(req.query.after) || 0 } };
+  const filter = { hidden: false, kind: { $nin: ["outlook", "bulletin"] }, _id: { $gt: Number(req.query.after) || 0 } };
   if (audience) filter.audience = { $in: ["all", audience] };
   if (ids) filter.$or = [{ commodity_id: null }, { commodity_id: { $in: ids } }];
   const list = await M.Update.find(filter).sort({ _id: -1 }).limit(Math.min(Number(req.query.limit) || 30, 100)).lean();
@@ -38,6 +40,16 @@ r.get("/outlooks", h(async (req, res) => {
   });
   res.set("Cache-Control", "public, max-age=30");
   res.json(latest.map(outlookOut).map(({ hidden: _h, ...o }) => o));
+}));
+
+// Ops' news bulletins (the "New Maize Update, Chishtian" articles), newest first; one by-product or all.
+r.get("/bulletins", h(async (req, res) => {
+  const filter = { kind: "bulletin", hidden: false };
+  const key = nameKey(req.query.by_product);
+  if (key) filter["data.by_product_key"] = key;
+  const list = await M.Update.find(filter).sort({ "data.date": -1, _id: -1 }).limit(Math.min(Number(req.query.limit) || 20, 50)).lean();
+  res.set("Cache-Control", "public, max-age=30");
+  res.json(list.map(bulletinOut).map(({ hidden: _h, ...b }) => b));
 }));
 
 r.get("/config", h(async (_req, res) => {

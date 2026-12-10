@@ -76,36 +76,38 @@ export type ScreenVariants = {
   options: { id: string; label: string; /** Tooltip. */ hint?: string }[];
   /** "side": a vertical rail beside the phone, centred on it (default: under the testing pill). */
   placement?: "side";
+  /** Several screens' pickers can show at once, one per key (default "main"). */
+  key?: string;
 };
 
 /** App → mockup: the versions the current screen offers (null when it closes). */
-export function publishScreenVariants(variants: ScreenVariants | null) {
-  if (inDevicePreview()) window.parent.postMessage({ type: VARIANTS, variants }, window.location.origin);
+export function publishScreenVariants(variants: ScreenVariants | null, key = variants?.key ?? "main") {
+  if (inDevicePreview()) window.parent.postMessage({ type: VARIANTS, key, variants: variants && { ...variants, key } }, window.location.origin);
 }
 
 /** App: run `handler` when a version is picked in the mockup. */
-export function onScreenVariantPick(handler: (id: string) => void) {
+export function onScreenVariantPick(handler: (id: string) => void, key = "main") {
   const listener = (event: MessageEvent) => {
     if (event.origin !== window.location.origin) return;
-    const data = event.data as { type?: string; id?: string } | null;
-    if (data?.type === VARIANT_PICK && data.id) handler(data.id);
+    const data = event.data as { type?: string; id?: string; key?: string } | null;
+    if (data?.type === VARIANT_PICK && data.id && (data.key ?? "main") === key) handler(data.id);
   };
   window.addEventListener("message", listener);
   return () => window.removeEventListener("message", listener);
 }
 
 /** Mockup: receive the current screen's versions. */
-export function onScreenVariants(handler: (variants: ScreenVariants | null) => void) {
+export function onScreenVariants(handler: (variants: ScreenVariants | null, key: string) => void) {
   const listener = (event: MessageEvent) => {
     if (event.origin !== window.location.origin) return;
-    const data = event.data as { type?: string; variants?: ScreenVariants | null } | null;
-    if (data?.type === VARIANTS) handler(data.variants ?? null);
+    const data = event.data as { type?: string; key?: string; variants?: ScreenVariants | null } | null;
+    if (data?.type === VARIANTS) handler(data.variants ?? null, data.key ?? "main");
   };
   window.addEventListener("message", listener);
   return () => window.removeEventListener("message", listener);
 }
 
 /** Mockup: pick a version in the app inside `frame`. */
-export function sendScreenVariantPick(frame: HTMLIFrameElement | null, id: string) {
-  frame?.contentWindow?.postMessage({ type: VARIANT_PICK, id }, window.location.origin);
+export function sendScreenVariantPick(frame: HTMLIFrameElement | null, id: string, key = "main") {
+  frame?.contentWindow?.postMessage({ type: VARIANT_PICK, id, key }, window.location.origin);
 }
