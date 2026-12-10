@@ -8,6 +8,7 @@ import { M, byId, insert, out, outAll, tx } from "../db.js";
 import { auth, contains, emailOk, fail, h, id, need, newSession, pkDayStart, today } from "../http.js";
 import { forgetSettings } from "../settings.js";
 import { botReview, botSettings } from "../bot.js";
+import { nameKey, outlookOut } from "../outlooks.js";
 import {
   acceptNewRates, notify, onDirectPaymentChecked, onPayoutStatus, onRepApproved, onStationReply,
   publishRateRecord, setSubmissionStatus, unpublishRates,
@@ -374,7 +375,7 @@ r.put("/payouts", h(async (req, res) => {
 
 // ── Announcements and other updates to the apps ──────────────────────────────
 r.get("/updates", h(async (_req, res) => {
-  const list = await M.Update.find({}).sort({ _id: -1 }).limit(200).lean();
+  const list = await M.Update.find({ kind: { $ne: "outlook" } }).sort({ _id: -1 }).limit(200).lean();
   const cs = await byId(M.Commodity, list.map((u) => u.commodity_id), { name: 1 });
   const us = await byId(M.User, list.map((u) => u.created_by), { name: 1 });
   res.json(list.map((u) => ({ ...out(u), commodity: cs.get(u.commodity_id)?.name ?? null, created_by_name: us.get(u.created_by)?.name ?? null })));
@@ -402,6 +403,64 @@ r.patch("/updates/:id", h(async (req, res) => {
   if (!u) fail(404, "no such update");
   await log(req, req.body.hidden ? "update hidden" : "update shown", `update ${u._id}`);
   res.json(out(u));
+}));
+
+// ── Next-week outlook per by-product and mandi (shown in the customer app's mandi updates) ──
+// Hidden / shown with PATCH /updates/:id like any other update.
+r.get("/outlooks", h(async (req, res) => {
+  const filter = { kind: "outlook" };
+  if (req.query.by_product) filter["data.by_product_key"] = nameKey(req.query.by_product);
+  const list = await M.Update.find(filter).sort({ _id: -1 }).limit(200).lean();
+  const us = await byId(M.User, list.map((u) => u.created_by), { name: 1 });
+  res.json(list.map((u) => ({ ...outlookOut(u), created_by_name: us.get(u.created_by)?.name ?? null })));
+}));
+
+r.post("/outlooks", h(async (req, res) => {
+  const b = req.body;
+  const byProduct = String(need(b.by_product, "by_product")).trim();
+  const mandi = String(need(b.mandi, "mandi")).trim();
+  if (!nameKey(byProduct) || !nameKey(mandi)) fail(400, "by-product and mandi are needed");
+  const min = Math.round(Number(b.price_min));
+  const max = Math.round(Number(b.price_max));
+  if (!(min > 0) || !(max >= min)) fail(400, "expected price: min above 0 and max not below min");
+  const reason = String(b.reason ?? "").trim() || null;
+  const data = {
+    by_product: byProduct, by_product_key: nameKey(byProduct), mandi, mandi_key: nameKey(mandi),
+    price_min: min, price_max: max, rate_type: String(b.rate_type ?? "").trim() || null,
+    reason, reason_ur: String(b.reason_ur ?? "").trim() || null,
+    top_buyer: String(b.top_buyer ?? "").trim() || null, top_buyer_ur: String(b.top_buyer_ur ?? "").trim() || null,
+  };
+  const u = await insert(M.Update, {
+    audience: "customer", kind: "outlook",
+    title: `${byProduct}, ${mandi}: next week Rs ${min}–${max}`, body: reason,
+    location_id: b.location_id ? id(b.location_id, "location_id") : null, data, created_by: req.user.id,
+  });
+  await log(req, "outlook published", `update ${u._id}`, { by_product: byProduct, mandi, price_min: min, price_max: max });
+  res.status(201).json(outlookOut(u));
+}));
+
+/** Mandis that report this by-product (last 60 days), with their latest rate, for the outlook form. */
+r.get("/outlook-mandis", h(async (req, res) => {
+  const key = nameKey(need(req.query.by_product, "by_product"));
+  const bps = await M.ByProduct.find({}, { by_product: 1, display_name: 1, product: 1, matched_by_product: 1 }).lean();
+  const bp = bps.find((x) => nameKey(x.display_name) === key) ?? bps.find((x) => nameKey(x.by_product) === key);
+  if (!bp?.product || !bp?.matched_by_product) return res.json([]);
+  const since = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  const rows = await M.PriceRecord.aggregate([
+    { $match: { product: bp.product, by_product: bp.matched_by_product, record_date: { $gte: since }, station: { $nin: [null, ""] } } },
+    { $sort: { record_date: -1, _id: -1 } },
+    { $group: { _id: "$station", district: { $first: "$district" }, province: { $first: "$province" }, date: { $first: "$record_date" },
+      price_type: { $first: "$price_type" }, min: { $first: "$minimum" }, max: { $first: "$maximum" } } },
+    { $sort: { date: -1, _id: 1 } },
+    { $limit: 300 },
+  ]);
+  res.json(rows.map((x) => ({ mandi: x._id, district: x.district ?? null, province: x.province ?? null, date: x.date, price_type: x.price_type ?? null, min: x.min, max: x.max })));
+}));
+
+/** By-product names for the outlook form (the names the customer app shows). */
+r.get("/outlook-byproducts", h(async (_req, res) => {
+  const bps = await M.ByProduct.find({}, { display_name: 1, has_data: 1 }).sort({ has_data: -1, display_name: 1 }).lean();
+  res.json([...new Set(bps.map((x) => x.display_name).filter(Boolean))]);
 }));
 
 // ── Videos (media) ───────────────────────────────────────────────────────────

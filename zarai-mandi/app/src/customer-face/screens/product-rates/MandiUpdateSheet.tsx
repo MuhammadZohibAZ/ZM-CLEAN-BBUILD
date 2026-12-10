@@ -106,11 +106,31 @@ export function MandiUpdateSheet({
             `${vsUr} کے مقابلے میں ریٹ ${Math.abs(u.change)} روپے ${u.change > 0 ? "زیادہ" : "کم"} ہے۔`,
           );
 
-  const o = u.outlook;
+  // Ops' next-week price (Admin Panel) replaces the sample analyst outlook when present.
+  const fc = u.forecast;
+  const o = fc ? undefined : u.outlook;
   const oUp = o ? o.change > 0 : false;
+  const fcFlat = fc ? Math.abs(fc.change) < 1 : false;
+  const fcChangeText = fc
+    ? fcFlat
+      ? f.tx("About the same as now", "تقریباً موجودہ ریٹ جتنا")
+      : f.tx(
+          `About Rs ${f.num(Math.abs(fc.change))} ${fc.change > 0 ? "higher" : "lower"} than now`,
+          `موجودہ ریٹ سے تقریباً ${f.rs(Math.abs(fc.change))} ${fc.change > 0 ? "زیادہ" : "کم"}`,
+        )
+    : "";
+  // The rate card's day: "Today" only when the report is from the day shown.
+  const rateDayLabel =
+    fc && !fc.reportOnDay ? f.tx(`Latest rate · ${f.day(u.date)}`, `تازہ ترین ریٹ · ${f.day(u.date)}`) : isLatest ? f.tx("Today", "آج") : f.day(u.date);
 
   // Read aloud and shared as text: the same facts as the card, in order.
   const spoken = [
+    fc
+      ? f.tx(
+          `Next week at ${place} Mandi, ${byproductLabel} is expected at ${fc.min} to ${fc.max} rupees ${f.perSpoken}, ${fcFlat ? "about the same as now" : `about ${Math.abs(fc.change)} rupees ${fc.change > 0 ? "higher" : "lower"} than now`}.${fc.reason ? ` Reason: ${fc.reason.en}.` : ""} This is an expected price, not a guaranteed one.`,
+          `اگلے ہفتے ${placeLabel} منڈی میں ${byproductLabel} کا متوقع ریٹ ${fc.min} سے ${fc.max} روپے ${f.perSpoken} ہے، ${fcFlat ? "تقریباً موجودہ ریٹ جتنا" : `موجودہ ریٹ سے تقریباً ${Math.abs(fc.change)} روپے ${fc.change > 0 ? "زیادہ" : "کم"}`}۔${fc.reason ? ` وجہ: ${fc.reason.ur}۔` : ""} یہ متوقع ریٹ ہے، یقینی نہیں۔`,
+        )
+      : "",
     f.tx(
       `${place} Mandi, ${byproductLabel}, ${rateLabel} rate, ${u.min} to ${u.max} rupees ${f.perSpoken}.`,
       `${placeLabel} منڈی میں ${byproductLabel} کا ${rateLabel} ریٹ ${u.min} سے ${u.max} روپے ${f.perSpoken} رہا۔`,
@@ -133,6 +153,9 @@ export function MandiUpdateSheet({
   const shareText = [
     f.tx(`Zarai Mandi update: ${byproductLabel}`, `زرعی منڈی اپڈیٹ: ${byproductLabel}`),
     `${f.tx(`${place}, ${u.province}`, `${placeLabel}، ${tm(u.province)}`)} · ${f.dayFullWeekdayYear(u.date)}`,
+    fc
+      ? `${f.tx("Next week (expected)", "اگلا ہفتہ (متوقع)")}: ${f.rs(fc.min)} – ${f.num(fc.max)} ${f.per} (${fcChangeText})${fc.reason ? ` · ${f.tx(fc.reason.en, fc.reason.ur)}` : ""}`
+      : "",
     `${f.tx(`${rateLabel} rate`, `${rateLabel} ریٹ`)}: ${f.rs(u.min)} – ${f.num(u.max)} ${f.per} (${changeText.replace(/[▲▼]\s*/, "")})`,
     [u.arrival > 0 ? `${f.tx("Arrival", "آمد")}: ${bags(u.arrival)}${unit ? ` (${f.unit(unit)})` : ""}` : "", u.moisture ? `${f.tx("Moisture", "نمی")}: ${f.digits(u.moisture)}` : ""].filter(Boolean).join(" · "),
     u.week || u.topBuyer
@@ -234,10 +257,50 @@ export function MandiUpdateSheet({
         // A steady height, so the sheet doesn't jump between mandis with more or less to say.
         style={{ display: "flex", flexDirection: "column", gap: 12, minHeight: updates.length > 1 ? "min(60dvh, 600px)" : undefined, outline: "none", ["--zm-upd-from" as string]: `${(f.ur ? -1 : 1) * from * 28}px` }}
       >
+        {/* Next week: what customers plan on, from Ops (Admin Panel → Mandi outlook). */}
+        {fc && (
+          <section style={{ borderRadius: 20, background: C.brandTint, border: `1px solid ${C.brandBorder}`, padding: "16px 16px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <Icon name="trend" size={16} color={C.brandDeep} width={2.3} flip={f.ur} />
+              <span style={{ ...label, color: C.brandDeep }}>{f.tx("Next week", "اگلا ہفتہ")}</span>
+              <span style={{ marginInlineStart: "auto", padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700, color: C.brandDeep, background: C.surface, border: `1px solid ${C.brandBorder}`, lineHeight: f.lh }}>
+                {f.tx("Expected price", "متوقع ریٹ")}
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 15, fontWeight: 600, color: C.brandDeep }}>{f.tx("Rs", "روپے")}</span>
+              <bdi dir="ltr" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: C.ink, fontVariantNumeric: "tabular-nums", lineHeight: 1.1, fontFamily: f.ur ? undefined : f.display }}>
+                {f.num(fc.min)} – {f.num(fc.max)}
+              </bdi>
+              <span style={{ fontSize: 13, fontWeight: 500, color: C.muted }}>{f.per}</span>
+            </div>
+            <div>
+              <ChangePill value={fcFlat ? 0 : fc.change} text={`${fcFlat ? "" : fc.change > 0 ? "▲ " : "▼ "}${fcChangeText}`} />
+            </div>
+            {fc.reason && (
+              <span style={{ fontSize: 14, fontWeight: 600, color: C.ink2, lineHeight: f.lh }}>
+                {f.tx("Why: ", "وجہ: ")}
+                <span style={{ fontWeight: 500 }}>{f.tx(fc.reason.en, fc.reason.ur)}</span>
+              </span>
+            )}
+            <span style={{ fontSize: 12, fontWeight: 500, color: C.muted, lineHeight: f.lh }}>
+              {f.tx(
+                `Zarai Mandi team · ${f.day(fc.published)}. Expected price, not guaranteed.`,
+                `زرعی منڈی ٹیم · ${f.day(fc.published)}۔ متوقع ریٹ، یقینی نہیں۔`,
+              )}
+            </span>
+            {fc.old && (
+              <span style={{ fontSize: 12, fontWeight: 600, color: C.down, lineHeight: f.lh }}>
+                {f.tx(`Published on ${f.day(fc.published)}, it may be out of date.`, `یہ ${f.day(fc.published)} کو شائع ہوا، شاید پرانا ہو۔`)}
+              </span>
+            )}
+          </section>
+        )}
+
         {/* Today: the rate first and largest. */}
         <section style={{ borderRadius: 20, background: C.surface, padding: "16px 16px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={label}>{isLatest ? f.tx("Today", "آج") : f.day(u.date)}</span>
+            <span style={label}>{rateDayLabel}</span>
             <span style={{ padding: "2px 8px", borderRadius: 6, fontSize: 11.5, fontWeight: 600, color: C.ink2, background: C.chip, lineHeight: f.lh }}>{f.tx(`${rateLabel} rate`, `${rateLabel} ریٹ`)}</span>
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
@@ -314,6 +377,7 @@ export function MandiUpdateSheet({
 
         <span style={{ fontSize: 11.5, fontWeight: 500, color: C.faint, textAlign: "center", lineHeight: f.lh }}>
           {f.tx("Rate, arrival and moisture are from approved reports.", "ریٹ، آمد اور نمی منظور شدہ رپورٹس سے ہیں۔")}
+          {fc ? f.tx(" Next week's price is our team's estimate.", " اگلے ہفتے کا ریٹ ہماری ٹیم کا اندازہ ہے۔") : ""}
           {updates.length > 1 ? f.tx(" Swipe for other mandis.", " دوسری منڈیوں کے لیے سوائپ کریں۔") : ""}
         </span>
       </div>

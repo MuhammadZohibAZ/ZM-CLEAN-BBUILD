@@ -306,10 +306,11 @@ const defs = {
     password_hash: { type: String, required: true },
   }, { indexes: [[{ user_id: 1 }, { unique: true }]] }),
 
-  // What the admin publishes to the apps: rate updates, announcements, media (GET /updates)
+  // What the admin publishes to the apps: rate updates, announcements, media (GET /updates),
+  // and Ops' next-week outlook per by-product and mandi (kind "outlook", GET /outlooks)
   Update: schema("updates", {
     audience: oneOf(["all", "customer", "rep"], "all"),
-    kind: oneOf(["rate", "announcement", "media", "config"], "announcement"),
+    kind: oneOf(["rate", "announcement", "media", "config", "outlook"], "announcement"),
     title: { type: String, required: true },
     title_ur: str(), body: str(), body_ur: str(),
     commodity_id: ref(), location_id: ref(),
@@ -318,7 +319,7 @@ const defs = {
     created_by: ref(),
     hidden: { type: Boolean, default: false },
     created_at: created,
-  }, { numericId: true, indexes: [[{ hidden: 1, _id: -1 }], [{ "data.rate_id": 1 }]] }),
+  }, { numericId: true, indexes: [[{ hidden: 1, _id: -1 }], [{ "data.rate_id": 1 }], [{ kind: 1, "data.by_product_key": 1, _id: -1 }]] }),
 
   // Settings both apps read on start (GET /config)
   AppSetting: schema("app_settings", {

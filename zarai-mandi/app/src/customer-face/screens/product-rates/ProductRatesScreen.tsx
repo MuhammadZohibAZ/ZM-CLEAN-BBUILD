@@ -18,7 +18,17 @@ import { FilterDrawer } from "./FilterDrawer";
 import { FilterRail } from "./FilterRail";
 import { makeFmt, normLoc, shortRate, stripMandi } from "./format";
 import { MandiDetailSheet } from "./MandiDetailSheet";
-import { isUpdateSeen, markUpdatesSeen, resolveMandiUpdates, useSeenVersion, type MandiUpdate } from "./mandiUpdates";
+import {
+  isUpdateSeen,
+  markUpdatesSeen,
+  pkDay,
+  resolveMandiUpdates,
+  resolveOutlookUpdates,
+  useSeenVersion,
+  type MandiUpdate,
+  type Outlook,
+} from "./mandiUpdates";
+import { api as backendApi } from "../../../lib/backend";
 import { MandiUpdateSheet } from "./MandiUpdateSheet";
 import { FloatingUpdatesPill, UpdatesTabPanel } from "./MandiUpdatesEntry";
 import { updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
@@ -252,7 +262,35 @@ export function ProductRatesScreen({
   // Version 1 shows the updates of the day picked; 2–4 always the most recent
   // day's, whatever day the filter is on.
   const updatesDay = variant === 1 ? day : updatesLatest;
-  const mandiUpdates = useMemo(() => (busy ? [] : updatesFor(updatesDay)), [busy, updatesFor, updatesDay]);
+  // Version 1 also carries Ops' next-week outlook (Admin Panel → Mandi outlook) for
+  // every by-product: the newest one per mandi, on that mandi's latest report.
+  // Versions 2–4 keep the sample notes only.
+  const [outlooks, setOutlooks] = useState<Outlook[]>([]);
+  useEffect(() => {
+    let live = true;
+    setOutlooks([]);
+    backendApi<Outlook[]>("GET", `/outlooks?by_product=${encodeURIComponent(name)}`).then(
+      (x) => live && setOutlooks(Array.isArray(x) ? x : []),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [name]);
+  const mandiUpdates = useMemo(() => {
+    if (busy) return [];
+    const notes = updatesFor(updatesDay);
+    if (variant !== 1) return notes;
+    const shown = (u: MandiUpdate) => inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow);
+    const fc = resolveOutlookUpdates(rows, outlooks, day).filter(shown);
+    if (!fc.length) return notes;
+    // A mandi with both: the day's note gains the outlook.
+    const merged = fc.map((x) => {
+      const note = notes.find((n) => normLoc(n.mandiName) === normLoc(x.mandiName) && n.date === x.date);
+      return note ? { ...note, key: x.key, topBuyer: x.topBuyer ?? note.topBuyer, forecast: x.forecast } : x;
+    });
+    return [...merged, ...notes.filter((n) => !fc.some((x) => normLoc(x.mandiName) === normLoc(n.mandiName)))];
+  }, [busy, updatesFor, updatesDay, variant, rows, outlooks, day, inList]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
@@ -265,6 +303,22 @@ export function ProductRatesScreen({
     const n = mandiUpdates.length;
     if (!n) return null;
     const names = mandiUpdates.map((u) => tm(stripMandi(u.mandiName)));
+    // With Ops' outlook: lead with next week's price, dated when it isn't from today.
+    const fc = mandiUpdates.filter((u) => u.forecast);
+    if (fc.length) {
+      const newest = fc.reduce((d, u) => (u.forecast!.published > d ? u.forecast!.published : d), "");
+      const dated = newest === pkDay(Date.now()) ? "" : ` · ${f.day(newest)}`;
+      const fcNames = fc.map((u) => tm(stripMandi(u.mandiName)));
+      return {
+        text:
+          fc.length === 1
+            ? f.tx(`Next week's price: ${fcNames[0]}${dated}`, `اگلے ہفتے کا ریٹ: ${fcNames[0]}${dated}`)
+            : f.tx(`Next week's price · ${fc.length} mandis${dated}`, `اگلے ہفتے کا ریٹ · ${f.digits(fc.length)} منڈیاں${dated}`),
+        label: f.tx(`Open next week's expected price: ${names.join(", ")}`, `اگلے ہفتے کا متوقع ریٹ کھولیں: ${names.join("، ")}`),
+        unread: mandiUpdates.some((u) => !isUpdateSeen(name, u)),
+        onOpen: () => openUpdate(),
+      };
+    }
     // One short line under the title; the sheet names every mandi.
     const when = day === updatesLatest ? f.tx("today", "آج") : f.day(day);
     const text =

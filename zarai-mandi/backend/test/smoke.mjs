@@ -313,6 +313,22 @@ const ann = await call("POST", "/admin/updates", { title: "Mandi closed on Frida
 ok("announcement", ann.status === 201, ann.body);
 ok("announcement reaches customers", (await call("GET", "/me/notifications", null, trialist.token)).body.some((n) => n.title === "Mandi closed on Friday"));
 ok("announcement not sent to reps", !(await call("GET", "/me/notifications", null, rt)).body.some((n) => n.title === "Mandi closed on Friday"));
+
+// Ops' next-week outlook: newest per mandi, not in the updates feed, hidden like an update
+ok("outlook: max below min refused", (await call("POST", "/admin/outlooks", { by_product: "Paddy 1509", mandi: "Narowal", price_min: 3000, price_max: 2900 }, at)).status === 400);
+ok("outlook: customers can't publish", (await call("POST", "/admin/outlooks", { by_product: "Paddy 1509", mandi: "Narowal", price_min: 1, price_max: 2 }, ct)).status === 403);
+const ol1 = await call("POST", "/admin/outlooks", { by_product: "Paddy 1509", mandi: "Narowal Mandi", price_min: 3900, price_max: 4100, reason: "Mills buying more" }, at);
+ok("outlook published", ol1.status === 201 && ol1.body.price_max === 4100, ol1.body);
+const ol2 = await call("POST", "/admin/outlooks", { by_product: "Paddy 1509", mandi: "Narowal", price_min: 4000, price_max: 4200 }, at);
+await call("POST", "/admin/outlooks", { by_product: "Paddy 1509", mandi: "Pasrur", price_min: 3800, price_max: 3900 }, at);
+const ols = (await call("GET", "/outlooks?by_product=paddy-1509")).body;
+ok("outlooks: newest per mandi", ols.length === 2 && ols.find((o) => o.mandi.startsWith("Narowal"))?.id === ol2.body.id, ols);
+ok("outlooks: not in the updates feed", !(await call("GET", "/updates?audience=customer")).body.some((u) => u.kind === "outlook"));
+ok("outlooks: not in the admin announcements", !(await call("GET", "/admin/updates", null, at)).body.some((u) => u.kind === "outlook"));
+await call("PATCH", `/admin/updates/${ol2.body.id}`, { hidden: true }, at);
+ok("outlooks: hidden one falls back to the earlier", (await call("GET", "/outlooks?by_product=Paddy 1509")).body.find((o) => o.mandi.startsWith("Narowal"))?.id === ol1.body.id);
+ok("admin lists outlooks", (await call("GET", "/admin/outlooks?by_product=Paddy 1509", null, at)).body.length === 3);
+ok("outlook mandis answer", Array.isArray((await call("GET", "/admin/outlook-mandis?by_product=Paddy 1509", null, at)).body));
 ok("setting changed", (await call("PUT", "/admin/settings/banner", { value: { on: true, text: "Hello", text_ur: "", tone: "info" } }, at)).status === 200);
 ok("apps read the setting", (await call("GET", "/config")).body.banner.text === "Hello");
 ok("admin lists users", (await call("GET", "/admin/users?q=Farmer", null, at)).body.length === 2);

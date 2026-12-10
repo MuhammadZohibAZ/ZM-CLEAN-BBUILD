@@ -8,17 +8,19 @@ import { ApprovalsPage } from "./pages/Approvals"
 import { LiveRatesPage } from "./pages/LiveRates"
 import { RepsPage } from "./pages/Reps"
 import { UpdatesPage } from "./pages/Updates"
+import { OutlookPage } from "./pages/Outlook"
 import { VideosPage } from "./pages/Videos"
 import { SettingsPage } from "./pages/Settings"
 import { UsersPage, PaymentsPage, FeedbackPage, ActivityPage } from "./pages/People"
 import { Button, Field, Notice, css } from "./ui"
 
-type Page = "dashboard" | "approvals" | "live-rates" | "reps" | "updates" | "videos" | "settings" | "users" | "payments" | "feedback" | "activity"
+type Page = "dashboard" | "approvals" | "live-rates" | "reps" | "updates" | "outlook" | "videos" | "settings" | "users" | "payments" | "feedback" | "activity"
 
 const NAV: { id: Page; label: string; badge?: keyof Summary; group?: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "approvals", label: "Rate approvals", badge: "pending_reports", group: "Rates" },
   { id: "live-rates", label: "Live rates", group: "Rates" },
+  { id: "outlook", label: "Mandi outlook", group: "Rates" },
   { id: "reps", label: "Reps & stations", badge: "pending_reps", group: "Rep app" },
   { id: "videos", label: "Videos", badge: "videos_to_review", group: "Rep app" },
   { id: "updates", label: "Updates & announcements", group: "Both apps" },
@@ -139,6 +141,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         {page === "live-rates" && <LiveRatesPage onChange={refresh} />}
         {page === "reps" && <RepsPage onChange={refresh} />}
         {page === "updates" && <UpdatesPage />}
+        {page === "outlook" && <OutlookPage />}
         {page === "videos" && <VideosPage onChange={refresh} />}
         {page === "settings" && <SettingsPage />}
         {page === "users" && <UsersPage />}
