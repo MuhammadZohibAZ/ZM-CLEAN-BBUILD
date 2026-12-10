@@ -8,6 +8,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api as backendApi } from "../../../lib/backend";
 import { onScreenVariantPick, publishScreenVariants } from "../../../lib/device-bridge";
+import { DATA_NAMES_URDU } from "../../shared/i18n/dataNamesUrdu";
+import { PROVINCE_UR, writeBulletin } from "../../shared/news/bulletinText";
+import { normLoc } from "./format";
+import type { MandiUpdate } from "./mandiUpdates";
 
 export type Bulletin = {
   id: number;
@@ -37,6 +41,8 @@ export type Bulletin = {
     outlook?: { change: number; days_from: number | null; days_to: number | null; target: number | null; reason: string | null; reason_ur: string | null } | null;
   };
   created_at: string;
+  /** Written by the app from the day's mandi update (not published by Ops). */
+  auto?: boolean;
 };
 
 /** The bulletin in the reader's language: its text, headline and the direction to set them in. */
@@ -66,6 +72,84 @@ export function useMandiNews(byproduct: string): Bulletin[] {
     };
   }, [byproduct]);
   return list;
+}
+
+// ─── The day's mandi updates as bulletins ─────────────────────────────────────
+
+const urName = (s: string) => DATA_NAMES_URDU[s] || DATA_NAMES_URDU[s.replace(/\s*mandi$/i, "")] || "";
+const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+
+/**
+ * Each mandi update (the figures from the approved reports, the buyer and the next-week price) written as a
+ * bulletin in the house style, in English and Urdu: the same text Ops gets from Admin Panel → Mandi news.
+ */
+export function bulletinsFromUpdates(updates: MandiUpdate[], byproduct: string): Bulletin[] {
+  const nameUr = DATA_NAMES_URDU[byproduct] || "";
+  return updates.map((u, i) => {
+    const mandi = u.mandiName.replace(/\s*mandi$/i, "").trim() || u.mandiName;
+    const bag = Number((u.arrivalUnit.match(/\d+/) || [""])[0]) || null;
+    const fc = u.forecast;
+    const ol = u.outlook;
+    // Next week's price (Ops or the estimate) wins over the sample outlook.
+    const change = fc ? fc.max - u.max : ol ? ol.change : 0;
+    const days: [number | null, number | null] = fc ? [null, 7] : ol ? [ol.daysFrom, ol.daysTo] : [null, null];
+    const why = fc?.reason ?? (ol ? { en: ol.condition.en, ur: ol.condition.ur } : null);
+    const w = writeBulletin({
+      by_product: byproduct, name_en: byproduct, name_ur: nameUr,
+      mandi, mandi_ur: urName(mandi), province: u.province || "", province_ur: PROVINCE_UR[u.province] || "",
+      date: u.date, rate_min: String(u.min), rate_max: String(u.max), moisture: u.moisture || "",
+      arrivals: u.arrival ? String(u.arrival) : "", bag_kg: bag ? String(bag) : "", week_arrivals: u.week ? String(u.week.arrival) : "",
+      top_buyer: u.topBuyer?.en ?? "", top_buyer_ur: u.topBuyer?.ur ?? "", top_seller: "", top_seller_ur: "",
+      change: change ? String(change) : "", days_from: days[0] ? String(days[0]) : "", days_to: days[1] ? String(days[1]) : "",
+      reason: "", reason_en_text: "", reason_ur_text: "",
+    });
+    // The reason reads as its own sentence ("Prices have been rising for two weeks", "If arrivals keep rising").
+    let en = w.text_en;
+    let ur = w.text_ur;
+    if (change && why) {
+      if (fc) {
+        en += ` ${why.en.replace(/\.$/, "")}.`;
+        ur += ` ${why.ur.replace(/۔$/, "")}۔`;
+      } else {
+        en += ` This depends on one condition: ${lowerFirst(why.en.replace(/\.$/, ""))}.`;
+        ur += ` یہ اس شرط پر ہے: ${why.ur.replace(/۔$/, "")}۔`;
+      }
+    }
+    return {
+      id: -(i + 1),
+      by_product: byproduct,
+      by_product_ur: nameUr || null,
+      mandi,
+      mandi_ur: urName(mandi) || null,
+      province: u.province || null,
+      province_ur: PROVINCE_UR[u.province] || null,
+      date: u.date,
+      headline_en: w.headline_en,
+      headline_ur: w.headline_ur,
+      text_en: en,
+      text_ur: ur,
+      facts: {
+        rate_min: u.min,
+        rate_max: u.max,
+        unit_kg: 40,
+        moisture: u.moisture ? u.moisture.replace(/%/g, "") : null,
+        arrivals: u.arrival || null,
+        bag_kg: bag,
+        week_arrivals: u.week?.arrival ?? null,
+        top_buyer: u.topBuyer?.en ?? null,
+        top_buyer_ur: u.topBuyer?.ur ?? null,
+        outlook: change ? { change, days_from: days[0], days_to: days[1], target: w.target, reason: why?.en ?? null, reason_ur: why?.ur ?? null } : null,
+      },
+      created_at: `${u.date}T00:00:00Z`,
+      auto: true,
+    };
+  });
+}
+
+/** Ops' bulletins first, then the day's updates for mandis Ops has not written about. */
+export function withUpdateNews(ops: Bulletin[], fromUpdates: Bulletin[]): Bulletin[] {
+  const covered = new Set(ops.map((b) => normLoc(b.mandi)));
+  return [...ops, ...fromUpdates.filter((b) => !covered.has(normLoc(b.mandi)))];
 }
 
 // ─── Testing: where the news sits ─────────────────────────────────────────────

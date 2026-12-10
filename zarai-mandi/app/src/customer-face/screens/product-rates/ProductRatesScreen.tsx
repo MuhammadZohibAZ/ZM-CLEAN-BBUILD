@@ -33,8 +33,8 @@ import { MandiUpdateSheet } from "./MandiUpdateSheet";
 import { headlineOf, NextWeekSheet } from "./NextWeekSheet";
 import { NextWeekNotice } from "./NextWeekNotice";
 import { FloatingUpdatesPill, UpdatesTabPanel } from "./MandiUpdatesEntry";
-import { updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
-import { useMandiNews, useNewsPlacement } from "./mandiNews";
+import { newsPlacementOf, updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
+import { bulletinsFromUpdates, useMandiNews, useNewsPlacement, withUpdateNews } from "./mandiNews";
 import { NewsArticleSheet, NewsBelowTable, NewsSlider } from "./NewsBulletins";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
@@ -249,7 +249,11 @@ export function ProductRatesScreen({
   // Demo (Paddy 1509 only, behind a flag): where the updates entry point sits.
   // 1 = the line under the title (current); 2 = floating pill; 3 = Updates tab;
   // 4 = pill beside the mandi name in the mandi detail sheet.
-  const variant = useUpdatesVariant(updatesVariantsEnabled(name));
+  // 5 = the updates as news bulletins below the table; 6 = in a floating news slider. Both build the
+  // updates as Version 1 does, without its pop-up.
+  const variantPicked = useUpdatesVariant(updatesVariantsEnabled(name));
+  const newsVersion = newsPlacementOf(variantPicked);
+  const variant = newsVersion ? 1 : variantPicked;
   const updatesFor = useCallback(
     (d: string) =>
       resolveMandiUpdates(rows, name, d).filter((u) =>
@@ -330,8 +334,16 @@ export function ProductRatesScreen({
   }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, day, inList, division]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
   // ─── Mandi news (Admin Panel → Mandi news): Ops' bulletins as articles, below the table or in a floating slider
-  const news = useMandiNews(name);
-  const newsPlacement = useNewsPlacement(news.length > 0);
+  // Versions 5–6 add each mandi update, written as a bulletin in the same house style; on other by-products
+  // the mockup's own "News bulletin" picker places Ops' bulletins.
+  const opsNews = useMandiNews(name);
+  const variantsOn = updatesVariantsEnabled(name);
+  const pickedPlacement = useNewsPlacement(opsNews.length > 0 && !variantsOn);
+  const news = useMemo(
+    () => (newsVersion ? withUpdateNews(opsNews, busy ? [] : bulletinsFromUpdates(mandiUpdates, name)) : opsNews),
+    [newsVersion, opsNews, busy, mandiUpdates, name],
+  );
+  const newsPlacement = variantsOn ? newsVersion : pickedPlacement;
   const [newsOpen, setNewsOpen] = useState<number | null>(null);
   const [sliderHidden, setSliderHidden] = useState(false);
   useEffect(() => {
@@ -344,6 +356,12 @@ export function ProductRatesScreen({
   };
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
+    // Versions 5–6: a mandi's update opens as its news article.
+    if (newsVersion && news.length) {
+      const k = mandi ? news.findIndex((b) => normLoc(b.mandi) === normLoc(mandi)) : 0;
+      openNews(Math.max(0, k));
+      return;
+    }
     const i = mandi ? mandiUpdates.findIndex((u) => normLoc(u.mandiName) === normLoc(mandi)) : 0;
     setUpdateSheet(Math.max(0, i));
     say("Mandi update", "منڈی اپڈیٹ");
@@ -789,7 +807,7 @@ export function ProductRatesScreen({
       {tab === "overview" && FILTER_UI === "dock" && <FilterDock {...filterUi} />}
 
       {/* Version 1: a pop-up slides down when the screen opens with unread updates, then docks as a gold tab. */}
-      {variant === 1 && (
+      {variant === 1 && !newsVersion && (
         <NextWeekNotice
           key={name}
           f={f}
