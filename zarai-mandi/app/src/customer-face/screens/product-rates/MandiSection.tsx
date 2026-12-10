@@ -144,6 +144,8 @@ export function MandiSection({
   const visible = showAll ? entries : entries.slice(0, PREVIEW);
   const isSel = (e: MandiEntry) => !!selectedMandi && stripMandi(e.row.mandiName).toLowerCase() === stripMandi(selectedMandi).toLowerCase();
   const hasUpdate = (mandiName: string) => !!updateMandis?.has(normLoc(mandiName));
+  // Version 1 adds a dot after the name: a wider mandi column keeps it on the name's line.
+  const nameMax = updateLook === "highlight" ? 156 : 128;
 
   const sortLabel: Record<SortKey, string> = {
     none: f.tx("Sort", "ترتیب"),
@@ -274,7 +276,7 @@ export function MandiSection({
       <table dir={f.dir} style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: 640, width: "100%", fontSize: 13, fontVariantNumeric: "tabular-nums", lineHeight: 1.35 }}>
         <thead data-tour="mandi-head">
           <tr>
-            <th style={{ ...thBase, insetInlineStart: 0, zIndex: 3, textAlign: "start", borderInlineEnd: `1px solid ${C.line}`, minWidth: 96, maxWidth: 128, padding: "4px 5px" }}>
+            <th style={{ ...thBase, insetInlineStart: 0, zIndex: 3, textAlign: "start", borderInlineEnd: `1px solid ${C.line}`, minWidth: 96, maxWidth: nameMax, padding: "4px 5px" }}>
               {headBtn(
                 sort === "nameAZ" ? f.tx("Mandi A→Z", "منڈی ا→ی") : sort === "nameZA" ? f.tx("Mandi Z→A", "منڈی ی→ا") : f.tx("Mandi", "منڈی"),
                 sort === "nameAZ" || sort === "nameZA",
@@ -328,9 +330,8 @@ export function MandiSection({
             const td: CSSProperties = { padding: "8px 4px", borderBottom: `1px solid ${C.lineSoft}`, whiteSpace: "nowrap", textAlign: "center", fontWeight: 500, color: C.ink2, background: bg };
             return (
               <tr key={e.key} onClick={() => onOpen(e)} className={glow && !sel ? "zm-upd-glow" : undefined} style={{ cursor: "pointer" }}>
-                <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: 128, whiteSpace: "normal", lineHeight: 1.25, boxShadow: glow ? `inset ${f.ur ? -3 : 3}px 0 0 ${C.fav}` : undefined }}>
-                  {tm(stripMandi(r.mandiName))}
-                  {glow && <GlowDot f={f} />}
+                <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: nameMax, whiteSpace: "normal", lineHeight: 1.25, boxShadow: glow ? `inset ${f.ur ? -3 : 3}px 0 0 ${C.fav}` : undefined }}>
+                  {glow ? <NameWithDot f={f} name={tm(stripMandi(r.mandiName))} /> : tm(stripMandi(r.mandiName))}
                   {updateLook === "tag" && hasUpdate(r.mandiName) && (
                     <button
                       type="button"
@@ -692,6 +693,20 @@ export function MandiSection({
         />
       )}
     </section>
+  );
+}
+
+/** The name with the dot glued to its last word, so the dot never sits on a line of its own. */
+function NameWithDot({ f, name }: { f: Fmt; name: string }) {
+  const cut = name.lastIndexOf(" ");
+  return (
+    <>
+      {cut > 0 ? name.slice(0, cut + 1) : ""}
+      <span style={{ whiteSpace: "nowrap" }}>
+        {cut > 0 ? name.slice(cut + 1) : name}
+        <GlowDot f={f} />
+      </span>
+    </>
   );
 }
 
