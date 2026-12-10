@@ -268,7 +268,7 @@ export function NewsArticleSheet({
       }
       footer={
         news.length > 1 ? (
-          <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ display: "flex", gap: 10, flex: 1, width: "100%" }}>
             <button type="button" disabled={i === 0} onClick={() => go(i - 1)} style={navBtn(i === 0)}>{f.tx("Newer", "نئی خبر")}</button>
             <button type="button" disabled={i === news.length - 1} onClick={() => go(i + 1)} style={navBtn(i === news.length - 1, true)}>{f.tx("Older story", "پرانی خبر")}</button>
           </div>
@@ -330,7 +330,10 @@ export function NewsArticleSheet({
               {o.target ? <span style={{ color: C.ink2, fontWeight: 700 }}>{f.tx(` · to about Rs ${f.num(o.target)}`, ` · تقریباً ${f.num(o.target)} روپے تک`)}</span> : null}
             </div>
             {(f.ur ? o.reason_ur || o.reason : o.reason) && (
-              <div style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>{f.tx(`Because of ${o.reason}`, `${o.reason_ur || o.reason} کی وجہ سے`)}</div>
+              <div style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>{/^[A-Z]/.test(o.reason ?? "")
+                  ? // A whole sentence (the next-week price's reason, or a condition): as written.
+                    f.tx(o.reason!, o.reason_ur || o.reason!)
+                  : f.tx(`Because of ${o.reason}`, `${o.reason_ur || o.reason} کی وجہ سے`)}</div>
             )}
             <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>{f.tx("An estimate by the Zarai Mandi team. Not guaranteed.", "زرعی منڈی ٹیم کا اندازہ۔ یقینی نہیں۔")}</div>
           </div>
@@ -353,5 +356,5 @@ function Line({ icon, label, value }: { icon: "store" | "truck"; label: string; 
 const navBtn = (off: boolean, primary = false): CSSProperties => ({
   flex: 1, height: 44, borderRadius: 14, border: primary ? "none" : `1px solid ${C.line}`, cursor: off ? "default" : "pointer",
   background: primary ? (off ? C.track : C.brand) : C.surface, color: primary ? (off ? C.faint : "#fff") : off ? C.faint : C.ink,
-  fontWeight: 750, fontSize: 14, fontFamily: "inherit",
+  fontWeight: 750, fontSize: 14, fontFamily: "inherit", whiteSpace: "nowrap", padding: "0 14px",
 });
