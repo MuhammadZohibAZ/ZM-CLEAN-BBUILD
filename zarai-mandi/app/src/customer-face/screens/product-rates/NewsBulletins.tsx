@@ -241,10 +241,10 @@ export function NewsArticleSheet({
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
-  const facts: { label: string; value: string }[] = [];
+  const facts: { label: string; value: string; ltr?: boolean }[] = [];
   if (x.rate_min != null && x.rate_max != null)
     facts.push({ label: f.tx(`Rate per ${x.unit_kg ?? 40} kg`, `ریٹ فی ${f.digits(x.unit_kg ?? 40)} کلو`), value: `${f.rs(x.rate_min)} – ${f.num(x.rate_max)}` });
-  if (x.moisture) facts.push({ label: f.tx("Moisture", "نمی"), value: `${x.moisture.replace(/\s*-\s*/, "–")}%` });
+  if (x.moisture) facts.push({ label: f.tx("Moisture", "نمی"), value: `${x.moisture.replace(/\s*-\s*/, "–")}%`, ltr: true });
   if (x.arrivals) facts.push({ label: f.tx("Arrivals that day", "اس دن آمد"), value: f.tx(`${f.num(x.arrivals)} bags`, `${f.num(x.arrivals)} بوریاں`) });
   if (x.week_arrivals) facts.push({ label: f.tx("Last week", "گزشتہ ہفتہ"), value: f.tx(`${f.num(x.week_arrivals)} bags`, `${f.num(x.week_arrivals)} بوریاں`) });
 
@@ -296,7 +296,7 @@ export function NewsArticleSheet({
             {facts.map((x2) => (
               <div key={x2.label} style={{ background: C.surfaceAlt, border: `1px solid ${C.lineSoft}`, borderRadius: 14, padding: "10px 12px" }}>
                 <div style={{ fontSize: 11.5, color: C.muted, fontWeight: 600 }}>{x2.label}</div>
-                <div style={{ fontSize: 15.5, fontWeight: 800, color: C.ink, marginTop: 2 }}>{x2.value}</div>
+                <div style={{ fontSize: 15.5, fontWeight: 800, color: C.ink, marginTop: 2 }}>{x2.ltr ? <bdi dir="ltr">{x2.value}</bdi> : x2.value}</div>
               </div>
             ))}
           </div>
