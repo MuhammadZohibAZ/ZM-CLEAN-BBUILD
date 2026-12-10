@@ -270,3 +270,33 @@ input[type="range"].zm-scrub-dark::-moz-range-thumb {
     animation: none;
   }
 }
+
+/* Version 1 mandi updates: rows/cards with a ghalla mandi update glow gold twice when they appear. */
+@keyframes zm-upd-glow {
+  0%, 100% { background-color: #FFF6DB; }
+  50% { background-color: #FBE3A1; }
+}
+.zm-upd-glow,
+.zm-upd-glow > td {
+  animation: zm-upd-glow 1.1s ease-in-out 0.4s 2;
+}
+/* The pop-up's timer: a gold line that runs out while it is showing. */
+@keyframes zm-upd-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.zm-upd-timer {
+  transform-origin: left center;
+  animation: zm-upd-timer var(--zm-upd-timer, 9s) linear both;
+}
+[dir="rtl"] .zm-upd-timer { transform-origin: right center; }
+/* The docked tab: a short nudge after it slides in. */
+@keyframes zm-upd-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-5px); }
+}
+.zm-upd-nudge { animation: zm-upd-nudge 0.7s ease-in-out 0.5s 2; }
+@media (prefers-reduced-motion: reduce) {
+  .zm-upd-glow, .zm-upd-glow > td, .zm-upd-nudge { animation: none; }
+  .zm-upd-timer { animation: none; }
+}

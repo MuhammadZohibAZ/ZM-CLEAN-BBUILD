@@ -41,6 +41,10 @@ export type MandiUpdate = {
     old: boolean;
     /** The report it compares with is from the day shown (else an earlier day). */
     reportOnDay: boolean;
+    /** "team": Ops published it (Admin Panel); "trend": worked out from the mandi's own recent prices. */
+    source: "team" | "trend";
+    /** On an earlier day: the mandi's rate about a week later, to check the estimate against. */
+    actual?: { min: number; max: number; date: string } | null;
   };
 };
 
@@ -204,11 +208,122 @@ export function resolveOutlookUpdates(rows: MarketRow[], outlooks: Outlook[], da
         published,
         old: now - Date.parse(o.created_at) > OUTLOOK_OLD_DAYS * DAY_MS,
         reportOnDay: reportDay === day,
+        source: "team",
       },
     });
   }
   // Newest outlook first.
   return out.sort((a, b) => b.forecast!.id - a.forecast!.id);
+}
+
+// ─── Estimate from recent prices (every by-product, any day) ──────────────────
+
+const addDays = (iso: string, n: number) => new Date(toTime(iso) + n * DAY_MS).toISOString().slice(0, 10);
+/** Rounds a rupee move to a step that reads naturally for the price level. */
+const roundTo = (v: number, mid: number) => {
+  const step = mid >= 2000 ? 50 : mid >= 500 ? 10 : 5;
+  return Math.round(v / step) * step;
+};
+
+/**
+ * Where each mandi's price is heading next week, from its own reports: the trend
+ * of the last two weeks (least squares on the daily middle rate), softened and
+ * capped, with the arrivals trend as the reason. Needs a report in the 3 days up
+ * to the day and at least 4 report days in the 3 weeks before. On an earlier day
+ * it also returns what the rate actually was about a week later.
+ * Sorted by the size of the expected move, biggest first.
+ */
+export function resolveTrendUpdates(rows: MarketRow[], day: string): MandiUpdate[] {
+  if (!day || !rows.length) return [];
+  const from = addDays(day, -21);
+  const until = addDays(day, 10);
+  const byMandi = new Map<string, MarketRow[]>();
+  for (const r of rows) {
+    if (r.date < from || r.date > until || !(r.min > 0 && r.max > 0)) continue;
+    const k = normLoc(r.mandiName);
+    const list = byMandi.get(k);
+    if (list) list.push(r);
+    else byMandi.set(k, [r]);
+  }
+  const t0 = toTime(day);
+  const out: { u: MandiUpdate; score: number }[] = [];
+  for (const [k, all] of byMandi) {
+    const past = all.filter((r) => r.date <= day);
+    if (!past.length) continue;
+    const lastDate = past.reduce((d, r) => (r.date > d ? r.date : d), "");
+    if (t0 - toTime(lastDate) > 3 * DAY_MS) continue;
+    const rateType = past.find((r) => r.date === lastDate)!.rateType;
+    const same = past.filter((r) => r.rateType === rateType);
+    // Daily middle rate.
+    const days = [...new Set(same.map((r) => r.date))].sort();
+    if (days.length < 4) continue;
+    const pts = days.map((d) => {
+      const s = sum(same.filter((r) => r.date === d))!;
+      return { x: (toTime(d) - t0) / DAY_MS, y: (s.min + s.max) / 2 };
+    });
+    const recent = pts.filter((p) => p.x >= -14);
+    const fit = recent.length >= 3 ? recent : pts;
+    const n = fit.length;
+    const mx = fit.reduce((a, p) => a + p.x, 0) / n;
+    const my = fit.reduce((a, p) => a + p.y, 0) / n;
+    const sxx = fit.reduce((a, p) => a + (p.x - mx) ** 2, 0);
+    const slope = sxx > 0 ? fit.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / sxx : 0;
+
+    const base = buildUpdate(past, rateType, lastDate, `${k}|${day}|t`);
+    if (!base) continue;
+    const mid = (base.min + base.max) / 2;
+    const cap = mid * 0.05;
+    const move = roundTo(Math.max(-cap, Math.min(cap, slope * 7 * 0.6)), mid);
+
+    // Arrivals: the last 7 days against the 7 before.
+    const arr = (a: number, b: number) =>
+      same.filter((r) => { const x = (toTime(r.date) - t0) / DAY_MS; return x > a && x <= b; }).reduce((s, r) => s + (r.arrival > 0 ? r.arrival : 0), 0);
+    const aNow = arr(-7, 0);
+    const aBefore = arr(-14, -7);
+    const ratio = aNow > 0 && aBefore > 0 ? aNow / aBefore : 1;
+    const flat = Math.abs(move) < mid * 0.004;
+    const reason = flat
+      ? { en: "Prices have been steady for two weeks", ur: "دو ہفتوں سے ریٹ مستحکم ہے" }
+      : move > 0
+        ? ratio < 0.85
+          ? { en: "Less crop is arriving and prices have been rising", ur: "منڈی میں آمد کم ہو رہی ہے اور ریٹ بڑھ رہا ہے" }
+          : { en: "Prices have been rising for two weeks", ur: "دو ہفتوں سے ریٹ بڑھ رہا ہے" }
+        : ratio > 1.15
+          ? { en: "More crop is arriving and prices have been easing", ur: "منڈی میں آمد بڑھ رہی ہے اور ریٹ کم ہو رہا ہے" }
+          : { en: "Prices have been easing for two weeks", ur: "دو ہفتوں سے ریٹ کم ہو رہا ہے" };
+
+    // What happened: the report closest to a week later (5–9 days on).
+    const later = all.filter((r) => r.rateType === rateType && r.date > day);
+    let actual: { min: number; max: number; date: string } | null = null;
+    if (later.length) {
+      const target = t0 + 7 * DAY_MS;
+      const pick = [...new Set(later.map((r) => r.date))]
+        .filter((d) => { const x = (toTime(d) - t0) / DAY_MS; return x >= 5 && x <= 9; })
+        .sort((a, b) => Math.abs(toTime(a) - target) - Math.abs(toTime(b) - target))[0];
+      const s = pick ? sum(later.filter((r) => r.date === pick)) : null;
+      if (pick && s) actual = { min: s.min, max: s.max, date: pick };
+    }
+
+    out.push({
+      score: flat ? 0 : Math.abs(move) / mid,
+      u: {
+        ...base,
+        forecast: {
+          id: 0,
+          min: base.min + move,
+          max: base.max + move,
+          change: move,
+          reason,
+          published: lastDate,
+          old: false,
+          reportOnDay: lastDate === day,
+          source: "trend",
+          actual,
+        },
+      },
+    });
+  }
+  return out.sort((a, b) => b.score - a.score).map((x) => x.u);
 }
 
 // Which updates this phone has opened, so the header can mark new ones.

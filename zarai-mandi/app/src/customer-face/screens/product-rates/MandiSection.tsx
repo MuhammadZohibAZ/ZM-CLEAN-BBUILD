@@ -43,7 +43,10 @@ export function MandiSection({
   railFilters,
   updateMandis,
   onOpenUpdate,
+  updateLook = "tag",
 }: {
+  /** "tag": an "Update" tag on the row; "highlight" (version 1): the row is washed gold and glows twice, no text. */
+  updateLook?: "tag" | "highlight";
   /** Mandis (normLoc) with a mandi update for the day shown: their rows carry an "Update" tag. */
   updateMandis?: Set<string>;
   /** Opens that mandi's update. */
@@ -320,13 +323,15 @@ export function MandiSection({
           {(fullscreen ? entries : visible).map((e) => {
             const r = e.row;
             const sel = isSel(e);
-            const bg = sel ? C.brandTint : C.surface;
+            const glow = updateLook === "highlight" && hasUpdate(r.mandiName);
+            const bg = sel ? C.brandTint : glow ? C.favTint : C.surface;
             const td: CSSProperties = { padding: "8px 4px", borderBottom: `1px solid ${C.lineSoft}`, whiteSpace: "nowrap", textAlign: "center", fontWeight: 500, color: C.ink2, background: bg };
             return (
-              <tr key={e.key} onClick={() => onOpen(e)} style={{ cursor: "pointer" }}>
-                <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: 128, whiteSpace: "normal", lineHeight: 1.25 }}>
+              <tr key={e.key} onClick={() => onOpen(e)} className={glow && !sel ? "zm-upd-glow" : undefined} style={{ cursor: "pointer" }}>
+                <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: 128, whiteSpace: "normal", lineHeight: 1.25, boxShadow: glow ? `inset ${f.ur ? -3 : 3}px 0 0 ${C.fav}` : undefined }}>
                   {tm(stripMandi(r.mandiName))}
-                  {hasUpdate(r.mandiName) && (
+                  {glow && <GlowDot f={f} />}
+                  {updateLook === "tag" && hasUpdate(r.mandiName) && (
                     <button
                       type="button"
                       onClick={(ev) => {
@@ -618,7 +623,7 @@ export function MandiSection({
       ) : (
         <div style={{ margin: "0 16px", borderRadius: 20, background: C.surface, overflow: "hidden" }}>
           {visible.map((e, k) => (
-            <MandiRow key={e.key} f={f} t={t} tm={tm} tr={tr} e={e} first={k === 0} index={k} selected={isSel(e)} primary={primary} onOpen={() => onOpen(e)} update={hasUpdate(e.row.mandiName)} />
+            <MandiRow key={e.key} f={f} t={t} tm={tm} tr={tr} e={e} first={k === 0} index={k} selected={isSel(e)} primary={primary} onOpen={() => onOpen(e)} update={hasUpdate(e.row.mandiName)} updateLook={updateLook} />
           ))}
           {showMoreBtn}
         </div>
@@ -690,6 +695,17 @@ export function MandiSection({
   );
 }
 
+/** Version 1: a gold dot beside the mandi name, read out as "has a ghalla mandi update". */
+function GlowDot({ f }: { f: Fmt }) {
+  return (
+    <span
+      role="img"
+      aria-label={f.tx("has a ghalla mandi update", "غلہ منڈی اپڈیٹ موجود ہے")}
+      style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: C.fav, marginInlineStart: 6, verticalAlign: "middle", boxShadow: `0 0 0 3px rgba(224, 161, 0, 0.18)`, flexShrink: 0 }}
+    />
+  );
+}
+
 /** Small "Update" tag on a mandi that has a mandi update for the day. */
 function UpdateTag({ f }: { f: Fmt }) {
   return (
@@ -747,7 +763,9 @@ function MandiRow({
   primary,
   onOpen,
   update,
+  updateLook = "tag",
 }: {
+  updateLook?: "tag" | "highlight";
   f: Fmt;
   t: (s: string) => string;
   tm: (s: string) => string;
@@ -778,7 +796,7 @@ function MandiRow({
     <button
       type="button"
       onClick={onOpen}
-      className="zm-rise zm-row"
+      className={`zm-rise zm-row${update && updateLook === "highlight" && !selected ? " zm-upd-glow" : ""}`}
       style={{
         animationDelay: `${Math.min(index, 10) * 35}ms`,
         width: "100%",
@@ -789,7 +807,8 @@ function MandiRow({
         minHeight: 68,
         border: "none",
         borderTop: first ? "none" : `1px solid ${C.lineSoft}`,
-        background: selected ? C.brandTint : C.surface,
+        background: selected ? C.brandTint : update && updateLook === "highlight" ? C.favTint : C.surface,
+        boxShadow: update && updateLook === "highlight" ? `inset ${f.ur ? -3 : 3}px 0 0 ${C.fav}` : undefined,
         textAlign: "start",
         fontFamily: f.font,
         color: C.ink,
@@ -803,7 +822,7 @@ function MandiRow({
           {selected && (
             <span style={{ fontSize: 11.5, fontWeight: 700, padding: "2px 6px", borderRadius: 6, background: C.brand, color: "#fff", flexShrink: 0 }}>{f.tx("Selected", "منتخب")}</span>
           )}
-          {update && <UpdateTag f={f} />}
+          {update && (updateLook === "highlight" ? <GlowDot f={f} /> : <UpdateTag f={f} />)}
         </span>
         {sub ? (
           <span style={{ overflowWrap: "break-word", fontSize: 12.5, fontWeight: 500, color: C.muted, lineHeight: f.lh, whiteSpace: "normal", }}>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { MANDI_DATA } from "../../shared/data/mandiLocation";
+import { GoldUpdateBanner } from "./NextWeekNotice";
 import { getMandiWikiProfile } from "../../shared/data/mandiProfilesUrdu";
 import { attrLabel, attrValue } from "./Filters";
 import { arrow, bagSize, normLoc, shortRate, stripMandi, type Fmt } from "./format";
@@ -54,7 +55,10 @@ export function MandiDetailSheet({
   onOpenUpdate,
   updatePill,
   hideUpdateBanner = false,
+  goldBanner,
 }: {
+  /** Version 1: a gold banner (next week's price at this mandi) instead of the green one. */
+  goldBanner?: { title: string; subtitle: string; change: number | null } | null;
   /** Demo (Paddy 1509 versions): no "Today's mandi update" banner in this sheet. */
   hideUpdateBanner?: boolean;
   /** This mandi has a mandi update for the day: a banner at the top opens it. */
@@ -492,7 +496,8 @@ export function MandiDetailSheet({
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {onOpenUpdate && !updatePill && !hideUpdateBanner && (
+        {onOpenUpdate && goldBanner && <GoldUpdateBanner f={f} {...goldBanner} onClick={onOpenUpdate} />}
+        {onOpenUpdate && !goldBanner && !updatePill && !hideUpdateBanner && (
           <UpdateBanner
             f={f}
             title={f.tx("Today's mandi update", "آج کی منڈی اپڈیٹ")}

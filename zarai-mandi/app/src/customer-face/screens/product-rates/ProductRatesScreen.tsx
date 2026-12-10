@@ -21,15 +21,17 @@ import { MandiDetailSheet } from "./MandiDetailSheet";
 import {
   isUpdateSeen,
   markUpdatesSeen,
-  pkDay,
   resolveMandiUpdates,
   resolveOutlookUpdates,
+  resolveTrendUpdates,
   useSeenVersion,
   type MandiUpdate,
   type Outlook,
 } from "./mandiUpdates";
 import { api as backendApi } from "../../../lib/backend";
 import { MandiUpdateSheet } from "./MandiUpdateSheet";
+import { headlineOf, NextWeekSheet } from "./NextWeekSheet";
+import { NextWeekNotice } from "./NextWeekNotice";
 import { FloatingUpdatesPill, UpdatesTabPanel } from "./MandiUpdatesEntry";
 import { updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
 import { MandiSection } from "./MandiSection";
@@ -136,7 +138,8 @@ export function ProductRatesScreen({
 
   const say = (en: string, ur: string) => voiceEnabled && speakText(f.tx(en, ur));
 
-  const { rows, dates, timelines, loading, error } = useMarketData(getDivisionForProduct(vertical, product), name, scope);
+  const division = getDivisionForProduct(vertical, product);
+  const { rows, dates, timelines, loading, error } = useMarketData(division, name, scope);
 
   // The product's other by-products, for the header's switcher (main ones first).
   const [siblings, setSiblings] = useState<{ name: string; hasData: boolean }[]>([]);
@@ -277,20 +280,52 @@ export function ProductRatesScreen({
       live = false;
     };
   }, [name]);
+  // The rows the mandi table shows (rate, attributes, place): Version 1's
+  // estimates come from these, and "latest" is their newest day.
+  const keptRows = useMemo(() => rows.filter((r) => passesFilters(r, filters, rate) && inList(r)), [rows, filters, rate, inList]);
+  const keptLatest = useMemo(() => keptRows.reduce((d, r) => (r.date > d ? r.date : d), ""), [keptRows]);
+  // Version 1: the day shown is the newest the table has ("next week", "now").
+  const v1Latest = !keptLatest || day >= keptLatest;
   const mandiUpdates = useMemo(() => {
     if (busy) return [];
     const notes = updatesFor(updatesDay);
     if (variant !== 1) return notes;
     const shown = (u: MandiUpdate) => inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow);
+    const same = (a: MandiUpdate, b: MandiUpdate) => normLoc(a.mandiName) === normLoc(b.mandiName);
+    // 1) Ops' outlooks, joined with the day's note for the same mandi.
     const fc = resolveOutlookUpdates(rows, outlooks, day).filter(shown);
-    if (!fc.length) return notes;
-    // A mandi with both: the day's note gains the outlook.
-    const merged = fc.map((x) => {
-      const note = notes.find((n) => normLoc(n.mandiName) === normLoc(x.mandiName) && n.date === x.date);
-      return note ? { ...note, key: x.key, topBuyer: x.topBuyer ?? note.topBuyer, forecast: x.forecast } : x;
-    });
-    return [...merged, ...notes.filter((n) => !fc.some((x) => normLoc(x.mandiName) === normLoc(n.mandiName)))];
-  }, [busy, updatesFor, updatesDay, variant, rows, outlooks, day, inList]);
+    let list: MandiUpdate[] = fc.length
+      ? [
+          ...fc.map((x) => {
+            const note = notes.find((n) => same(n, x) && n.date === x.date);
+            return note ? { ...note, key: x.key, topBuyer: x.topBuyer ?? note.topBuyer, forecast: x.forecast } : x;
+          }),
+          ...notes.filter((n) => !fc.some((x) => same(x, n))),
+        ]
+      : notes;
+    // 2) Ghalla mandis (not fertilizer, priced by dealers): an estimate from each
+    //    mandi's recent prices fills notes without a next-week price, then adds
+    //    the mandis expected to move most, up to 4 in all.
+    if (division !== "Fertilizer") {
+      const trend = resolveTrendUpdates(keptRows, day);
+      list = list.map((u) => {
+        if (u.forecast || u.outlook) return u;
+        const t = trend.find((x) => same(x, u));
+        return t ? { ...u, forecast: t.forecast } : u;
+      });
+      // Mandis the table shows first come first (so the highlight is in view),
+      // then the biggest expected moves.
+      const order = new Map(entries.map((e, i) => [normLoc(e.row.mandiName), i]));
+      const at = (u: MandiUpdate) => order.get(normLoc(u.mandiName)) ?? 999;
+      const moving = trend.filter((t) => t.forecast!.change !== 0);
+      const picks = [...moving.filter((t) => at(t) < 6).sort((a, b) => at(a) - at(b)), ...moving.filter((t) => at(t) >= 6)];
+      for (const t of picks) {
+        if (list.length >= 4) break;
+        if (!list.some((u) => same(u, t))) list.push(t);
+      }
+    }
+    return list;
+  }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, day, inList, division]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
@@ -299,39 +334,6 @@ export function ProductRatesScreen({
     say("Mandi update", "منڈی اپڈیٹ");
   };
   const hasUpdate = (mandi: string) => mandiUpdates.some((u) => normLoc(u.mandiName) === normLoc(mandi));
-  const updateLine = (() => {
-    const n = mandiUpdates.length;
-    if (!n) return null;
-    const names = mandiUpdates.map((u) => tm(stripMandi(u.mandiName)));
-    // With Ops' outlook: lead with next week's price, dated when it isn't from today.
-    const fc = mandiUpdates.filter((u) => u.forecast);
-    if (fc.length) {
-      const newest = fc.reduce((d, u) => (u.forecast!.published > d ? u.forecast!.published : d), "");
-      const dated = newest === pkDay(Date.now()) ? "" : ` · ${f.day(newest)}`;
-      const fcNames = fc.map((u) => tm(stripMandi(u.mandiName)));
-      return {
-        text:
-          fc.length === 1
-            ? f.tx(`Next week's price: ${fcNames[0]}${dated}`, `اگلے ہفتے کا ریٹ: ${fcNames[0]}${dated}`)
-            : f.tx(`Next week's price · ${fc.length} mandis${dated}`, `اگلے ہفتے کا ریٹ · ${f.digits(fc.length)} منڈیاں${dated}`),
-        label: f.tx(`Open next week's expected price: ${names.join(", ")}`, `اگلے ہفتے کا متوقع ریٹ کھولیں: ${names.join("، ")}`),
-        unread: mandiUpdates.some((u) => !isUpdateSeen(name, u)),
-        onOpen: () => openUpdate(),
-      };
-    }
-    // One short line under the title; the sheet names every mandi.
-    const when = day === updatesLatest ? f.tx("today", "آج") : f.day(day);
-    const text =
-      n === 1
-        ? f.tx(`${names[0]} update ${day === updatesLatest ? "today" : `on ${when}`}`, `${names[0]} کی ${when} کی اپڈیٹ`)
-        : f.tx(`${n} mandi updates ${day === updatesLatest ? "today" : `on ${when}`}`, `${when} کی ${f.digits(n)} منڈی اپڈیٹس`);
-    return {
-      text,
-      label: f.tx(`Open ${n === 1 ? "the mandi update" : `${n} mandi updates`}: ${names.join(", ")}`, `منڈی اپڈیٹ کھولیں: ${names.join("، ")}`),
-      unread: mandiUpdates.some((u) => !isUpdateSeen(name, u)),
-      onOpen: () => openUpdate(),
-    };
-  })();
   // Every version reads the updates and read state above.
   useSeenVersion(); // re-render when any version marks an update read
   const isUnread = (u: MandiUpdate) => !isUpdateSeen(name, u);
@@ -581,7 +583,7 @@ export function ProductRatesScreen({
           else say(next === "overview" ? "Overview" : "Trends", next === "overview" ? "جائزہ" : "رجحانات");
         }}
         compact={headerCompact && tab === "overview" && stats.count > 0 ? { price: f.rs(stats.mid), change: heroChangeText, dir: heroDir } : null}
-        updates={variant === 1 ? updateLine : null}
+        updates={null}
         updatesTab={variant === 3 ? { count: mandiUpdates.length } : null}
       />
 
@@ -718,6 +720,7 @@ export function ProductRatesScreen({
               loading={busy}
               emptyNote={tableRange || tableDate ? null : emptyState}
               updateMandis={updateMandis}
+              updateLook={variant === 1 ? "highlight" : "tag"}
               onOpenUpdate={openUpdate}
               onOpen={(e) => {
                 setDetail({ mandi: e.row.mandiName, rate: e.row.rateType });
@@ -768,6 +771,21 @@ export function ProductRatesScreen({
       </div>
 
       {tab === "overview" && FILTER_UI === "dock" && <FilterDock {...filterUi} />}
+
+      {/* Version 1: a pop-up slides down when the screen opens with unread updates, then docks as a gold tab. */}
+      {variant === 1 && (
+        <NextWeekNotice
+          key={name}
+          f={f}
+          tm={tm}
+          updates={mandiUpdates}
+          unread={mandiUpdates.filter(isUnread)}
+          isLatest={v1Latest}
+          hidden={!!detail || updateSheet !== null || !!locSheet || bpPicker}
+          onOpen={(mandi) => openUpdate(mandi)}
+          onDismiss={() => markUpdatesSeen(name, mandiUpdates)}
+        />
+      )}
 
       {/* Today: up while there are updates; earlier days: only while some are unread. */}
       {variant === 2 && mandiUpdates.length > 0 && (unreadUpdates > 0 || updatesDay === updatesLatest) && !pillDismissed && !busy && !detail && updateSheet === null && !locSheet && !bpPicker && (
@@ -825,6 +843,23 @@ export function ProductRatesScreen({
             setDetail(null);
           }}
           hideUpdateBanner={updatesVariantsEnabled(name)}
+          goldBanner={(() => {
+            if (variant !== 1) return null;
+            const u = mandiUpdates.find((x) => normLoc(x.mandiName) === normLoc(detail.mandi));
+            if (!u) return null;
+            const h = headlineOf(u, f, v1Latest);
+            const ahead = h.kind !== "today";
+            const price = h.about ? `~${f.rs(h.min)}` : `${f.rs(h.min)}–${f.num(h.max)}`;
+            const move =
+              h.change === null || Math.abs(h.change) < 1
+                ? ""
+                : f.tx(`, ${h.change > 0 ? "up" : "down"} ${f.rs(Math.abs(h.change))}`, `، ${f.rs(Math.abs(h.change))} ${h.change > 0 ? "زیادہ" : "کم"}`);
+            return {
+              title: ahead ? f.tx("Next week's price here", "یہاں اگلے ہفتے کا ریٹ") : f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ"),
+              subtitle: `${price}${move}`,
+              change: h.change,
+            };
+          })()}
           onOpenUpdate={
             !hasUpdate(detail.mandi)
               ? undefined
@@ -847,7 +882,24 @@ export function ProductRatesScreen({
         />
       )}
 
-      {updateSheet !== null && mandiUpdates.length > 0 && (
+      {updateSheet !== null && mandiUpdates.length > 0 && variant === 1 && (
+        <NextWeekSheet
+          f={f}
+          tm={tm}
+          tr={tr}
+          byproduct={name}
+          byproductLabel={tc(name)}
+          updates={mandiUpdates}
+          startIndex={updateSheet}
+          isLatest={v1Latest}
+          onClose={() => {
+            setUpdateSheet(null);
+            setSeenTick((n) => n + 1);
+          }}
+          onListen={(text) => speakText(text)}
+        />
+      )}
+      {updateSheet !== null && mandiUpdates.length > 0 && variant !== 1 && (
         <MandiUpdateSheet
           f={f}
           tm={tm}
