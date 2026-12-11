@@ -55,9 +55,10 @@ export function HomeProductsSection({
       data-tour="products"
       style={{
         flexShrink: 0,
-        paddingTop: folded ? 12 : "clamp(30px, 4.2vh, 48px)",
+        // Clears the search bar, which hangs below the header photo: the same when folded, or the title and
+        // circles would slide up behind it.
+        paddingTop: "clamp(30px, 4.2vh, 48px)",
         paddingBottom: 0,
-        transition: `padding-top ${FOLD_MS}ms ${FOLD_EASE}`,
       }}
     >
       <div className="px-4 flex items-center justify-between mb-2.5" style={{ position: "relative" }}>
