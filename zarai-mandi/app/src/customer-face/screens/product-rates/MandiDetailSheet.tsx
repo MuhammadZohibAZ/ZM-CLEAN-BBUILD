@@ -500,7 +500,7 @@ export function MandiDetailSheet({
         {onOpenUpdate && !goldBanner && !updatePill && !hideUpdateBanner && (
           <UpdateBanner
             f={f}
-            title={f.tx("Today's mandi update", "آج کی منڈی اپڈیٹ")}
+            title={f.tx("Today's market update", "آج کی غلہ منڈی اپڈیٹ")}
             subtitle={f.tx("Rate, arrivals, last week and outlook", "ریٹ، آمد، گزشتہ ہفتہ اور اندازہ")}
             onClick={onOpenUpdate}
           />

@@ -207,7 +207,7 @@ export function MandiUpdateSheet({
       footer={
         <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           {updates.length > 1 && (
-            <div role="tablist" aria-label={f.tx("Mandi updates", "منڈی اپڈیٹس")} style={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <div role="tablist" aria-label={f.tx("Market Updates", "غلہ منڈی اپڈیٹس")} style={{ display: "flex", alignItems: "center", gap: 2 }}>
               {updates.map((x, i) => (
                 <button
                   key={x.key}

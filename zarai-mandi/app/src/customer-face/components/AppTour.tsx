@@ -124,7 +124,7 @@ const STEPS: Partial<Record<TourScreen, Step[]>> = {
     {
       target: "navbar",
       title: t("Menu bar", "مینو بار"),
-      body: t("Home brings you back here. Entertainment has short videos. Updates has every ghalla mandi update and next week's expected prices. Your account and language are under your profile picture on Home.", "ہوم سے یہاں واپس آئیں۔ تفریح میں مختصر ویڈیوز ہیں۔ اپڈیٹس میں غلہ منڈی کی تمام اپڈیٹس اور اگلے ہفتے کے متوقع ریٹ ہیں۔ اکاؤنٹ اور زبان ہوم پر آپ کی پروفائل تصویر میں ہیں۔"),
+      body: t("Home brings you back here. Entertainment has short videos. Updates has every market update and next week's expected prices. Your account and language are under your profile picture on Home.", "ہوم سے یہاں واپس آئیں۔ تفریح میں مختصر ویڈیوز ہیں۔ اپڈیٹس میں غلہ منڈی کی تمام اپڈیٹس اور اگلے ہفتے کے متوقع ریٹ ہیں۔ اکاؤنٹ اور زبان ہوم پر آپ کی پروفائل تصویر میں ہیں۔"),
     },
     {
       target: '[data-tour="products-row"] [data-home-product]',

@@ -40,7 +40,7 @@ export function NewsBelowTable({ f, news, onOpen, onViewAll }: { f: Fmt; news: B
   const cap = onViewAll ? 4 : 3;
   const shown = all ? news : news.slice(0, cap);
   return (
-    <section data-zm-updates-box aria-label={f.tx("Ghalla mandi updates", "غلہ منڈی اپڈیٹس")} style={{ margin: "18px 16px 0", direction: f.dir, fontFamily: f.font }}>
+    <section data-zm-updates-box aria-label={f.tx("Market Updates", "غلہ منڈی اپڈیٹس")} style={{ margin: "18px 16px 0", direction: f.dir, fontFamily: f.font }}>
       <h2
         style={{
           margin: "0 0 10px", fontFamily: f.display, fontSize: 18, fontWeight: 800, color: C.ink, lineHeight: f.ur ? 1.7 : 1.25,
@@ -48,7 +48,7 @@ export function NewsBelowTable({ f, news, onOpen, onViewAll }: { f: Fmt; news: B
         }}
       >
         <Icon name="news" size={20} color={C.brand} />
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{f.tx("Ghalla mandi updates", "غلہ منڈی اپڈیٹس")}</span>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{f.tx("Market Updates", "غلہ منڈی اپڈیٹس")}</span>
       </h2>
 
       {/* Every update the same: by-product and mandi, headline, date */}
@@ -94,7 +94,7 @@ function ViewAllButton({ f, onClick }: { f: Fmt; onClick: () => void }) {
         background: C.brandTint, border: `1px solid ${C.line}`, color: C.brandDeep, fontSize: 14.5, fontWeight: 800, fontFamily: f.font,
       }}
     >
-      {f.tx("View all ghalla mandi updates", "غلہ منڈی کی تمام اپڈیٹس دیکھیں")}
+      {f.tx("View all market updates", "غلہ منڈی کی تمام اپڈیٹس دیکھیں")}
       <Icon name="arrowRight" size={16} color={C.brandDeep} flip={f.ur} />
     </button>
   );
@@ -143,7 +143,7 @@ export function NewsSlider({ f, news, onOpen, onHide }: { f: Fmt; news: Bulletin
       <div
         role="button"
         tabIndex={0}
-        aria-label={f.tx(`Mandi update: ${r.headline}. Tap to read.`, `منڈی اپڈیٹ: ${r.headline}۔ پڑھنے کے لیے ٹیپ کریں۔`)}
+        aria-label={f.tx(`Market update: ${r.headline}. Tap to read.`, `غلہ منڈی اپڈیٹ: ${r.headline}۔ پڑھنے کے لیے ٹیپ کریں۔`)}
         onClick={() => onOpen(i % news.length)}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpen(i % news.length)}
         style={{
@@ -233,7 +233,7 @@ export function NewsArticleSheet({
   return (
     <BottomSheet
       onClose={onClose}
-      title={f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ")}
+      title={f.tx("Market update", "غلہ منڈی اپڈیٹ")}
       dir={f.dir}
       font={f.font}
       display={f.display}

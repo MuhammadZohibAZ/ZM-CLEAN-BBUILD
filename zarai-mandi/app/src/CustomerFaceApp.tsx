@@ -253,7 +253,7 @@ function AppInner({
       let speech = "";
       if (tab === "home") speech = lang === "ur" ? "مرکزی صفحہ" : "Home";
       else if (tab === "news") speech = lang === "ur" ? "تفریح" : "Entertainment";
-      else if (tab === "updates") speech = lang === "ur" ? "غلہ منڈی اپڈیٹس" : "Ghalla mandi updates";
+      else if (tab === "updates") speech = lang === "ur" ? "غلہ منڈی اپڈیٹس" : "Market Updates";
       else if (tab === "settings") speech = lang === "ur" ? "ترتیبات" : "Settings";
       if (speech) speakText(speech);
       setTimeout(doNav, 850);

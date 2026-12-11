@@ -340,7 +340,7 @@ export function MandiSection({
                         ev.stopPropagation();
                         onOpenUpdate?.(r.mandiName);
                       }}
-                      aria-label={f.tx(`${stripMandi(r.mandiName)}: read today's mandi update`, `${tm(stripMandi(r.mandiName))}: آج کی منڈی اپڈیٹ پڑھیں`)}
+                      aria-label={f.tx(`${stripMandi(r.mandiName)}: read today's market update`, `${tm(stripMandi(r.mandiName))}: آج کی غلہ منڈی اپڈیٹ پڑھیں`)}
                       style={{ marginTop: 3, display: "flex", width: "fit-content", padding: 0, border: "none", background: "transparent" }}
                     >
                       <UpdateTag f={f} />
@@ -716,7 +716,7 @@ function UpdateDot({ f }: { f: Fmt }) {
   return (
     <span
       role="img"
-      aria-label={f.tx("has a ghalla mandi update", "غلہ منڈی اپڈیٹ موجود ہے")}
+      aria-label={f.tx("has a market update", "غلہ منڈی اپڈیٹ موجود ہے")}
       style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: "#E5322D", marginInlineStart: 6, verticalAlign: "middle", boxShadow: "0 0 0 2.5px rgba(229, 50, 45, 0.16)", flexShrink: 0 }}
     />
   );

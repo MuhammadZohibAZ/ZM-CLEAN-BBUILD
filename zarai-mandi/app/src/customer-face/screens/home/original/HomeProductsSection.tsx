@@ -7,6 +7,10 @@ import type { Screen } from "../../../shared/types";
 
 type Division = (typeof PRODUCT_DIVISIONS)[number];
 
+/** The fold's length and easing, as on the Updates page (fast start, soft landing). */
+const FOLD_MS = 380;
+const FOLD_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 /** Icons drawn edge to edge in a square (no empty margin): shown smaller so
  * the whole square fits inside the round frame (a circle's inner square is ~70%). */
 const FULL_BLEED_ICONS = new Set(["Edible Oil"]);
@@ -26,6 +30,8 @@ export function HomeProductsSection({
   push,
   voiceGuideActive,
   highlight,
+  folded = false,
+  onUnfold,
 }: {
   activeProducts: Division[];
   lockedProducts: Division[];
@@ -38,17 +44,51 @@ export function HomeProductsSection({
   voiceGuideActive?: boolean;
   /** Product just found by search: ringed for a moment. */
   highlight?: string | null;
+  /** Home's content has scrolled: the circles fold into a small cluster beside the title (Updates page style). */
+  folded?: boolean;
+  /** The cluster was tapped: scroll back up, which opens the circles again. */
+  onUnfold?: () => void;
 }) {
   const { lang, t, tc } = useLang();
   return (
     <section
       data-tour="products"
       style={{
-        paddingTop: "clamp(30px, 4.2vh, 48px)",
+        flexShrink: 0,
+        paddingTop: folded ? 12 : "clamp(30px, 4.2vh, 48px)",
         paddingBottom: 0,
+        transition: `padding-top ${FOLD_MS}ms ${FOLD_EASE}`,
       }}
     >
-      <div className="px-4 flex items-center justify-between mb-2.5">
+      <div className="px-4 flex items-center justify-between mb-2.5" style={{ position: "relative" }}>
+        {/* Folded: the first circles, small and overlapping, in the middle of the title row. Tap to open them. */}
+        <button
+          type="button"
+          tabIndex={folded ? 0 : -1}
+          aria-hidden={!folded}
+          aria-label={lang === "ur" ? "اجناس دکھائیں" : "Show products"}
+          onClick={onUnfold}
+          style={{
+            all: "unset", cursor: "pointer", position: "absolute", left: "50%", top: "50%", display: "flex", direction: "ltr", zIndex: 2,
+            pointerEvents: folded ? "auto" : "none",
+            opacity: folded ? 1 : 0,
+            transform: `translate(-50%, -50%) translateY(${folded ? 0 : 26}px) scale(${folded ? 1 : 0.55})`,
+            transition: `opacity 240ms ease ${folded ? "140ms" : "0ms"}, transform ${FOLD_MS}ms ${FOLD_EASE}`,
+          }}
+        >
+          {activeProducts.slice(0, 3).map((div, i) => (
+            <span
+              key={div.name}
+              style={{
+                width: 40, height: 40, boxSizing: "border-box", borderRadius: "50%", marginLeft: i ? -12 : 0, zIndex: 3 - i,
+                display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
+                background: "#F4FAF7", border: "2px solid #087F63", boxShadow: "0 0 0 2px #fff",
+              }}
+            >
+              <img src={getProductPngIcon(div.name) ?? getproductIconSrc(div.name, getVerticalForProduct(div.name))} alt="" style={{ width: "78%", height: "78%", objectFit: "contain" }} />
+            </span>
+          ))}
+        </button>
         <div className="flex items-center gap-1.5">
 
           <p
@@ -98,12 +138,20 @@ export function HomeProductsSection({
         </button>
       </div>
 
+      {/* The row folds up (its height eases to nothing) while the circles shrink and fade toward the title. */}
+      <div style={{ display: "grid", gridTemplateRows: folded ? "0fr" : "1fr", transition: `grid-template-rows ${FOLD_MS}ms ${FOLD_EASE}` }}>
+      <div style={{ minHeight: 0, overflow: "hidden" }}>
       <div
         data-tour="products-row"
+        aria-hidden={folded}
         className="flex items-start overflow-x-auto px-4 pb-1.5"
         style={{
           scrollbarWidth: "none",
           gap: "clamp(16px, 4.5vw, 22px)",
+          transformOrigin: "50% 0",
+          transform: folded ? "translateY(-36px) scale(0.55)" : "none",
+          opacity: folded ? 0 : 1,
+          transition: `transform ${FOLD_MS}ms ${FOLD_EASE}, opacity 220ms ease ${folded ? "0ms" : "120ms"}`,
         }}
       >
         {activeProducts.map((div) => {
@@ -325,6 +373,8 @@ export function HomeProductsSection({
             </button>
           );
         })}
+      </div>
+      </div>
       </div>
     </section>
 

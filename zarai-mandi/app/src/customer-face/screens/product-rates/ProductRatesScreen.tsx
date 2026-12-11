@@ -319,7 +319,7 @@ export function ProductRatesScreen({
   );
   const newsPlacement = newsVersion ?? (variantPicked === 1 ? "below" : null);
   const openAllUpdates = () => {
-    say("Ghalla mandi updates", "غلہ منڈی اپڈیٹس");
+    say("Market Updates", "غلہ منڈی اپڈیٹس");
     push?.({ id: "updates", focus: { vertical, product, byproduct: name }, seed: news });
   };
   const [newsOpen, setNewsOpen] = useState<number | null>(null);
@@ -330,7 +330,7 @@ export function ProductRatesScreen({
   }, [name]);
   const openNews = (i: number) => {
     setNewsOpen(i);
-    say("Ghalla mandi update", "غلہ منڈی اپڈیٹ");
+    say("Market update", "غلہ منڈی اپڈیٹ");
   };
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
@@ -342,7 +342,7 @@ export function ProductRatesScreen({
     }
     const i = mandi ? mandiUpdates.findIndex((u) => normLoc(u.mandiName) === normLoc(mandi)) : 0;
     setUpdateSheet(Math.max(0, i));
-    say("Mandi update", "منڈی اپڈیٹ");
+    say("Market update", "غلہ منڈی اپڈیٹ");
   };
   const hasUpdate = (mandi: string) => mandiUpdates.some((u) => normLoc(u.mandiName) === normLoc(mandi));
   // Every version reads the updates and read state above.
@@ -758,7 +758,7 @@ export function ProductRatesScreen({
               isUnread={isUnread}
               onOpen={(i) => {
                 setUpdateSheet(i);
-                say("Mandi update", "منڈی اپڈیٹ");
+                say("Market update", "غلہ منڈی اپڈیٹ");
               }}
               onMarkAllRead={() => markUpdatesSeen(name, mandiUpdates)}
             />

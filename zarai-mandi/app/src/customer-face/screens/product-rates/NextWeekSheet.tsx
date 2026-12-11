@@ -227,7 +227,7 @@ export function NextWeekSheet({
     <BottomSheet
       onClose={onClose}
       revealHeader
-      title={ahead ? f.tx("Next week's expected price", "اگلے ہفتے کا متوقع ریٹ") : f.tx("Mandi update", "منڈی اپڈیٹ")}
+      title={ahead ? f.tx("Next week's expected price", "اگلے ہفتے کا متوقع ریٹ") : f.tx("Market update", "غلہ منڈی اپڈیٹ")}
       subtitle={updates.length > 1 ? `${byproductLabel} · ${f.tx(`${updates.length} mandis`, `${f.digits(updates.length)} منڈیاں`)}` : `${byproductLabel} · ${f.tx(`${place} Mandi`, `${placeLabel} منڈی`)}`}
       dir={f.dir}
       font={f.font}

@@ -19,8 +19,8 @@ export const UPDATES_VARIANTS: { id: UpdatesVariant; label: string; hint: string
   { id: 2, label: "Floating Updates", hint: "Version 2: a floating updates pill at the bottom of the screen" },
   { id: 3, label: "Updates Tab", hint: "Version 3: an Updates tab with a red badge showing today's updates" },
   { id: 4, label: "Mandi Sheet Updates", hint: "Version 4: an updates pill beside the mandi name in the mandi sheet" },
-  { id: 5, label: "Updates Below Table", hint: "Version 5: each mandi update as an article, in an updates box under the mandi table" },
-  { id: 6, label: "Updates Slider", hint: "Version 6: each mandi update as an article, in a floating updates slider; tap to read" },
+  { id: 5, label: "Updates Below Table", hint: "Version 5: each market update as an article, in an updates box under the mandi table" },
+  { id: 6, label: "Updates Slider", hint: "Version 6: each market update as an article, in a floating updates slider; tap to read" },
 ];
 
 /** Versions 5 and 6: the updates as news bulletins, and where the news sits. */

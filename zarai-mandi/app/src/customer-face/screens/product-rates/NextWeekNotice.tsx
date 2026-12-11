@@ -136,7 +136,7 @@ export function NextWeekNotice({
             </span>
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: "#9A6B00", lineHeight: f.lh }}>
-                {ahead ? f.tx("Next week's expected price", "اگلے ہفتے کا متوقع ریٹ") : f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ")}
+                {ahead ? f.tx("Next week's expected price", "اگلے ہفتے کا متوقع ریٹ") : f.tx("Market update", "غلہ منڈی اپڈیٹ")}
               </span>
               <span style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}>
                 <span style={{ fontSize: 15, fontWeight: 750, lineHeight: f.lh, overflow: "hidden", textOverflow: "ellipsis" }}>{place}</span>
@@ -172,7 +172,7 @@ export function NextWeekNotice({
         onClick={() => (onTab ? onTab() : onOpen())}
         aria-hidden={!tab}
         tabIndex={tab ? 0 : -1}
-        aria-label={f.tx(`Ghalla mandi updates: ${updates.length} ${updates.length === 1 ? "mandi" : "mandis"}`, `غلہ منڈی اپڈیٹس: ${f.digits(updates.length)} منڈیاں`)}
+        aria-label={f.tx(`Market Updates: ${updates.length} ${updates.length === 1 ? "mandi" : "mandis"}`, `غلہ منڈی اپڈیٹس: ${f.digits(updates.length)} منڈیاں`)}
         className={tab ? "zm-upd-nudge" : undefined}
         style={{
           position: "absolute",

@@ -188,7 +188,7 @@ export function FloatingUpdatesPill({
     >
       <div
         role="region"
-        aria-label={f.tx("New mandi updates. Swipe down to hide.", "نئی منڈی اپڈیٹس۔ چھپانے کے لیے نیچے سوائپ کریں۔")}
+        aria-label={f.tx("New market updates. Swipe down to hide.", "نئی غلہ منڈی اپڈیٹس۔ چھپانے کے لیے نیچے سوائپ کریں۔")}
         onPointerDown={(e) => {
           start.current = e.clientY;
           moved.current = false;
@@ -228,8 +228,8 @@ export function FloatingUpdatesPill({
         <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <span style={{ fontSize: 14, fontWeight: 700, lineHeight: f.lh, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {unread > 0
-              ? f.tx(`${unread} new mandi update${unread === 1 ? "" : "s"}`, `${f.digits(unread)} نئی منڈی اپڈیٹ${unread === 1 ? "" : "س"}`)
-              : f.tx(`${total} mandi update${total === 1 ? "" : "s"} today`, `آج کی ${f.digits(total)} منڈی اپڈیٹ${total === 1 ? "" : "س"}`)}
+              ? f.tx(`${unread} new market update${unread === 1 ? "" : "s"}`, `${f.digits(unread)} نئی غلہ منڈی اپڈیٹ${unread === 1 ? "" : "س"}`)
+              : f.tx(`${total} market update${total === 1 ? "" : "s"} today`, `آج کی ${f.digits(total)} غلہ منڈی اپڈیٹ${total === 1 ? "" : "س"}`)}
           </span>
           <span style={{ fontSize: 12, fontWeight: 500, lineHeight: f.lh, color: "rgba(255, 255, 255, 0.9)" }}>{f.tx(`Posted ${dateText}`, `${dateText} کو شائع`)}</span>
         </span>
@@ -238,7 +238,7 @@ export function FloatingUpdatesPill({
           onClick={() => {
             if (!moved.current) onView();
           }}
-          aria-label={unread > 0 ? f.tx(`View ${unread} new mandi updates`, `${f.digits(unread)} نئی منڈی اپڈیٹس دیکھیں`) : f.tx("View today's mandi updates", "آج کی منڈی اپڈیٹس دیکھیں")}
+          aria-label={unread > 0 ? f.tx(`View ${unread} new market updates`, `${f.digits(unread)} نئی غلہ منڈی اپڈیٹس دیکھیں`) : f.tx("View today's market updates", "آج کی غلہ منڈی اپڈیٹس دیکھیں")}
           className="transition active:scale-95"
           style={{
             position: "relative",
@@ -287,7 +287,7 @@ export function UpdatesTabPanel({
 }) {
   const unread = updates.filter(isUnread).length;
   return (
-    <section style={{ padding: "6px 16px 0", display: "flex", flexDirection: "column", gap: 10 }} aria-label={f.tx("Mandi updates", "منڈی اپڈیٹس")}>
+    <section style={{ padding: "6px 16px 0", display: "flex", flexDirection: "column", gap: 10 }} aria-label={f.tx("Market Updates", "غلہ منڈی اپڈیٹس")}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 40 }}>
         <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: C.ink, lineHeight: f.lh }}>{dateText}</span>
         <button

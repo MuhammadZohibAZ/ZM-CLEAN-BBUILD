@@ -32,6 +32,7 @@ import { fetchByProducts, type ByProductCatalogRow } from "../../../../lib/api";
 import type { SearchEntry } from "../shared/SearchProfilePanel";
 import { HomeHero } from "../shared/HomeHero";
 import { HomeFavoritesSection } from "./HomeFavoritesSection";
+import { HomeMarketUpdates } from "./HomeMarketUpdates";
 import { HomeProductsSection } from "./HomeProductsSection";
 import { ProductCategoriesSheet } from "./ProductCategoriesSheet";
 import { AdminBanner, UpdatesSheet, screenFor } from "../../../components/UpdatesSheet";
@@ -370,6 +371,20 @@ export function HomeScreen({
 
 
   // ---------------------------------------------------------
+  // SCROLL: the product circles fold up (as on the Updates page)
+  // ---------------------------------------------------------
+  // Once the content under the Products row scrolls a little, the circles fold into a small cluster beside
+  // the "Products" title; back near the top they open again. Two thresholds, so it doesn't flicker, and a
+  // short page doesn't fold at all (it would bounce open and shut as the room it frees changes the scroll).
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [productsFolded, setProductsFolded] = useState(false);
+  const onHomeScroll = (el: HTMLDivElement) => {
+    if (!productsFolded) {
+      if (el.scrollTop > 48 && el.scrollHeight - el.clientHeight > 240) setProductsFolded(true);
+    } else if (el.scrollTop < 8) setProductsFolded(false);
+  };
+
+  // ---------------------------------------------------------
   // RENDER
   // ---------------------------------------------------------
 
@@ -449,13 +464,8 @@ export function HomeScreen({
           }}
         />
 
-        <div
-          className="relative z-10 flex-1 flex flex-col justify-start gap-2"
-          style={{
-            paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)",
-          }}
-        >
-          {/* Products row (home/HomeProductsSection.tsx) */}
+        <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+          {/* Products row (home/HomeProductsSection.tsx): stays on top, folds while the rest scrolls */}
           <HomeProductsSection
             activeProducts={activeProducts}
             lockedProducts={lockedProducts}
@@ -466,10 +476,26 @@ export function HomeScreen({
             push={push}
             voiceGuideActive={voiceGuideActive}
             highlight={highlightProduct}
+            folded={productsFolded}
+            onUnfold={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           />
 
+          <div
+            ref={scrollRef}
+            onScroll={(e) => onHomeScroll(e.currentTarget)}
+            className="flex-1 min-h-0 flex flex-col justify-start gap-2"
+            style={{
+              overflowY: "auto",
+              scrollbarWidth: "none",
+              paddingTop: 8,
+              paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)",
+            }}
+          >
           {/* The admin's banner (admin panel → App settings → Banner) */}
           <AdminBanner banner={config.banner} />
+
+          {/* The three newest market updates (home/HomeMarketUpdates.tsx) */}
+          <HomeMarketUpdates favourites={pickedByproducts} push={push} />
 
           {/* Favorites (home/HomeFavoritesSection.tsx) */}
           <HomeFavoritesSection
@@ -477,6 +503,7 @@ export function HomeScreen({
             push={push}
             voiceGuideActive={voiceGuideActive}
           />
+          </div>
         </div>
 
         {/* Bottom breathing space */}

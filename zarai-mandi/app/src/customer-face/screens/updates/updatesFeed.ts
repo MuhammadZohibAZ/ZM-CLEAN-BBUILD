@@ -5,6 +5,8 @@
 // for each report day in the period the same updates the rates screen's Version 1 shows that day
 // (composeDayUpdates), written as articles (bulletinsFromUpdates). Ops' own bulletins (GET /bulletins) join them.
 // Results are kept for the session, so coming back, or a shorter period, is instant.
+import { useEffect, useMemo, useState } from "react";
+
 import { fetchByProducts, fetchRecords } from "../../../lib/api";
 import { api as backendApi } from "../../../lib/backend";
 import { byproductsForSelection, mainByproductRank } from "../../shared/data/byproductCards";
@@ -244,4 +246,88 @@ export function markProductSeen(product: string, day: string) {
   } catch {
     /* private mode: rings just stay */
   }
+}
+
+// ─── Every product's market updates together (the Updates page and Home's box) ───
+
+/** The by-products the news lists: where the reader came from, each ghalla product's main one, their favourites. */
+export function marketFeedItems(favourites: { vertical?: string; product: string; byproduct: string }[] = [], focus?: FeedItem): FeedItem[] {
+  const out: FeedItem[] = [];
+  const add = (x: FeedItem) => !out.some((y) => feedKey(y) === feedKey(x)) && out.push(x);
+  if (focus) add(focus);
+  GHALLA.forEach((g) => add(feedItem(g.product, g.main)));
+  favourites.filter((x) => getDivisionForProduct(x.vertical, x.product) !== "Fertilizer").forEach((x) => add(feedItem(x.product, x.byproduct)));
+  return out;
+}
+
+export type MarketUpdates = {
+  /** Newest day first. */
+  list: Bulletin[];
+  /** Some by-products are still loading (the list fills in as each arrives). */
+  loading: boolean;
+  /** Nothing came, and a load failed. */
+  failed: boolean;
+  /** The rate type and attributes an update was worked out for ("See rates" opens with them). */
+  filtersOf: (b: Bulletin) => { item: FeedItem; filters: FeedFilters | null } | null;
+};
+
+/**
+ * The last 7 days of market updates on every by-product of `items` (never from before `floor`, the day the
+ * customer joined), Ops' bulletins among them. `seed`: what a rates screen showed, first for its by-product.
+ */
+export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?: { item: FeedItem; list: Bulletin[] }): MarketUpdates {
+  const period = presetPeriod("1w", floor);
+  const [ops, setOps] = useState<Bulletin[] | null>(null);
+  const [got, setGot] = useState<Record<string, FeedResult | "loading" | "error">>({});
+  const sig = items.map(feedKey).join(",");
+  useEffect(() => {
+    let live = true;
+    loadOpsBulletins().then((x) => live && setOps(x));
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!ops) return;
+    let live = true;
+    for (const x of items) {
+      const k = `${feedKey(x)}|${period.start}`;
+      setGot((s) => (s[k] ? s : { ...s, [k]: "loading" }));
+      loadFeed(x, ops, period.start).then(
+        (r) => live && setGot((s) => ({ ...s, [k]: r })),
+        () => live && setGot((s) => ({ ...s, [k]: "error" })),
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [ops, sig, period.start]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return useMemo(() => {
+    const slot = (x: FeedItem) => got[`${feedKey(x)}|${period.start}`];
+    const result = (x: FeedItem) => {
+      const s = slot(x);
+      return s && s !== "loading" && s !== "error" ? s : null;
+    };
+    const lists = items.map((x) => {
+      const mine = result(x)?.updates ?? [];
+      return seed && feedKey(seed.item) === feedKey(x) ? [...seed.list, ...mine] : mine;
+    });
+    const list = mergeFeeds([...lists, ops ?? []]).filter((b) => b.date >= period.start && b.date <= period.end);
+    const loading = !ops || items.some((x) => !slot(x) || slot(x) === "loading");
+    const failed = !loading && !list.length && items.some((x) => slot(x) === "error");
+    const filtersOf = (b: Bulletin) => {
+      const x = items.find((y) => feedKey(y) === feedKey(b));
+      return x ? { item: x, filters: result(x)?.filters ?? null } : null;
+    };
+    return { list, loading, failed, filtersOf };
+  }, [got, ops, sig, seed, period.start, period.end]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** The `n` newest updates, one per by-product where it can (Home's box). */
+export function latestUpdates(list: Bulletin[], n: number): Bulletin[] {
+  const out: Bulletin[] = [];
+  for (const b of list) if (out.length < n && !out.some((x) => feedKey(x) === feedKey(b))) out.push(b);
+  for (const b of list) if (out.length < n && !out.includes(b)) out.push(b);
+  return out;
 }
