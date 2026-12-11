@@ -10,7 +10,7 @@ import { ByProductSidebarFilterScreen } from "./ByProductSidebarFilterScreen";
 import { byproductsForSelection, toDateStr } from "../../shared/data/byproductCards";
 import { getDivisionForProduct } from "../../shared/data/catalog";
 import { latestDatasetDay } from "../../shared/data/datasetDates";
-import { toUrduDigits, URDU_FONT, useLang } from "../../shared/i18n/LangProvider";
+import { URDU_FONT, useLang } from "../../shared/i18n/LangProvider";
 import { type LocationScope, type ProductSel, type RateItem, type Screen } from "../../shared/types";
 
 // ─── BY-PRODUCT SCREEN: header (product, date) + cards with the filter sidebar ───
@@ -62,11 +62,8 @@ export function ByProductCombinedScreen({
   const curDate = selectedDate || latestDatasetDay();
   const curDateStr = toDateStr(curDate);
 
-  // The by-products this screen lists (header count + the cards below).
+  // The by-products this screen lists (the cards below).
   const [byproducts, setByproducts] = useState<string[]>([]);
-  // With filters on, the header counts only what they leave.
-  const [shownCount, setShownCount] = useState<number | null>(null);
-  const headerCount = shownCount ?? byproducts.length;
   useEffect(() => {
     let cancelled = false;
     fetchByProducts(dbDivision)
@@ -99,7 +96,7 @@ export function ByProductCombinedScreen({
             <IconButton tour="bp-back" label={lang === 'ur' ? 'واپس' : 'Back'} onClick={onBack}>
               <Icon name="back" size={20} width={2.4} flip={lang === 'ur'} />
             </IconButton>
-            {/* Narrow phones: no icon, so the title and count fit beside the date. */}
+            {/* Narrow phones: no icon, so the title fits beside the date. */}
             <span className="hidden min-[380px]:block flex-shrink-0">
               <ProductIcon
                 name={activeProduct?.product || 'Wheat'}
@@ -116,11 +113,6 @@ export function ByProductCombinedScreen({
               >
                 {tcL(activeProduct?.product || 'Wheat')}
               </h2>
-              <p className="text-[11px] font-semibold text-[#52635F] leading-tight break-words">
-                {lang === 'ur'
-                  ? `${toUrduDigits(headerCount)} ضمنی مصنوعات`
-                  : `${headerCount} By‑product${headerCount === 1 ? '' : 's'}`}
-              </p>
             </div>
           </div>
 
@@ -184,7 +176,6 @@ export function ByProductCombinedScreen({
         curDateStr={curDateStr}
         locationScope={currentLocScope}
         push={push}
-        onShownCount={setShownCount}
       />
     </div>
   );
