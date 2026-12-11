@@ -53,6 +53,9 @@ const PAGE_SIZE = 40;
 const PER_PRODUCT = 6;
 /** Height of the product circles row; also how far the list scrolls to fold it fully. */
 const CIRCLES_H = 104;
+/** The fold's length and easing (fast start, soft landing). */
+const FOLD_MS = 380;
+const FOLD_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 export function UpdatesScreen({
   focus,
@@ -121,17 +124,18 @@ export function UpdatesScreen({
   const headerRef = useRef<HTMLElement | null>(null);
   const fold = useRef(0);
 
-  // WhatsApp's fold: as the list scrolls, the circles shrink up into a small overlapping cluster in the
-  // title bar and the title fades. Driven by a CSS variable (--fold, 0 → 1) so scrolling doesn't re-render.
+  // WhatsApp's fold: once the list scrolls a little, the circles shrink up into a small overlapping cluster in
+  // the title bar and the title fades; back near the top they open again. Each change is an eased transition
+  // (FOLD_EASE) driven by a CSS variable (--fold, 0 or 1), so scrolling doesn't re-render the list.
   const onListScroll = (el: HTMLDivElement) => {
     // Room to scroll with the circles open; a short list doesn't fold (it would bounce open and shut).
     const room = el.scrollHeight - el.clientHeight + fold.current * CIRCLES_H;
-    const p = room < CIRCLES_H + 120 ? 0 : Math.min(1, Math.max(0, el.scrollTop / CIRCLES_H));
+    // Two thresholds, so it doesn't flicker open and shut around one point.
+    const p = room < CIRCLES_H + 120 || el.scrollTop < 16 ? 0 : el.scrollTop > 64 ? 1 : fold.current;
     if (p === fold.current) return;
     fold.current = p;
     headerRef.current?.style.setProperty("--fold", String(p));
-    const on = p > 0.6;
-    if (on !== collapsed) setCollapsed(on);
+    setCollapsed(p === 1);
   };
 
   // The picked product's by-products (the ovals).
@@ -269,7 +273,7 @@ export function UpdatesScreen({
               <Icon name="back" size={20} width={2.4} flip={f.ur} />
             </IconButton>
           )}
-          <h1 style={{ flex: 1, minWidth: 0, margin: 0, paddingBlock: onBack ? 0 : 8, fontFamily: f.display, fontSize: 20, fontWeight: 800, lineHeight: f.ur ? 1.6 : 1.2, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: "calc(1 - var(--fold, 0) * 2)" as unknown as number }}>
+          <h1 style={{ flex: 1, minWidth: 0, margin: 0, paddingBlock: onBack ? 0 : 8, fontFamily: f.display, fontSize: 20, fontWeight: 800, lineHeight: f.ur ? 1.6 : 1.2, color: C.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: "calc(1 - var(--fold, 0))" as unknown as number, transition: `opacity 220ms ease ${collapsed ? "0ms" : "160ms"}` }}>
             {f.tx("Ghalla mandi updates", "غلہ منڈی اپڈیٹس")}
           </h1>
           {/* Folded: the first circles, small and overlapping, in the middle of the title bar. Tap to open them again. */}
@@ -282,8 +286,10 @@ export function UpdatesScreen({
             style={{
               all: "unset", cursor: "pointer", position: "absolute", left: "50%", bottom: 2, display: "flex", direction: "ltr",
               pointerEvents: collapsed ? "auto" : "none",
-              opacity: "calc(var(--fold, 0) * 2.5 - 1.5)" as unknown as number,
-              transform: "translateX(-50%) scale(calc(0.7 + var(--fold, 0) * 0.3))",
+              opacity: "var(--fold, 0)" as unknown as number,
+              transform: "translateX(-50%) translateY(calc((1 - var(--fold, 0)) * 26px)) scale(calc(0.55 + var(--fold, 0) * 0.45))",
+              // Folding: the cluster comes in as the big circles shrink away; opening: it goes first.
+              transition: `opacity 240ms ease ${collapsed ? "140ms" : "0ms"}, transform ${FOLD_MS}ms ${FOLD_EASE}`,
             }}
           >
             {circles.slice(0, 3).map((p, i) => (
@@ -301,7 +307,7 @@ export function UpdatesScreen({
         </div>
 
         {/* Product circles: fold up into the title bar while the list scrolls */}
-        <div style={{ overflow: "hidden", height: `calc(${CIRCLES_H}px * (1 - var(--fold, 0)))` }}>
+        <div style={{ overflow: "hidden", height: `calc(${CIRCLES_H}px * (1 - var(--fold, 0)))`, transition: `height ${FOLD_MS}ms ${FOLD_EASE}` }}>
           <div
             className="zm-hide-scrollbar"
             role="tablist"
@@ -309,7 +315,8 @@ export function UpdatesScreen({
             style={{
               display: "flex", gap: 14, overflowX: "auto", padding: "10px 16px 6px",
               transformOrigin: "50% 0", transform: "translateY(calc(var(--fold, 0) * -36px)) scale(calc(1 - var(--fold, 0) * 0.45))",
-              opacity: "calc(1 - var(--fold, 0) * 1.6)" as unknown as number,
+              opacity: "calc(1 - var(--fold, 0))" as unknown as number,
+              transition: `transform ${FOLD_MS}ms ${FOLD_EASE}, opacity 220ms ease ${collapsed ? "0ms" : "120ms"}`,
             }}
           >
             {circles.map((p) => (

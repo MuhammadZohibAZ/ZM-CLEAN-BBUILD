@@ -183,7 +183,7 @@ export function NextWeekNotice({
           flexDirection: "column",
           alignItems: "center",
           gap: 4,
-          padding: "10px 8px 10px 10px",
+          padding: "12px 8px 12px 10px",
           border: "none",
           borderStartStartRadius: 16,
           borderEndStartRadius: 16,
@@ -198,7 +198,6 @@ export function NextWeekNotice({
         }}
       >
         <Icon name="news" size={18} width={2.3} color={C.ink} />
-        <span style={{ fontSize: 12, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{f.digits(updates.length)}</span>
       </button>
     </>
   );
