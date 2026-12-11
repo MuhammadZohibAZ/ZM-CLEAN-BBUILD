@@ -380,7 +380,9 @@ export function HomeScreen({
   const [productsFolded, setProductsFolded] = useState(false);
   const onHomeScroll = (el: HTMLDivElement) => {
     if (!productsFolded) {
-      if (el.scrollTop > 48 && el.scrollHeight - el.clientHeight > 240) setProductsFolded(true);
+      // The fold frees the row's height: fold only if the page still scrolls after that.
+      const row = (document.querySelector("[data-tour='products-row']") as HTMLElement | null)?.offsetHeight ?? 160;
+      if (el.scrollTop > 40 && el.scrollHeight - el.clientHeight > row + 24) setProductsFolded(true);
     } else if (el.scrollTop < 8) setProductsFolded(false);
   };
 
