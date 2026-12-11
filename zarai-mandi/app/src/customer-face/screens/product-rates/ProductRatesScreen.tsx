@@ -246,7 +246,7 @@ export function ProductRatesScreen({
   // Zarai Mandi's daily note per mandi (the WhatsApp "Update" message) for the
   // day shown, limited to the mandis this screen lists. Its numbers come from
   // the same approved reports as the table.
-  // Demo (Paddy 1509 only, behind a flag): where the updates entry point sits.
+  // Demo (every by-product, behind a flag): where the updates entry point sits.
   // 1 = the line under the title (current); 2 = floating pill; 3 = Updates tab;
   // 4 = pill beside the mandi name in the mandi detail sheet.
   // 5 = the updates as news bulletins below the table; 6 = in a floating news slider. Both build the
@@ -261,13 +261,18 @@ export function ProductRatesScreen({
       ),
     [rows, name, inList],
   );
+  // The rows the mandi table shows (rate, attributes, place): the
+  // estimates come from these, and "latest" is their newest day.
+  const keptRows = useMemo(() => rows.filter((r) => passesFilters(r, filters, rate) && inList(r)), [rows, filters, rate, inList]);
+  const keptLatest = useMemo(() => keptRows.reduce((d, r) => (r.date > d ? r.date : d), ""), [keptRows]);
   // The most recent day that has updates: the newest day in the data can have
   // no report from the update mandis yet, which would leave versions 2–4 empty.
   const updatesLatest = useMemo(() => {
     if (busy || !updatesVariantsEnabled(name)) return latest;
     for (let i = dates.length - 1; i >= 0; i--) if (updatesFor(dates[i]).length) return dates[i];
-    return latest;
-  }, [busy, name, dates, latest, updatesFor]);
+    // No sample notes (every by-product but Paddy 1509): the newest day the table has.
+    return keptLatest || latest;
+  }, [busy, name, dates, latest, updatesFor, keptLatest]);
   // Version 1 shows the updates of the day picked; 2–4 always the most recent
   // day's, whatever day the filter is on.
   const updatesDay = variant === 1 ? day : updatesLatest;
@@ -286,20 +291,18 @@ export function ProductRatesScreen({
       live = false;
     };
   }, [name]);
-  // The rows the mandi table shows (rate, attributes, place): Version 1's
-  // estimates come from these, and "latest" is their newest day.
-  const keptRows = useMemo(() => rows.filter((r) => passesFilters(r, filters, rate) && inList(r)), [rows, filters, rate, inList]);
-  const keptLatest = useMemo(() => keptRows.reduce((d, r) => (r.date > d ? r.date : d), ""), [keptRows]);
   // Version 1: the day shown is the newest the table has ("next week", "now").
   const v1Latest = !keptLatest || day >= keptLatest;
   const mandiUpdates = useMemo(() => {
     if (busy) return [];
     const notes = updatesFor(updatesDay);
-    if (variant !== 1) return notes;
+    // Versions 2–4 keep the sample notes where there are any (Paddy 1509); other
+    // by-products get the same estimates as Version 1, for the most recent day.
+    if (variant !== 1 && notes.length) return notes;
     const shown = (u: MandiUpdate) => inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow);
     const same = (a: MandiUpdate, b: MandiUpdate) => normLoc(a.mandiName) === normLoc(b.mandiName);
     // 1) Ops' outlooks, joined with the day's note for the same mandi.
-    const fc = resolveOutlookUpdates(rows, outlooks, day).filter(shown);
+    const fc = resolveOutlookUpdates(rows, outlooks, updatesDay).filter(shown);
     let list: MandiUpdate[] = fc.length
       ? [
           ...fc.map((x) => {
@@ -313,7 +316,7 @@ export function ProductRatesScreen({
     //    mandi's recent prices fills notes without a next-week price, then adds
     //    the mandis expected to move most, up to 4 in all.
     if (division !== "Fertilizer") {
-      const trend = resolveTrendUpdates(keptRows, day);
+      const trend = resolveTrendUpdates(keptRows, updatesDay);
       list = list.map((u) => {
         if (u.forecast || u.outlook) return u;
         const t = trend.find((x) => same(x, u));
@@ -331,7 +334,7 @@ export function ProductRatesScreen({
       }
     }
     return list;
-  }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, day, inList, division]);
+  }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, inList, division]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
   // ─── Mandi news (Admin Panel → Mandi news): Ops' bulletins as articles, below the table or in a floating slider
   // Versions 5–6 add each mandi update, written as a bulletin in the same house style; on other by-products

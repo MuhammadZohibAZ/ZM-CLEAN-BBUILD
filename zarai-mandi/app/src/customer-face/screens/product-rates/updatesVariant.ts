@@ -1,4 +1,4 @@
-// Demo: alternative places for the mandi updates entry point on the Paddy 1509
+// Demo: alternative places for the mandi updates entry point on every by-product
 // rates screen. Version 1 is the current line under the title; 2–4 are
 // alternatives and 5–6 show the updates as news bulletins, picked from a rail beside the phone in the desktop mockup.
 // Only the entry point changes: every version reads the same updates and the
@@ -11,9 +11,6 @@ import { onScreenVariantPick, publishScreenVariants } from "../../../lib/device-
 /** Feature flag. Set VITE_SHOW_UPDATES_VARIANT_SWITCHER=false to show only Version 1. */
 const FLAG = import.meta.env.VITE_SHOW_UPDATES_VARIANT_SWITCHER;
 export const SHOW_UPDATES_VARIANT_SWITCHER = FLAG === undefined || FLAG === "" ? true : FLAG === "true" || FLAG === "1";
-
-/** The only by-product the versions apply to. */
-const DEMO_BYPRODUCT = "paddy 1509";
 
 export type UpdatesVariant = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -47,9 +44,9 @@ function startingVariant(): UpdatesVariant {
   }
 }
 
-/** Whether the versions apply to this by-product (flag on and Paddy 1509). */
+/** Whether the versions apply to this by-product (flag on: every by-product). */
 export function updatesVariantsEnabled(byproduct: string) {
-  return SHOW_UPDATES_VARIANT_SWITCHER && byproduct.trim().toLowerCase() === DEMO_BYPRODUCT;
+  return SHOW_UPDATES_VARIANT_SWITCHER && byproduct.trim() !== "";
 }
 
 /**

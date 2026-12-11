@@ -59,7 +59,7 @@ export function MandiDetailSheet({
 }: {
   /** Version 1: a gold banner (next week's price at this mandi) instead of the green one. */
   goldBanner?: { title: string; subtitle: string; change: number | null } | null;
-  /** Demo (Paddy 1509 versions): no "Today's mandi update" banner in this sheet. */
+  /** Demo (updates versions): no "Today's mandi update" banner in this sheet. */
   hideUpdateBanner?: boolean;
   /** This mandi has a mandi update for the day: a banner at the top opens it. */
   onOpenUpdate?: () => void;
