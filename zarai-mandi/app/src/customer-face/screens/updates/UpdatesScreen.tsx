@@ -100,9 +100,6 @@ export function UpdatesScreen({
             <h1 style={{ margin: 0, fontFamily: f.display, fontSize: 22, fontWeight: 800, lineHeight: f.ur ? 1.6 : 1.2, color: C.ink }}>
               {f.tx("Market Updates", "غلہ منڈی اپڈیٹس")}
             </h1>
-            <div style={{ fontSize: 12.5, color: C.muted, lineHeight: f.lh }}>
-              {f.tx("Every product, newest first · from the Zarai Mandi team", "تمام اجناس، تازہ ترین پہلے · زرعی منڈی ٹیم کی طرف سے")}
-            </div>
           </div>
         </div>
       </header>
@@ -159,7 +156,7 @@ function DayHeader({ f, day }: { f: Fmt; day: string }) {
 }
 
 /** One update, every one the same size: by-product and mandi, then the headline (no up or down arrows). */
-function UpdateCard({ f, b, name, onOpen }: { f: Fmt; b: Bulletin; name: string; onOpen: () => void }) {
+export function UpdateCard({ f, b, name, onOpen }: { f: Fmt; b: Bulletin; name: string; onOpen: () => void }) {
   const r = readIn(b, f.ur);
   return (
     <button
@@ -186,7 +183,7 @@ function UpdateCard({ f, b, name, onOpen }: { f: Fmt; b: Bulletin; name: string;
   );
 }
 
-function SkeletonCard() {
+export function SkeletonCard() {
   const bar = (w: string, h = 12) => <div style={{ width: w, height: h, borderRadius: 6, background: C.track, marginTop: 8 }} />;
   return (
     <div aria-hidden style={{ marginTop: 8, background: C.surface, border: `1px solid ${C.line}`, borderRadius: 16, padding: "10px 14px 14px" }}>

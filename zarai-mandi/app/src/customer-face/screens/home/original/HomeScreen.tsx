@@ -494,8 +494,6 @@ export function HomeScreen({
           {/* The admin's banner (admin panel → App settings → Banner) */}
           <AdminBanner banner={config.banner} />
 
-          {/* The three newest market updates (home/HomeMarketUpdates.tsx) */}
-          <HomeMarketUpdates favourites={pickedByproducts} push={push} />
 
           {/* Favorites (home/HomeFavoritesSection.tsx) */}
           <HomeFavoritesSection
@@ -503,6 +501,9 @@ export function HomeScreen({
             push={push}
             voiceGuideActive={voiceGuideActive}
           />
+
+          {/* The three newest market updates (home/HomeMarketUpdates.tsx) */}
+          <HomeMarketUpdates favourites={pickedByproducts} push={push} />
           </div>
         </div>
 
