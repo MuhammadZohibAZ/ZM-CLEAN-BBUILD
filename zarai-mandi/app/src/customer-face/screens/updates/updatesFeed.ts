@@ -287,13 +287,14 @@ export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?:
       live = false;
     };
   }, []);
+  // The reports don't wait for Ops' bulletins (the backend can take a while to wake): those join the list when
+  // they come, and stand in for the update the app wrote on the same mandi and day (mergeFeeds keeps the first).
   useEffect(() => {
-    if (!ops) return;
     let live = true;
     for (const x of items) {
       const k = `${feedKey(x)}|${period.start}`;
       setGot((s) => (s[k] ? s : { ...s, [k]: "loading" }));
-      loadFeed(x, ops, period.start).then(
+      loadFeed(x, [], period.start).then(
         (r) => live && setGot((s) => ({ ...s, [k]: r })),
         () => live && setGot((s) => ({ ...s, [k]: "error" })),
       );
@@ -301,7 +302,7 @@ export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?:
     return () => {
       live = false;
     };
-  }, [ops, sig, period.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sig, period.start]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return useMemo(() => {
     const slot = (x: FeedItem) => got[`${feedKey(x)}|${period.start}`];
@@ -313,7 +314,7 @@ export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?:
       const mine = result(x)?.updates ?? [];
       return seed && feedKey(seed.item) === feedKey(x) ? [...seed.list, ...mine] : mine;
     });
-    const list = mergeFeeds([...lists, ops ?? []]).filter((b) => b.date >= period.start && b.date <= period.end);
+    const list = mergeFeeds([ops ?? [], ...lists]).filter((b) => b.date >= period.start && b.date <= period.end);
     const loading = !ops || items.some((x) => !slot(x) || slot(x) === "loading");
     const failed = !loading && !list.length && items.some((x) => slot(x) === "error");
     const filtersOf = (b: Bulletin) => {
