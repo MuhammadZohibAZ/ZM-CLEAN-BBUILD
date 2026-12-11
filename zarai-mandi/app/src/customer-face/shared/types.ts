@@ -40,6 +40,13 @@ export type Screen =
     initialMarkets?: number;
   }
   | { id: "news" }
+  /** Ghalla mandi updates for every by-product (bottom nav), or opened from one by-product's rates screen (focus). */
+  | {
+    id: "updates";
+    focus?: { vertical: string; product: string; byproduct: string };
+    /** The updates that by-product's rates screen showed: listed first, so the page matches what the reader just saw. */
+    seed?: import("../screens/product-rates/mandiNews").Bulletin[];
+  }
   | {
     id: "billing";
     product: string;
@@ -51,8 +58,8 @@ export type LocationScope = {
   label: string;
 };
 
-/** "settings" opens the account pages (it is not a screen of its own). */
-export type NavTab = "home" | "news" | "settings" | "voice";
+/** "settings" opens the account pages (it is not a screen of its own; the profile button on Home opens them too). */
+export type NavTab = "home" | "news" | "updates" | "settings" | "voice";
 export type TimeRange = "day" | "week" | "month" | "year";
 
 export type FeedMsg = {

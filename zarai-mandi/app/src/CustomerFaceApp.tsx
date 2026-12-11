@@ -11,6 +11,7 @@ import { walletNumberFrom } from "./customer-face/shared/data/billing";
 import { HomeScreen } from "./customer-face/screens/home/original/HomeScreen";
 import { ProductRatesScreen } from "./customer-face/screens/product-rates/ProductRatesScreen";
 import { NewsVideosScreen } from "./customer-face/screens/ZaraiReelsScreen";
+import { UpdatesScreen } from "./customer-face/screens/updates/UpdatesScreen";
 import {
   PRODUCT_ID_TO_NAME,
   SUBSCRIBED_PRODUCTS,
@@ -243,7 +244,7 @@ function AppInner({
         return;
       }
       setActiveNav(tab);
-      if (tab === "home" || tab === "news") {
+      if (tab === "home" || tab === "news" || tab === "updates") {
         setStack([{ id: tab }]);
       }
     };
@@ -252,6 +253,7 @@ function AppInner({
       let speech = "";
       if (tab === "home") speech = lang === "ur" ? "مرکزی صفحہ" : "Home";
       else if (tab === "news") speech = lang === "ur" ? "تفریح" : "Entertainment";
+      else if (tab === "updates") speech = lang === "ur" ? "غلہ منڈی اپڈیٹس" : "Ghalla mandi updates";
       else if (tab === "settings") speech = lang === "ur" ? "ترتیبات" : "Settings";
       if (speech) speakText(speech);
       setTimeout(doNav, 850);
@@ -274,6 +276,7 @@ function AppInner({
   type ComRatesScr = Extract<Screen, { id: "product-rates" }>;
   type CombinedScr = Extract<Screen, { id: "byproduct-combined" }>;
   type BillingScr = Extract<Screen, { id: "billing" }>;
+  type UpdatesScr = Extract<Screen, { id: "updates" }>;
 
   const [voicePhase, setVoicePhase] = useState<
     "idle" | "orientation" | "query"
@@ -291,11 +294,13 @@ function AppInner({
     setVoicePhase("query");
   };
 
+  // The Updates page lights its tab whether opened from the nav or from a rates screen's "View all".
   const navActive: NavTab =
-    (["news"] as NavTab[]).includes(activeNav) &&
-      stack.length === 1
-      ? activeNav
-      : "home";
+    current.id === "updates"
+      ? "updates"
+      : (["news"] as NavTab[]).includes(activeNav) && stack.length === 1
+        ? activeNav
+        : "home";
 
   return (
     <div
@@ -407,6 +412,16 @@ function AppInner({
               setFloatingVideo({ reel, isPlaying, isMuted });
               handleNav("home");
             }}
+          />
+        )}
+        {current.id === "updates" && (
+          <UpdatesScreen
+            key={(current as UpdatesScr).focus?.byproduct ?? "all"}
+            focus={(current as UpdatesScr).focus}
+            seed={(current as UpdatesScr).seed}
+            favourites={pickedByproducts}
+            onBack={stack.length > 1 ? pop : undefined}
+            push={push}
           />
         )}
         {current.id === "billing" && (

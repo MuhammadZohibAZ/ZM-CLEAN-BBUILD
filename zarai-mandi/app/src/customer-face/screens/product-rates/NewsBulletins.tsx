@@ -1,8 +1,10 @@
-// Mandi news on the rates screen (data: mandiNews.ts): Ops' bulletins as news articles. Two placements to test:
-//   • NewsBelowTable — a news box at the end of the screen: the newest story large, the rest as headlines;
+// Ghalla mandi updates as articles (data: mandiNews.ts): Ops' bulletins and each mandi update. Customers see
+// "updates", never "news". Two placements on the rates screen:
+//   • NewsBelowTable — an updates box at the end of the screen, every update the same size, then
+//                      "View all ghalla mandi updates" (the Updates page);
 //   • NewsSlider     — a floating card over the screen that slides through the headlines; tap to read.
-// Both open NewsArticleSheet: the whole bulletin in the reader's language, its figures as facts, the outlook
-// set apart as an estimate, listen and share, and the next story a swipe away.
+// Both open NewsArticleSheet: the whole update in the reader's language, listen and share, and a way on to
+// every update (the Updates page) or to the by-product's rates.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { URDU_FONT } from "../../shared/i18n/LangProvider";
@@ -20,94 +22,85 @@ const kickerOf = (b: Bulletin, ur: boolean) => (ur ? b.by_product_ur || b.by_pro
 /** Text in its own language's font and direction (a story may be written only in the other language). */
 const textStyle = (ur: boolean): CSSProperties => ({ direction: ur ? "rtl" : "ltr", fontFamily: ur ? URDU_FONT : BODY_FONT, lineHeight: ur ? 2.05 : 1.6, textAlign: ur ? "right" : "left" });
 const headStyle = (ur: boolean): CSSProperties => ({ direction: ur ? "rtl" : "ltr", fontFamily: ur ? URDU_FONT : DISPLAY_FONT, lineHeight: ur ? 1.8 : 1.25, textAlign: ur ? "right" : "left" });
-const minutes = (text: string) => Math.max(1, Math.round(text.split(/\s+/).length / 180));
 
-function Kicker({ b, f }: { b: Bulletin; f: Fmt }) {
+function Kicker({ b, f, nameOf }: { b: Bulletin; f: Fmt; nameOf?: (s: string) => string }) {
   return (
     <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: f.ur ? 0 : 0.6, textTransform: f.ur ? "none" : "uppercase", color: C.brand }}>
-      {kickerOf(b, f.ur)} <span style={{ color: C.faint }}>·</span> {f.ur ? b.mandi_ur || b.mandi : b.mandi}
+      {nameOf ? nameOf(b.by_product) : kickerOf(b, f.ur)} <span style={{ color: C.faint }}>·</span> {f.ur ? b.mandi_ur || b.mandi : b.mandi}
     </div>
   );
 }
 
-// ─── Option 1: the news box below the table ─────────────────────────────────
+// ─── Option 1: the updates box below the table ─────────────────────────────────
 
-export function NewsBelowTable({ f, news, onOpen }: { f: Fmt; news: Bulletin[]; onOpen: (i: number) => void }) {
+export function NewsBelowTable({ f, news, onOpen, onViewAll }: { f: Fmt; news: Bulletin[]; onOpen: (i: number) => void; onViewAll?: () => void }) {
   const [all, setAll] = useState(false);
-  if (!news.length) return null;
-  const [lead, ...rest] = news;
-  const leadText = readIn(lead, f.ur);
-  const more = all ? rest : rest.slice(0, 3);
+  if (!news.length) return onViewAll ? <section style={{ margin: "18px 16px 0" }}><ViewAllButton f={f} onClick={onViewAll} /></section> : null;
+  // With "View all" (the Updates page) the box keeps to a few; otherwise it opens out here.
+  const cap = onViewAll ? 4 : 3;
+  const shown = all ? news : news.slice(0, cap);
   return (
-    <section aria-label={f.tx("Mandi news", "منڈی خبریں")} style={{ margin: "18px 16px 0", direction: f.dir, fontFamily: f.font }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 10 }}>
-        <h2 style={{ margin: 0, fontFamily: f.display, fontSize: 19, fontWeight: 800, color: C.ink, display: "flex", alignItems: "center", gap: 8 }}>
-          <Icon name="news" size={20} color={C.brand} />
-          {f.tx("Mandi news", "منڈی خبریں")}
-        </h2>
-        <span style={{ fontSize: 12, color: C.muted }}>{f.tx("From the Zarai Mandi team", "زرعی منڈی ٹیم کی طرف سے")}</span>
-      </div>
-
-      {/* The newest story, large */}
-      <button
-        type="button"
-        onClick={() => onOpen(0)}
-        style={{ all: "unset", display: "block", width: "100%", boxSizing: "border-box", cursor: "pointer", background: C.surface, border: `1px solid ${C.line}`, borderRadius: 18, overflow: "hidden" }}
+    <section data-zm-updates-box aria-label={f.tx("Ghalla mandi updates", "غلہ منڈی اپڈیٹس")} style={{ margin: "18px 16px 0", direction: f.dir, fontFamily: f.font }}>
+      <h2
+        style={{
+          margin: "0 0 10px", fontFamily: f.display, fontSize: 18, fontWeight: 800, color: C.ink, lineHeight: f.ur ? 1.7 : 1.25,
+          display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", overflow: "hidden", minWidth: 0,
+        }}
       >
-        <div style={{ height: 5, background: `linear-gradient(90deg, ${C.brand}, #B9DCCB)` }} />
-        <div style={{ padding: "14px 16px 16px" }}>
-          <Kicker b={lead} f={f} />
-          <div style={{ ...headStyle(leadText.ur), fontSize: 18.5, fontWeight: 800, color: C.ink, margin: "6px 0 8px" }}>{leadText.headline}</div>
-          <p
-            style={{
-              ...textStyle(leadText.ur), margin: 0, fontSize: 14, color: C.ink2,
-              display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden",
-            }}
-          >
-            {leadText.text}
-          </p>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12, fontSize: 12, color: C.muted }}>
-            <span>{f.dayYear(lead.date)} · {f.tx(`${minutes(leadText.text)} min read`, `${f.digits(minutes(leadText.text))} منٹ`)}</span>
-            <span style={{ color: C.brand, fontWeight: 750, display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {f.tx("Read", "پڑھیں")} <Icon name="arrowRight" size={15} color={C.brand} flip={f.ur} />
-            </span>
-          </div>
-        </div>
-      </button>
+        <Icon name="news" size={20} color={C.brand} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{f.tx("Ghalla mandi updates", "غلہ منڈی اپڈیٹس")}</span>
+      </h2>
 
-      {/* Other stories, as headlines */}
-      {more.length > 0 && (
-        <div style={{ marginTop: 10, background: C.surface, border: `1px solid ${C.line}`, borderRadius: 18 }}>
-          {more.map((b, k) => {
-            const r = readIn(b, f.ur);
-            return (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => onOpen(k + 1)}
-                style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", display: "flex", gap: 12, alignItems: "center", width: "100%", padding: "12px 16px", borderTop: k ? `1px solid ${C.lineSoft}` : "none" }}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <Kicker b={b} f={f} />
-                  <div style={{ ...headStyle(r.ur), fontSize: 14.5, fontWeight: 700, color: C.ink, marginTop: 3 }}>{r.headline}</div>
-                  <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{f.dayYear(b.date)}</div>
-                </div>
-                <Icon name="chevRight" size={17} color={C.faint} flip={f.ur} />
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {rest.length > 3 && (
+      {/* Every update the same: by-product and mandi, headline, date */}
+      <div style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: 18, overflow: "hidden" }}>
+        {shown.map((b, k) => {
+          const r = readIn(b, f.ur);
+          return (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => onOpen(k)}
+              style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", display: "flex", gap: 12, alignItems: "center", width: "100%", padding: "12px 16px", borderTop: k ? `1px solid ${C.lineSoft}` : "none" }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <Kicker b={b} f={f} />
+                <div style={{ ...headStyle(r.ur), fontSize: 14.5, fontWeight: 700, color: C.ink, marginTop: 3 }}>{r.headline}</div>
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>{f.dayYear(b.date)}</div>
+              </div>
+              <Icon name="chevRight" size={17} color={C.faint} flip={f.ur} />
+            </button>
+          );
+        })}
+      </div>
+      {news.length > cap && !onViewAll && (
         <button type="button" onClick={() => setAll((x) => !x)} style={{ all: "unset", cursor: "pointer", display: "block", margin: "10px auto 0", fontSize: 13, fontWeight: 700, color: C.brand }}>
-          {all ? f.tx("Show fewer", "کم دکھائیں") : f.tx(`All ${news.length} stories`, `تمام ${f.digits(news.length)} خبریں`)}
+          {all ? f.tx("Show fewer", "کم دکھائیں") : f.tx(`All ${news.length} updates`, `تمام ${f.digits(news.length)} اپڈیٹس`)}
         </button>
       )}
+      {onViewAll && <ViewAllButton f={f} onClick={onViewAll} />}
     </section>
   );
 }
 
-// ─── Option 2: the floating news slider ──────────────────────────────────────
+/** Opens the Updates page: every by-product's ghalla mandi updates. */
+function ViewAllButton({ f, onClick }: { f: Fmt; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        all: "unset", boxSizing: "border-box", cursor: "pointer", width: "100%", marginTop: 10, minHeight: 50, padding: "10px 16px",
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 16,
+        background: C.brandTint, border: `1px solid ${C.line}`, color: C.brandDeep, fontSize: 14.5, fontWeight: 800, fontFamily: f.font,
+      }}
+    >
+      {f.tx("View all ghalla mandi updates", "غلہ منڈی کی تمام اپڈیٹس دیکھیں")}
+      <Icon name="arrowRight" size={16} color={C.brandDeep} flip={f.ur} />
+    </button>
+  );
+}
+
+// ─── Option 2: the floating updates slider ──────────────────────────────────────
 
 /** A floating card above the bottom nav sliding through the headlines; tap to read, × to hide. */
 export function NewsSlider({ f, news, onOpen, onHide }: { f: Fmt; news: Bulletin[]; onOpen: (i: number) => void; onHide: () => void }) {
@@ -150,7 +143,7 @@ export function NewsSlider({ f, news, onOpen, onHide }: { f: Fmt; news: Bulletin
       <div
         role="button"
         tabIndex={0}
-        aria-label={f.tx(`Mandi news: ${r.headline}. Tap to read.`, `منڈی خبر: ${r.headline}۔ پڑھنے کے لیے ٹیپ کریں۔`)}
+        aria-label={f.tx(`Mandi update: ${r.headline}. Tap to read.`, `منڈی اپڈیٹ: ${r.headline}۔ پڑھنے کے لیے ٹیپ کریں۔`)}
         onClick={() => onOpen(i % news.length)}
         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpen(i % news.length)}
         style={{
@@ -160,7 +153,7 @@ export function NewsSlider({ f, news, onOpen, onHide }: { f: Fmt; news: Bulletin
         }}
       >
         <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 850, letterSpacing: f.ur ? 0 : 0.8, background: "#E0A100", color: "#1B1400", borderRadius: 7, padding: "4px 7px" }}>
-          {f.tx("NEWS", "خبر")}
+          {f.tx("UPDATE", "اپڈیٹ")}
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div key={b.id} className="zm-news-slide" style={{ ...headStyle(r.ur), fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: r.ur ? 1.9 : 1.3 }}>
@@ -179,7 +172,7 @@ export function NewsSlider({ f, news, onOpen, onHide }: { f: Fmt; news: Bulletin
         </div>
         <button
           type="button"
-          aria-label={f.tx("Hide news", "خبریں چھپائیں")}
+          aria-label={f.tx("Hide updates", "اپڈیٹس چھپائیں")}
           onClick={(e) => {
             e.stopPropagation();
             onHide();
@@ -201,32 +194,28 @@ export function NewsArticleSheet({
   startIndex,
   onClose,
   onListen,
+  onOpenRates,
+  onViewAll,
+  nameOf,
 }: {
   f: Fmt;
   news: Bulletin[];
   startIndex: number;
   onClose: () => void;
   onListen: (text: string) => void;
+  /** The Updates page: a link to this update's by-product rates (null when it has none). */
+  onOpenRates?: (b: Bulletin) => (() => void) | null;
+  /** The rates screen: "View all updates" opens the Updates page. */
+  onViewAll?: () => void;
+  /** The by-product's name as the app shows it ("Phutti Grade A" → "Seed Cotton Grade A"). */
+  nameOf?: (s: string) => string;
 }) {
-  const [i, setI] = useState(Math.min(Math.max(0, startIndex), news.length - 1));
-  const b = news[i];
+  // One update per sheet: the reader goes back to the list, or to every update ("View all updates").
+  const b = news[Math.min(Math.max(0, startIndex), news.length - 1)];
   const r = readIn(b, f.ur);
   const x = b.facts ?? {};
-  const o = x.outlook;
-  const bag = x.bag_kg ? f.tx(` (${x.bag_kg} kg bags)`, ` (${f.digits(x.bag_kg)} کلو بوریاں)`) : "";
-
-  // swipe to the next story (mirrored in Urdu)
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const go = (n: number) => n >= 0 && n < news.length && setI(n);
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const s = touch.current;
-    touch.current = null;
-    if (!s) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-    go(i + ((f.ur ? dx > 0 : dx < 0) ? 1 : -1));
-  };
+  const ahead = !!x.outlook?.change;
+  const openRates = onOpenRates?.(b) ?? null;
 
   const share = async () => {
     const text = `${r.headline}\n${placeOf(b, r.ur)} · ${b.date}\n\n${r.text}\n\n${f.tx("Zarai Mandi", "زرعی منڈی")}`;
@@ -241,18 +230,10 @@ export function NewsArticleSheet({
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
-  const facts: { label: string; value: string; ltr?: boolean }[] = [];
-  if (x.rate_min != null && x.rate_max != null)
-    facts.push({ label: f.tx(`Rate per ${x.unit_kg ?? 40} kg`, `ریٹ فی ${f.digits(x.unit_kg ?? 40)} کلو`), value: `${f.rs(x.rate_min)} – ${f.num(x.rate_max)}` });
-  if (x.moisture) facts.push({ label: f.tx("Moisture", "نمی"), value: `${x.moisture.replace(/\s*-\s*/, "–")}%`, ltr: true });
-  if (x.arrivals) facts.push({ label: f.tx("Arrivals that day", "اس دن آمد"), value: f.tx(`${f.num(x.arrivals)} bags`, `${f.num(x.arrivals)} بوریاں`) });
-  if (x.week_arrivals) facts.push({ label: f.tx("Last week", "گزشتہ ہفتہ"), value: f.tx(`${f.num(x.week_arrivals)} bags`, `${f.num(x.week_arrivals)} بوریاں`) });
-
   return (
     <BottomSheet
       onClose={onClose}
-      title={f.tx("Mandi news", "منڈی خبریں")}
-      subtitle={news.length > 1 ? f.tx(`Story ${i + 1} of ${news.length}`, `خبر ${f.digits(i + 1)} از ${f.digits(news.length)}`) : undefined}
+      title={f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ")}
       dir={f.dir}
       font={f.font}
       display={f.display}
@@ -267,23 +248,24 @@ export function NewsArticleSheet({
         </div>
       }
       footer={
-        news.length > 1 ? (
+        onViewAll || openRates ? (
           <div style={{ display: "flex", gap: 10, flex: 1, width: "100%" }}>
-            <button type="button" disabled={i === 0} onClick={() => go(i - 1)} style={navBtn(i === 0)}>{f.tx("Newer", "نئی خبر")}</button>
-            <button type="button" disabled={i === news.length - 1} onClick={() => go(i + 1)} style={navBtn(i === news.length - 1, true)}>{f.tx("Older story", "پرانی خبر")}</button>
+            {openRates && (
+              <button type="button" onClick={openRates} style={navBtn(false, !onViewAll)}>
+                {f.tx(`See ${nameOf ? nameOf(b.by_product) : kickerOf(b, false)} rates`, `${nameOf ? nameOf(b.by_product) : kickerOf(b, true)} کے ریٹ دیکھیں`)}
+              </button>
+            )}
+            {onViewAll && (
+              <button type="button" onClick={onViewAll} style={navBtn(false, true)}>
+                {f.tx("View all updates", "تمام اپڈیٹس دیکھیں")}
+              </button>
+            )}
           </div>
         ) : undefined
       }
     >
-      <article
-        key={b.id}
-        className="zm-tab-in"
-        onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
-        onTouchEnd={onTouchEnd}
-        style={{ padding: "4px 2px 12px" }}
-      >
-        <Kicker b={b} f={f} />
-        <h1 style={{ ...headStyle(r.ur), margin: "6px 0 8px", fontSize: 22, fontWeight: 850, color: C.ink, letterSpacing: r.ur ? 0 : -0.3 }}>{r.headline}</h1>
+      <article key={b.id} className="zm-tab-in" style={{ padding: "4px 2px 12px" }}>
+        <h1 style={{ ...headStyle(r.ur), margin: "2px 0 8px", fontSize: 22, fontWeight: 850, color: C.ink, letterSpacing: r.ur ? 0 : -0.3 }}>{r.headline}</h1>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 12.5, color: C.muted, marginBottom: 14 }}>
           <Icon name="pin" size={14} color={C.muted} />
           <span>{placeOf(b, f.ur)}</span>
@@ -291,19 +273,8 @@ export function NewsArticleSheet({
           <span>{f.dayFullWeekdayYear ? f.dayFullWeekdayYear(b.date) : f.dayYear(b.date)}</span>
         </div>
 
-        {facts.length > 0 && (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 16 }}>
-            {facts.map((x2) => (
-              <div key={x2.label} style={{ background: C.surfaceAlt, border: `1px solid ${C.lineSoft}`, borderRadius: 14, padding: "10px 12px" }}>
-                <div style={{ fontSize: 11.5, color: C.muted, fontWeight: 600 }}>{x2.label}</div>
-                <div style={{ fontSize: 15.5, fontWeight: 800, color: C.ink, marginTop: 2 }}>{x2.ltr ? <bdi dir="ltr">{x2.value}</bdi> : x2.value}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
         {r.otherLanguage && (
-          <div style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>{f.tx("This story is in Urdu.", "یہ خبر انگریزی میں ہے۔")}</div>
+          <div style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>{f.tx("This update is in Urdu.", "یہ اپڈیٹ انگریزی میں ہے۔")}</div>
         )}
         <p style={{ ...textStyle(r.ur), margin: 0, fontSize: 15.5, color: C.ink, whiteSpace: "pre-wrap" }}>{r.text}</p>
 
@@ -314,30 +285,10 @@ export function NewsArticleSheet({
           </div>
         )}
 
-        {o && o.change ? (
-          <div style={{ marginTop: 16, background: "#FFF8E6", border: "1px solid #F1DDA6", borderRadius: 16, padding: "12px 14px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, fontWeight: 800, color: "#8A6100" }}>
-              <Icon name="trend" size={17} color="#8A6100" flip={f.ur || o.change < 0} />
-              {f.tx("Outlook", "آئندہ کا اندازہ")}
-              {o.days_from || o.days_to ? (
-                <span style={{ fontWeight: 600 }}>
-                  · {f.tx(`next ${[o.days_from, o.days_to].filter(Boolean).join("–")} days`, `آئندہ ${[o.days_from, o.days_to].filter(Boolean).map((d) => f.digits(d!)).join(" سے ")} دن`)}
-                </span>
-              ) : null}
-            </div>
-            <div style={{ fontSize: 17, fontWeight: 850, color: C.ink, marginTop: 4 }}>
-              {o.change > 0 ? "▲" : "▼"} {f.tx(`about Rs ${f.num(Math.abs(o.change))} ${o.change > 0 ? "up" : "down"}`, `تقریباً ${f.num(Math.abs(o.change))} روپے ${o.change > 0 ? "اضافہ" : "کمی"}`)}
-              {o.target ? <span style={{ color: C.ink2, fontWeight: 700 }}>{f.tx(` · to about Rs ${f.num(o.target)}`, ` · تقریباً ${f.num(o.target)} روپے تک`)}</span> : null}
-            </div>
-            {(f.ur ? o.reason_ur || o.reason : o.reason) && (
-              <div style={{ fontSize: 13, color: C.ink2, marginTop: 4 }}>{/^[A-Z]/.test(o.reason ?? "")
-                  ? // A whole sentence (the next-week price's reason, or a condition): as written.
-                    f.tx(o.reason!, o.reason_ur || o.reason!)
-                  : f.tx(`Because of ${o.reason}`, `${o.reason_ur || o.reason} کی وجہ سے`)}</div>
-            )}
-            <div style={{ fontSize: 11.5, color: C.muted, marginTop: 6 }}>{f.tx("An estimate by the Zarai Mandi team. Not guaranteed.", "زرعی منڈی ٹیم کا اندازہ۔ یقینی نہیں۔")}</div>
-          </div>
-        ) : null}
+        {/* The next-week price in the text is an estimate: say so, briefly. */}
+        {ahead && (
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 14 }}>{f.tx("Next week's expected price is an estimate, not guaranteed.", "اگلے ہفتے کا متوقع ریٹ اندازہ ہے، یقینی نہیں۔")}</div>
+        )}
       </article>
     </BottomSheet>
   );

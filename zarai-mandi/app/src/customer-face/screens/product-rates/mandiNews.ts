@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api as backendApi } from "../../../lib/backend";
 import { onScreenVariantPick, publishScreenVariants } from "../../../lib/device-bridge";
 import { DATA_NAMES_URDU } from "../../shared/i18n/dataNamesUrdu";
+import { englishName, urduName } from "../../shared/i18n/LangProvider";
+import { AUTO_URDU_DICT } from "../../shared/i18n/urduDictionary";
 import { PROVINCE_UR, writeBulletin } from "../../shared/news/bulletinText";
 import { normLoc } from "./format";
 import type { MandiUpdate } from "./mandiUpdates";
@@ -21,6 +23,8 @@ export type Bulletin = {
   mandi_ur: string | null;
   province: string | null;
   province_ur: string | null;
+  /** The mandi's district, when known (updates the app writes from reports). */
+  district?: string | null;
   date: string;
   headline_en: string | null;
   headline_ur: string | null;
@@ -76,7 +80,12 @@ export function useMandiNews(byproduct: string): Bulletin[] {
 
 // ─── The day's mandi updates as bulletins ─────────────────────────────────────
 
-const urName = (s: string) => DATA_NAMES_URDU[s] || DATA_NAMES_URDU[s.replace(/\s*mandi$/i, "")] || "";
+// Urdu names from the same dictionaries the rest of the app uses ("" when there is none, so the text falls back).
+const urName = (s: string) => {
+  const bare = s.replace(/\s*mandi$/i, "").trim();
+  return DATA_NAMES_URDU[s] || DATA_NAMES_URDU[bare] || AUTO_URDU_DICT[s] || AUTO_URDU_DICT[bare] || "";
+};
+const urByproduct = (s: string) => DATA_NAMES_URDU[s] || (urduName(s) !== s ? urduName(s) : "");
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 
 /**
@@ -84,7 +93,7 @@ const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
  * bulletin in the house style, in English and Urdu: the same text Ops gets from Admin Panel → Mandi news.
  */
 export function bulletinsFromUpdates(updates: MandiUpdate[], byproduct: string): Bulletin[] {
-  const nameUr = DATA_NAMES_URDU[byproduct] || "";
+  const nameUr = urByproduct(byproduct);
   return updates.map((u, i) => {
     const mandi = u.mandiName.replace(/\s*mandi$/i, "").trim() || u.mandiName;
     const bag = Number((u.arrivalUnit.match(/\d+/) || [""])[0]) || null;
@@ -95,7 +104,8 @@ export function bulletinsFromUpdates(updates: MandiUpdate[], byproduct: string):
     const days: [number | null, number | null] = fc ? [null, 7] : ol ? [ol.daysFrom, ol.daysTo] : [null, null];
     const why = fc?.reason ?? (ol ? { en: ol.condition.en, ur: ol.condition.ur } : null);
     const w = writeBulletin({
-      by_product: byproduct, name_en: byproduct, name_ur: nameUr,
+      // The name as the app shows it ("Phutti Grade A" reads "Seed Cotton Grade A").
+      by_product: byproduct, name_en: englishName(byproduct), name_ur: nameUr,
       mandi, mandi_ur: urName(mandi), province: u.province || "", province_ur: PROVINCE_UR[u.province] || "",
       date: u.date, rate_min: String(u.min), rate_max: String(u.max), moisture: u.moisture || "",
       arrivals: u.arrival ? String(u.arrival) : "", bag_kg: bag ? String(bag) : "", week_arrivals: u.week ? String(u.week.arrival) : "",
@@ -123,6 +133,7 @@ export function bulletinsFromUpdates(updates: MandiUpdate[], byproduct: string):
       mandi_ur: urName(mandi) || null,
       province: u.province || null,
       province_ur: PROVINCE_UR[u.province] || null,
+      district: u.district || null,
       date: u.date,
       headline_en: w.headline_en,
       headline_ur: w.headline_ur,

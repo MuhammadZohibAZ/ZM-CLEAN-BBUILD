@@ -45,8 +45,8 @@ export function MandiSection({
   onOpenUpdate,
   updateLook = "tag",
 }: {
-  /** "tag": an "Update" tag on the row; "highlight" (version 1): the row is washed gold and glows twice, no text. */
-  updateLook?: "tag" | "highlight";
+  /** "tag": an "Update" tag on the row; "dot" (version 1): only a red dot beside the mandi name. */
+  updateLook?: "tag" | "dot";
   /** Mandis (normLoc) with a mandi update for the day shown: their rows carry an "Update" tag. */
   updateMandis?: Set<string>;
   /** Opens that mandi's update. */
@@ -145,7 +145,7 @@ export function MandiSection({
   const isSel = (e: MandiEntry) => !!selectedMandi && stripMandi(e.row.mandiName).toLowerCase() === stripMandi(selectedMandi).toLowerCase();
   const hasUpdate = (mandiName: string) => !!updateMandis?.has(normLoc(mandiName));
   // Version 1 adds a dot after the name: a wider mandi column keeps it on the name's line.
-  const nameMax = updateLook === "highlight" ? 156 : 128;
+  const nameMax = 128;
 
   const sortLabel: Record<SortKey, string> = {
     none: f.tx("Sort", "ترتیب"),
@@ -325,13 +325,14 @@ export function MandiSection({
           {(fullscreen ? entries : visible).map((e) => {
             const r = e.row;
             const sel = isSel(e);
-            const glow = updateLook === "highlight" && hasUpdate(r.mandiName);
-            const bg = sel ? C.brandTint : glow ? C.favTint : C.surface;
+            // Version 1: no mark on the table's rows (the updates box below the table lists them).
+            const dot = false;
+            const bg = sel ? C.brandTint : C.surface;
             const td: CSSProperties = { padding: "8px 4px", borderBottom: `1px solid ${C.lineSoft}`, whiteSpace: "nowrap", textAlign: "center", fontWeight: 500, color: C.ink2, background: bg };
             return (
-              <tr key={e.key} onClick={() => onOpen(e)} className={glow && !sel ? "zm-upd-glow" : undefined} style={{ cursor: "pointer" }}>
-                <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: nameMax, whiteSpace: "normal", lineHeight: 1.25, boxShadow: glow ? `inset ${f.ur ? -3 : 3}px 0 0 ${C.fav}` : undefined }}>
-                  {glow ? <NameWithDot f={f} name={tm(stripMandi(r.mandiName))} /> : tm(stripMandi(r.mandiName))}
+              <tr key={e.key} onClick={() => onOpen(e)} style={{ cursor: "pointer" }}>
+                <td style={{ ...td, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}`, padding: "8px 8px", minWidth: 96, maxWidth: nameMax, whiteSpace: "normal", lineHeight: 1.25 }}>
+                  {dot ? <NameWithDot f={f} name={tm(stripMandi(r.mandiName))} /> : tm(stripMandi(r.mandiName))}
                   {updateLook === "tag" && hasUpdate(r.mandiName) && (
                     <button
                       type="button"
@@ -704,19 +705,19 @@ function NameWithDot({ f, name }: { f: Fmt; name: string }) {
       {cut > 0 ? name.slice(0, cut + 1) : ""}
       <span style={{ whiteSpace: "nowrap" }}>
         {cut > 0 ? name.slice(cut + 1) : name}
-        <GlowDot f={f} />
+        <UpdateDot f={f} />
       </span>
     </>
   );
 }
 
-/** Version 1: a gold dot beside the mandi name, read out as "has a ghalla mandi update". */
-function GlowDot({ f }: { f: Fmt }) {
+/** Version 1: a red dot beside the mandi name, read out as "has a ghalla mandi update". */
+function UpdateDot({ f }: { f: Fmt }) {
   return (
     <span
       role="img"
       aria-label={f.tx("has a ghalla mandi update", "غلہ منڈی اپڈیٹ موجود ہے")}
-      style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: C.fav, marginInlineStart: 6, verticalAlign: "middle", boxShadow: `0 0 0 3px rgba(224, 161, 0, 0.18)`, flexShrink: 0 }}
+      style={{ display: "inline-block", width: 8, height: 8, borderRadius: 4, background: "#E5322D", marginInlineStart: 6, verticalAlign: "middle", boxShadow: "0 0 0 2.5px rgba(229, 50, 45, 0.16)", flexShrink: 0 }}
     />
   );
 }
@@ -780,7 +781,7 @@ function MandiRow({
   update,
   updateLook = "tag",
 }: {
-  updateLook?: "tag" | "highlight";
+  updateLook?: "tag" | "dot";
   f: Fmt;
   t: (s: string) => string;
   tm: (s: string) => string;
@@ -811,7 +812,7 @@ function MandiRow({
     <button
       type="button"
       onClick={onOpen}
-      className={`zm-rise zm-row${update && updateLook === "highlight" && !selected ? " zm-upd-glow" : ""}`}
+      className="zm-rise zm-row"
       style={{
         animationDelay: `${Math.min(index, 10) * 35}ms`,
         width: "100%",
@@ -822,8 +823,7 @@ function MandiRow({
         minHeight: 68,
         border: "none",
         borderTop: first ? "none" : `1px solid ${C.lineSoft}`,
-        background: selected ? C.brandTint : update && updateLook === "highlight" ? C.favTint : C.surface,
-        boxShadow: update && updateLook === "highlight" ? `inset ${f.ur ? -3 : 3}px 0 0 ${C.fav}` : undefined,
+        background: selected ? C.brandTint : C.surface,
         textAlign: "start",
         fontFamily: f.font,
         color: C.ink,
@@ -837,7 +837,7 @@ function MandiRow({
           {selected && (
             <span style={{ fontSize: 11.5, fontWeight: 700, padding: "2px 6px", borderRadius: 6, background: C.brand, color: "#fff", flexShrink: 0 }}>{f.tx("Selected", "منتخب")}</span>
           )}
-          {update && (updateLook === "highlight" ? <GlowDot f={f} /> : <UpdateTag f={f} />)}
+          {update && (updateLook === "dot" ? <UpdateDot f={f} /> : <UpdateTag f={f} />)}
         </span>
         {sub ? (
           <span style={{ overflowWrap: "break-word", fontSize: 12.5, fontWeight: 500, color: C.muted, lineHeight: f.lh, whiteSpace: "normal", }}>

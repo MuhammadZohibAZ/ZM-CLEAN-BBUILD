@@ -133,7 +133,7 @@ export function useMarketData(division: string, byproduct: string, scope: Locati
   return { rows, dates, timelines, loading, error, hasData: !!catalogEntry?.has_data };
 }
 
-function toRow(r: {
+export function toRow(r: {
   id: string;
   record_date: string;
   price_type: string | null;

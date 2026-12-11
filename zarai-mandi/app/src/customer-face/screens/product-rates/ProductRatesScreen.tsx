@@ -22,19 +22,18 @@ import {
   isUpdateSeen,
   markUpdatesSeen,
   resolveMandiUpdates,
-  resolveOutlookUpdates,
-  resolveTrendUpdates,
+  composeDayUpdates,
   useSeenVersion,
   type MandiUpdate,
   type Outlook,
 } from "./mandiUpdates";
 import { api as backendApi } from "../../../lib/backend";
 import { MandiUpdateSheet } from "./MandiUpdateSheet";
-import { headlineOf, NextWeekSheet } from "./NextWeekSheet";
+import { NextWeekSheet } from "./NextWeekSheet";
 import { NextWeekNotice } from "./NextWeekNotice";
 import { FloatingUpdatesPill, UpdatesTabPanel } from "./MandiUpdatesEntry";
 import { newsPlacementOf, updatesVariantsEnabled, useUpdatesVariant } from "./updatesVariant";
-import { bulletinsFromUpdates, useMandiNews, useNewsPlacement, withUpdateNews } from "./mandiNews";
+import { bulletinsFromUpdates, useMandiNews, withUpdateNews } from "./mandiNews";
 import { NewsArticleSheet, NewsBelowTable, NewsSlider } from "./NewsBulletins";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
@@ -300,53 +299,29 @@ export function ProductRatesScreen({
     // by-products get the same estimates as Version 1, for the most recent day.
     if (variant !== 1 && notes.length) return notes;
     const shown = (u: MandiUpdate) => inList({ mandiName: u.mandiName, district: u.district, province: u.province } as MarketRow);
-    const same = (a: MandiUpdate, b: MandiUpdate) => normLoc(a.mandiName) === normLoc(b.mandiName);
-    // 1) Ops' outlooks, joined with the day's note for the same mandi.
-    const fc = resolveOutlookUpdates(rows, outlooks, updatesDay).filter(shown);
-    let list: MandiUpdate[] = fc.length
-      ? [
-          ...fc.map((x) => {
-            const note = notes.find((n) => same(n, x) && n.date === x.date);
-            return note ? { ...note, key: x.key, topBuyer: x.topBuyer ?? note.topBuyer, forecast: x.forecast } : x;
-          }),
-          ...notes.filter((n) => !fc.some((x) => same(x, n))),
-        ]
-      : notes;
-    // 2) Ghalla mandis (not fertilizer, priced by dealers): an estimate from each
-    //    mandi's recent prices fills notes without a next-week price, then adds
-    //    the mandis expected to move most, up to 4 in all.
-    if (division !== "Fertilizer") {
-      const trend = resolveTrendUpdates(keptRows, updatesDay);
-      list = list.map((u) => {
-        if (u.forecast || u.outlook) return u;
-        const t = trend.find((x) => same(x, u));
-        return t ? { ...u, forecast: t.forecast } : u;
-      });
-      // Mandis the table shows first come first (so the highlight is in view),
-      // then the biggest expected moves.
-      const order = new Map(entries.map((e, i) => [normLoc(e.row.mandiName), i]));
-      const at = (u: MandiUpdate) => order.get(normLoc(u.mandiName)) ?? 999;
-      const moving = trend.filter((t) => t.forecast!.change !== 0);
-      const picks = [...moving.filter((t) => at(t) < 6).sort((a, b) => at(a) - at(b)), ...moving.filter((t) => at(t) >= 6)];
-      for (const t of picks) {
-        if (list.length >= 4) break;
-        if (!list.some((u) => same(u, t))) list.push(t);
-      }
-    }
-    return list;
-  }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, inList, division]);
+    // Ops' outlooks, the sample notes, then (ghalla, not fertilizer) estimates from the table's rows: mandis the
+    // table shows first come first (so the highlight is in view), then the biggest expected moves.
+    const order = new Map(entries.map((e, i) => [normLoc(e.row.mandiName), i]));
+    return composeDayUpdates({
+      rows, kept: keptRows, byproduct: name, day: updatesDay, outlooks, fertilizer: division === "Fertilizer",
+      notes, shown, first: (u) => order.get(normLoc(u.mandiName)) ?? 999,
+    });
+  }, [busy, updatesFor, updatesDay, variant, rows, keptRows, entries, outlooks, inList, division, name]);
   const [updateSheet, setUpdateSheet] = useState<number | null>(null);
-  // ─── Mandi news (Admin Panel → Mandi news): Ops' bulletins as articles, below the table or in a floating slider
-  // Versions 5–6 add each mandi update, written as a bulletin in the same house style; on other by-products
-  // the mockup's own "News bulletin" picker places Ops' bulletins.
+  // ─── Ghalla mandi updates as articles (Ops' bulletins from Admin Panel → Mandi news, then each mandi update
+  // written in the same house style). Version 1 (current design) shows them in a box below the table, with
+  // "View all ghalla mandi updates" (the Updates page); versions 5–6 below the table or in a floating slider.
   const opsNews = useMandiNews(name);
-  const variantsOn = updatesVariantsEnabled(name);
-  const pickedPlacement = useNewsPlacement(opsNews.length > 0 && !variantsOn);
+  const asArticles = !!newsVersion || variantPicked === 1;
   const news = useMemo(
-    () => (newsVersion ? withUpdateNews(opsNews, busy ? [] : bulletinsFromUpdates(mandiUpdates, name)) : opsNews),
-    [newsVersion, opsNews, busy, mandiUpdates, name],
+    () => (asArticles ? withUpdateNews(opsNews, busy ? [] : bulletinsFromUpdates(mandiUpdates, name)) : opsNews),
+    [asArticles, opsNews, busy, mandiUpdates, name],
   );
-  const newsPlacement = variantsOn ? newsVersion : pickedPlacement;
+  const newsPlacement = newsVersion ?? (variantPicked === 1 ? "below" : null);
+  const openAllUpdates = () => {
+    say("Ghalla mandi updates", "غلہ منڈی اپڈیٹس");
+    push?.({ id: "updates", focus: { vertical, product, byproduct: name }, seed: news });
+  };
   const [newsOpen, setNewsOpen] = useState<number | null>(null);
   const [sliderHidden, setSliderHidden] = useState(false);
   useEffect(() => {
@@ -355,12 +330,12 @@ export function ProductRatesScreen({
   }, [name]);
   const openNews = (i: number) => {
     setNewsOpen(i);
-    say("Mandi news", "منڈی خبریں");
+    say("Ghalla mandi update", "غلہ منڈی اپڈیٹ");
   };
   const [, setSeenTick] = useState(0);
   const openUpdate = (mandi?: string) => {
-    // Versions 5–6: a mandi's update opens as its news article.
-    if (newsVersion && news.length) {
+    // Version 1 and versions 5–6: a mandi's update opens as its article (the same sheet as the box below the table).
+    if (asArticles && news.length) {
       const k = mandi ? news.findIndex((b) => normLoc(b.mandi) === normLoc(mandi)) : 0;
       openNews(Math.max(0, k));
       return;
@@ -756,7 +731,7 @@ export function ProductRatesScreen({
               loading={busy}
               emptyNote={tableRange || tableDate ? null : emptyState}
               updateMandis={updateMandis}
-              updateLook={variant === 1 ? "highlight" : "tag"}
+              updateLook={variant === 1 ? "dot" : "tag"}
               onOpenUpdate={openUpdate}
               onOpen={(e) => {
                 setDetail({ mandi: e.row.mandiName, rate: e.row.rateType });
@@ -767,7 +742,9 @@ export function ProductRatesScreen({
                 );
               }}
             />
-            {newsPlacement === "below" && !busy && <NewsBelowTable f={f} news={news} onOpen={openNews} />}
+            {newsPlacement === "below" && !busy && (
+              <NewsBelowTable f={f} news={news} onOpen={openNews} onViewAll={variantPicked === 1 && push ? openAllUpdates : undefined} />
+            )}
             <div style={{ height: FILTER_UI === "dock" ? 116 : "calc(env(safe-area-inset-bottom, 0px) + 96px)" }} />
           </div>
         ) : tab === "updates" ? (
@@ -821,15 +798,27 @@ export function ProductRatesScreen({
           hidden={!!detail || updateSheet !== null || !!locSheet || bpPicker}
           onOpen={(mandi) => openUpdate(mandi)}
           onDismiss={() => markUpdatesSeen(name, mandiUpdates)}
+          onTab={() => {
+            const box = document.querySelector("[data-zm-updates-box]");
+            if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
+            else openUpdate();
+          }}
         />
       )}
 
-      {/* Mandi news, floating slider placement: slides through the headlines; tap to read. */}
+      {/* Updates, floating slider placement (version 6): slides through the headlines; tap to read. */}
       {tab === "overview" && newsPlacement === "slider" && news.length > 0 && !sliderHidden && variant !== 2 && !busy && !detail && updateSheet === null && newsOpen === null && !locSheet && !bpPicker && (
         <NewsSlider f={f} news={news} onOpen={openNews} onHide={() => setSliderHidden(true)} />
       )}
       {newsOpen !== null && news.length > 0 && (
-        <NewsArticleSheet f={f} news={news} startIndex={newsOpen} onClose={() => setNewsOpen(null)} onListen={(text) => speakText(text)} />
+        <NewsArticleSheet
+          f={f}
+          news={news}
+          startIndex={newsOpen}
+          onClose={() => setNewsOpen(null)}
+          onListen={(text) => speakText(text)}
+          onViewAll={variantPicked === 1 && push ? () => { setNewsOpen(null); openAllUpdates(); } : undefined}
+        />
       )}
 
       {/* Today: up while there are updates; earlier days: only while some are unread. */}
@@ -888,23 +877,6 @@ export function ProductRatesScreen({
             setDetail(null);
           }}
           hideUpdateBanner={updatesVariantsEnabled(name)}
-          goldBanner={(() => {
-            if (variant !== 1) return null;
-            const u = mandiUpdates.find((x) => normLoc(x.mandiName) === normLoc(detail.mandi));
-            if (!u) return null;
-            const h = headlineOf(u, f, v1Latest);
-            const ahead = h.kind !== "today";
-            const price = h.about ? `~${f.rs(h.min)}` : `${f.rs(h.min)}–${f.num(h.max)}`;
-            const move =
-              h.change === null || Math.abs(h.change) < 1
-                ? ""
-                : f.tx(`, ${h.change > 0 ? "up" : "down"} ${f.rs(Math.abs(h.change))}`, `، ${f.rs(Math.abs(h.change))} ${h.change > 0 ? "زیادہ" : "کم"}`);
-            return {
-              title: ahead ? f.tx("Next week's price here", "یہاں اگلے ہفتے کا ریٹ") : f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ"),
-              subtitle: `${price}${move}`,
-              change: h.change,
-            };
-          })()}
           onOpenUpdate={
             !hasUpdate(detail.mandi)
               ? undefined

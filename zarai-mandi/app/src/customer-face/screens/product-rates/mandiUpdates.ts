@@ -326,6 +326,72 @@ export function resolveTrendUpdates(rows: MarketRow[], day: string): MandiUpdate
   return out.sort((a, b) => b.score - a.score).map((x) => x.u);
 }
 
+// ─── The day's ghalla mandi updates (rates screen Version 1 and the Updates page) ─
+
+/**
+ * The updates one by-product shows for a day, in order:
+ *   1) Ops' outlooks, joined with the sample note for the same mandi;
+ *   2) the other sample notes;
+ *   3) ghalla (not fertilizer): an estimate from recent prices fills notes without a next-week price, then adds
+ *      the mandis expected to move most, up to `max` in all. `first` ranks mandis to prefer (lower first), e.g.
+ *      the rows the table shows first, so the highlight is in view.
+ * `kept` are the rows the estimate reads (one rate type and attribute set); `shown` limits mandis to a place.
+ */
+export function composeDayUpdates({
+  rows,
+  kept,
+  byproduct,
+  day,
+  outlooks,
+  fertilizer,
+  notes: notesIn,
+  shown = () => true,
+  first,
+  max = 4,
+}: {
+  rows: MarketRow[];
+  kept: MarketRow[];
+  byproduct: string;
+  day: string;
+  outlooks: Outlook[];
+  fertilizer: boolean;
+  /** The day's sample notes, when the caller already has them (else worked out here). */
+  notes?: MandiUpdate[];
+  shown?: (u: MandiUpdate) => boolean;
+  first?: (u: MandiUpdate) => number;
+  max?: number;
+}): MandiUpdate[] {
+  if (!day) return [];
+  const notes = notesIn ?? resolveMandiUpdates(rows, byproduct, day).filter(shown);
+  const same = (a: MandiUpdate, b: MandiUpdate) => normLoc(a.mandiName) === normLoc(b.mandiName);
+  const fc = resolveOutlookUpdates(rows, outlooks, day).filter(shown);
+  let list: MandiUpdate[] = fc.length
+    ? [
+        ...fc.map((x) => {
+          const note = notes.find((n) => same(n, x) && n.date === x.date);
+          return note ? { ...note, key: x.key, topBuyer: x.topBuyer ?? note.topBuyer, forecast: x.forecast } : x;
+        }),
+        ...notes.filter((n) => !fc.some((x) => same(x, n))),
+      ]
+    : notes;
+  if (fertilizer) return list;
+  const trend = resolveTrendUpdates(kept, day).filter(shown);
+  list = list.map((u) => {
+    if (u.forecast || u.outlook) return u;
+    const t = trend.find((x) => same(x, u));
+    return t ? { ...u, forecast: t.forecast } : u;
+  });
+  const moving = trend.filter((t) => t.forecast!.change !== 0);
+  const picks = first
+    ? [...moving.filter((t) => first(t) < 6).sort((a, b) => first(a) - first(b)), ...moving.filter((t) => first(t) >= 6)]
+    : moving;
+  for (const t of picks) {
+    if (list.length >= max) break;
+    if (!list.some((u) => same(u, t))) list.push(t);
+  }
+  return list;
+}
+
 // Which updates this phone has opened, so the header can mark new ones.
 const SEEN_KEY = "zm.mandiUpdates.seen";
 const seenKey = (byproduct: string, u: MandiUpdate) => `${byproduct.toLowerCase()}|${u.key}`;

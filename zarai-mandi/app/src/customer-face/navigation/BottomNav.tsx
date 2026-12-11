@@ -5,7 +5,7 @@ import { useLang } from "../shared/i18n/LangProvider";
 import { type NavTab } from "../shared/types";
 
 // BOTTOM NAV
-// Home · Entertainment · Settings. The voice button comes back in version 2:
+// Home · Entertainment · Updates (ghalla mandi updates). The voice button comes back in version 2:
 // its code is kept below and shows again when VOICE_IN_NAV is true.
 const VOICE_IN_NAV = false;
 
@@ -107,12 +107,13 @@ export function BottomNav({
         ),
       },
       {
-        id: "settings",
-        label: t("nav.settings"),
+        // Ghalla mandi updates (replaces Settings here; the profile button on Home opens the account pages).
+        id: "updates",
+        label: t("nav.updates"),
         brandColor: "#0B5E4A",
         icon: (isActive) => (
-          <NavIcon active={isActive} d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
-            <circle cx="12" cy="12" r="3" />
+          <NavIcon active={isActive} d="M5 4h11a3 3 0 0 1 3 3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z">
+            <path d="M8 9h7M8 12.5h7M8 16h4" />
           </NavIcon>
         ),
       },

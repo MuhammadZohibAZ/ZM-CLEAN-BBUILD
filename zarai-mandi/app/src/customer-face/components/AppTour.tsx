@@ -124,7 +124,7 @@ const STEPS: Partial<Record<TourScreen, Step[]>> = {
     {
       target: "navbar",
       title: t("Menu bar", "مینو بار"),
-      body: t("Home brings you back here. Entertainment has short videos and mandi news. Settings has your account, language and help.", "ہوم سے یہاں واپس آئیں۔ تفریح میں مختصر ویڈیوز اور منڈی کی خبریں ہیں۔ ترتیبات میں آپ کا اکاؤنٹ، زبان اور مدد ہے۔"),
+      body: t("Home brings you back here. Entertainment has short videos. Updates has every ghalla mandi update and next week's expected prices. Your account and language are under your profile picture on Home.", "ہوم سے یہاں واپس آئیں۔ تفریح میں مختصر ویڈیوز ہیں۔ اپڈیٹس میں غلہ منڈی کی تمام اپڈیٹس اور اگلے ہفتے کے متوقع ریٹ ہیں۔ اکاؤنٹ اور زبان ہوم پر آپ کی پروفائل تصویر میں ہیں۔"),
     },
     {
       target: '[data-tour="products-row"] [data-home-product]',
@@ -176,7 +176,7 @@ const STEPS: Partial<Record<TourScreen, Step[]>> = {
     {
       target: '[data-tour="rates-tabs"] [data-tab="trends"]',
       title: t("Trends", "رجحانات"),
-      body: t("How this rate moved over weeks and months. That's the tour — the rest is yours to explore. Settings → App Tour shows it again.", "یہ ریٹ ہفتوں اور مہینوں میں کیسے بدلا۔ رہنمائی مکمل — باقی خود دیکھیں۔ ترتیبات ← ایپ کا تعارف سے دوبارہ دیکھیں۔"),
+      body: t("How this rate moved over weeks and months. That's the tour — the rest is yours to explore. Account → App Tour shows it again.", "یہ ریٹ ہفتوں اور مہینوں میں کیسے بدلا۔ رہنمائی مکمل — باقی خود دیکھیں۔ اکاؤنٹ ← ایپ کا تعارف سے دوبارہ دیکھیں۔"),
     },
   ],
 };

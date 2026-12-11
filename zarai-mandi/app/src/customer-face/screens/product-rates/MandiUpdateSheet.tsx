@@ -377,7 +377,7 @@ export function MandiUpdateSheet({
 
         <span style={{ fontSize: 11.5, fontWeight: 500, color: C.faint, textAlign: "center", lineHeight: f.lh }}>
           {f.tx("Rate, arrival and moisture are from approved reports.", "ریٹ، آمد اور نمی منظور شدہ رپورٹس سے ہیں۔")}
-          {fc ? f.tx(" Next week's price is our team's estimate.", " اگلے ہفتے کا ریٹ ہماری ٹیم کا اندازہ ہے۔") : ""}
+          {fc ? f.tx(" Next week's expected price is our team's estimate.", " اگلے ہفتے کا متوقع ریٹ ہماری ٹیم کا اندازہ ہے۔") : ""}
           {updates.length > 1 ? f.tx(" Swipe for other mandis.", " دوسری منڈیوں کے لیے سوائپ کریں۔") : ""}
         </span>
       </div>

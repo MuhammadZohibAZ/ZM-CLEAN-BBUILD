@@ -6,17 +6,15 @@ import { headlineOf } from "./NextWeekSheet";
 import { C } from "./theme";
 import { Icon } from "./ui";
 
-// Version 1 entry to the ghalla mandi updates. Gold marks "there is an update"
-// everywhere in this version (this pop-up, its tab, highlighted mandis, the
-// banner in the mandi sheet), so it never reads as more rate data (green).
+// Version 1 entry to the ghalla mandi updates: a pop-up when the screen opens with an unread update, then a
+// small gold tab on the screen edge that scrolls down to the updates box below the table.
 
-const SHOW_MS = 9000;
+const SHOW_MS = 15000;
 
 /**
  * With an unread update, a pop-up slides down from the top when the screen opens;
- * a gold line runs out while it shows. Then it slides into a small gold tab on the
- * screen's edge, which opens the updates any time. Swipe the pop-up up to tuck it
- * away now; close it to also count the updates as read.
+ * a gold line runs out while it shows, then it slides into a small gold tab on the screen edge. Swipe it
+ * up to tuck it away now; close it to also count the updates as read.
  */
 export function NextWeekNotice({
   f,
@@ -27,6 +25,7 @@ export function NextWeekNotice({
   hidden,
   onOpen,
   onDismiss,
+  onTab,
 }: {
   f: Fmt;
   tm: (s: string) => string;
@@ -38,6 +37,8 @@ export function NextWeekNotice({
   hidden: boolean;
   onOpen: (mandiName?: string) => void;
   onDismiss: () => void;
+  /** The gold tab: scroll down to the updates box. */
+  onTab?: () => void;
 }) {
   // Starts once per visit, the first time there are updates (the list can empty
   // for a moment while the screen loads or the day changes).
@@ -65,7 +66,7 @@ export function NextWeekNotice({
   const h = headlineOf(lead, f, isLatest);
   const ahead = h.kind !== "today";
   const place = tm(stripMandi(lead.mandiName));
-  const dir = h.change === null || Math.abs(h.change) < 1 ? 0 : h.change > 0 ? 1 : -1;
+
   const more = Math.max(unread.length, 1) - 1;
   const price = h.about ? `~${f.rs(h.min)}` : `${f.rs(h.min)}–${f.num(h.max)}`;
 
@@ -135,17 +136,11 @@ export function NextWeekNotice({
             </span>
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: "#9A6B00", lineHeight: f.lh }}>
-                {ahead ? f.tx("Next week's price", "اگلے ہفتے کا ریٹ") : f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ")}
+                {ahead ? f.tx("Next week's expected price", "اگلے ہفتے کا متوقع ریٹ") : f.tx("Ghalla mandi update", "غلہ منڈی اپڈیٹ")}
               </span>
               <span style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}>
                 <span style={{ fontSize: 15, fontWeight: 750, lineHeight: f.lh, overflow: "hidden", textOverflow: "ellipsis" }}>{place}</span>
                 <bdi dir="ltr" style={{ fontSize: 14, fontWeight: 600, color: C.ink2, fontVariantNumeric: "tabular-nums" }}>{price}</bdi>
-                {dir !== 0 && (
-                  <bdi dir="ltr" style={{ fontSize: 13.5, color: dir > 0 ? C.up : C.down, fontWeight: 750, fontVariantNumeric: "tabular-nums" }}>
-                    {dir > 0 ? "▲" : "▼"}
-                    {f.num(Math.abs(h.change!))}
-                  </bdi>
-                )}
               </span>
               {more > 0 && <span style={{ fontSize: 12, fontWeight: 500, color: C.muted, lineHeight: f.lh }}>{f.tx(`and ${more} more ${more === 1 ? "mandi" : "mandis"}`, `اور ${f.digits(more)} مزید منڈیاں`)}</span>}
             </span>
@@ -162,7 +157,7 @@ export function NextWeekNotice({
           >
             <Icon name="close" size={16} width={2.4} color={C.muted} />
           </button>
-          {/* Runs out while the pop-up shows; then it tucks into the tab. */}
+          {/* Runs out while the pop-up shows; then it slides away. */}
           {card && (
             <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 3, background: C.favTint }}>
               <span className="zm-upd-timer" style={{ display: "block", height: "100%", background: C.fav, ["--zm-upd-timer" as string]: `${SHOW_MS}ms` }} />
@@ -171,10 +166,10 @@ export function NextWeekNotice({
         </div>
       </div>
 
-      {/* The tab on the screen's edge */}
+      {/* After the pop-up: a small gold tab on the screen edge; it scrolls down to the updates box. */}
       <button
         type="button"
-        onClick={() => onOpen()}
+        onClick={() => (onTab ? onTab() : onOpen())}
         aria-hidden={!tab}
         tabIndex={tab ? 0 : -1}
         aria-label={f.tx(`Ghalla mandi updates: ${updates.length} ${updates.length === 1 ? "mandi" : "mandis"}`, `غلہ منڈی اپڈیٹس: ${f.digits(updates.length)} منڈیاں`)}
@@ -202,9 +197,8 @@ export function NextWeekNotice({
           transition: "transform 380ms cubic-bezier(0.2, 0.9, 0.25, 1.05), opacity 200ms ease",
         }}
       >
-        <Icon name="trend" size={18} width={2.5} color={C.ink} flip={f.ur} />
+        <Icon name="news" size={18} width={2.3} color={C.ink} />
         <span style={{ fontSize: 12, fontWeight: 800, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{f.digits(updates.length)}</span>
-        {unread.length > 0 && <span aria-hidden="true" style={{ position: "absolute", top: 6, insetInlineStart: 6, width: 7, height: 7, borderRadius: 4, background: C.down, boxShadow: `0 0 0 2px ${C.fav}` }} />}
       </button>
     </>
   );

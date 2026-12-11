@@ -4,6 +4,7 @@ export const TRANS: Record<string, { en: string; ur: string }> = {
   "nav.compare": { en: "Compare", ur: "موازنہ" },
   "nav.news": { en: "Entertainment", ur: "تفریح" },
   "nav.settings": { en: "Settings", ur: "ترتیبات" },
+  "nav.updates": { en: "Updates", ur: "اپڈیٹس" },
 
 
   // Common
