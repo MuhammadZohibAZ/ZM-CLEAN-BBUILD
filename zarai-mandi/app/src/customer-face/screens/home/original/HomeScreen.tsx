@@ -373,17 +373,23 @@ export function HomeScreen({
   // ---------------------------------------------------------
   // SCROLL: the product circles fold up (as on the Updates page)
   // ---------------------------------------------------------
-  // Once the content under the Products row scrolls a little, the circles fold into a small cluster beside
-  // the "Products" title; back near the top they open again. Two thresholds, so it doesn't flicker, and a
-  // short page doesn't fold at all (it would bounce open and shut as the room it frees changes the scroll).
+  // As WhatsApp's status row: the fold follows the scroll, from open (top) to folded after one row's height
+  // of scrolling (HomeProductsSection plays the stages: side circles fade, then three glide into a cluster).
+  // A short page doesn't fold at all (it would bounce open and shut as the room it frees changes the scroll).
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [productsFolded, setProductsFolded] = useState(false);
+  const productsFold = useRef<((p: number) => void) | null>(null);
+  const foldNow = useRef(0);
   const onHomeScroll = (el: HTMLDivElement) => {
-    if (!productsFolded) {
-      // The fold frees the row's height: fold only if the page still scrolls after that.
-      const row = (document.querySelector("[data-tour='products-row']") as HTMLElement | null)?.offsetHeight ?? 160;
-      if (el.scrollTop > 40 && el.scrollHeight - el.clientHeight > row + 24) setProductsFolded(true);
-    } else if (el.scrollTop < 8) setProductsFolded(false);
+    // The row's full height (the row itself keeps it; only its frame closes).
+    const row = (document.querySelector("[data-tour='products-row']") as HTMLElement | null)?.offsetHeight ?? 160;
+    // How far the page scrolls. The height the row frees is added back below the content (--fold-pad), so this
+    // stays the same as it folds and a short page can still scroll far enough to fold all the way.
+    const room = el.scrollHeight - el.clientHeight;
+    const p = room < row + 24 ? 0 : Math.min(1, Math.max(0, el.scrollTop / row));
+    if (p === foldNow.current) return;
+    foldNow.current = p;
+    el.style.setProperty("--fold-pad", `${Math.round(p * row)}px`);
+    productsFold.current?.(p);
   };
 
   // ---------------------------------------------------------
@@ -478,7 +484,7 @@ export function HomeScreen({
             push={push}
             voiceGuideActive={voiceGuideActive}
             highlight={highlightProduct}
-            folded={productsFolded}
+            foldControl={productsFold}
             onUnfold={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           />
 
@@ -490,7 +496,7 @@ export function HomeScreen({
               overflowY: "auto",
               scrollbarWidth: "none",
               paddingTop: 8,
-              paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 96px)",
+              paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 96px + var(--fold-pad, 0px))",
             }}
           >
           {/* The admin's banner (admin panel → App settings → Banner) */}

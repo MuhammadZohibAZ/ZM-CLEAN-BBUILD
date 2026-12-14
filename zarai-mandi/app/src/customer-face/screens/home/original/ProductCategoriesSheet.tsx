@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { Icon, IconButton } from "../../product-rates/ui";
+
 import {
   getProductSelectionsForDivision,
   PRODUCT_DIVISIONS,
@@ -174,18 +176,10 @@ export function ProductCategoriesSheet({
           borderBottom: "1px solid rgba(213, 226, 221, 0.8)",
         }}
       >
-        <button
-          data-tour="viewall-back"
-          onClick={() => onClose()}
-          className="tap-target zm-beam-border w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0 text-[#183B34] transition active:scale-95"
-          style={{
-            background: "rgba(255, 255, 255, 0.7)",
-            border: "1.2px solid rgba(16, 185, 129, 0.4)",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
-          }}
-        >
-          {lang === "ur" ? "→" : "←"}
-        </button>
+        {/* The same back button as the by-product and rates screens */}
+        <IconButton tour="viewall-back" label={lang === "ur" ? "واپس" : "Back"} onClick={() => onClose()}>
+          <Icon name="back" size={20} width={2.4} flip={lang === "ur"} />
+        </IconButton>
         <h2
           className="text-[16px] font-black text-[#143B33]"
           style={{ fontFamily: lang === "ur" ? URDU_FONT : "inherit" }}
