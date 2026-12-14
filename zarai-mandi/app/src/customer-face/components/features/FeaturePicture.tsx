@@ -3,6 +3,8 @@
 // the app and needs no translation (the few words in it are numbers and crop names).
 import type { CSSProperties, ReactNode } from "react";
 
+import { getVerticalForProduct } from "../../shared/data/catalog";
+import { getproductIconSrc } from "../../shared/data/icons";
 import { getProductPngIcon } from "../../shared/data/productPngIcons";
 import type { PictureKind } from "./featureCatalog";
 
@@ -19,7 +21,8 @@ const bar = (w: number | string, h = 7, bg = LINE, extra: CSSProperties = {}): R
 );
 
 function Crop({ name, size, ring = true }: { name: string; size: number; ring?: boolean }) {
-  const src = getProductPngIcon(name);
+  // As Home's product row: the product picture, else the crop icon.
+  const src = getProductPngIcon(name) ?? getproductIconSrc(name, getVerticalForProduct(name));
   return (
     <span style={{ width: size, height: size, borderRadius: "50%", background: "#F4FAF7", border: ring ? `2.5px solid ${BRAND}` : "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 3px 10px rgba(8,127,99,0.18)", overflow: "hidden" }}>
       {src ? <img src={src} alt="" style={{ width: "76%", height: "76%", objectFit: "contain" }} /> : null}
@@ -296,7 +299,7 @@ export function FeaturePicture({ kind, height = 150, radius = 18 }: { kind: Pict
 export function FeatureThumb({ kind, size = 40 }: { kind: PictureKind; size?: number }) {
   return (
     <span aria-hidden style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", flexShrink: 0, display: "block", position: "relative" }}>
-      <span style={{ position: "absolute", left: "50%", top: "50%", width: 300, height: 170, transform: `translate(-50%, -50%) scale(${size / 120})` }}>
+      <span style={{ position: "absolute", left: "50%", top: "50%", width: 300, height: 170, transform: `translate(-50%, -50%) scale(${size / 150})` }}>
         <FeaturePicture kind={kind} height={170} radius={0} />
       </span>
     </span>
