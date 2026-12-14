@@ -1,0 +1,17 @@
+/* Feature pop-ups (FeatureIntro.tsx) and their pictures (FeaturePicture.tsx). */
+@keyframes zmFeatFade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes zmFeatPop { from { opacity: 0; transform: translateY(18px) scale(0.96) } to { opacity: 1; transform: none } }
+@keyframes zmFeatSlide { from { opacity: 0; transform: translateX(14px) } to { opacity: 1; transform: none } }
+@keyframes zmFeatRise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes zmBlink { 50% { opacity: 0 } }
+@keyframes zmWave { from { transform: scaleY(0.45) } to { transform: scaleY(1) } }
+@keyframes zmTap { 0%, 100% { transform: scale(0.8); opacity: 0.9 } 50% { transform: scale(1.15); opacity: 0.5 } }
+.zm-feat-fade { animation: zmFeatFade 200ms ease both }
+.zm-feat-pop { animation: zmFeatPop 320ms cubic-bezier(0.22, 1, 0.36, 1) both }
+.zm-feat-slide { animation: zmFeatSlide 260ms ease both }
+[dir="rtl"] .zm-feat-slide, .zm-feat-slide[dir="rtl"] { animation-name: zmFeatFade }
+.zm-feat-rise { animation: zmFeatRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both }
+@media (prefers-reduced-motion: reduce) {
+  .zm-feat-fade, .zm-feat-pop, .zm-feat-slide, .zm-feat-rise { animation: none }
+  [style*="zmBlink"], [style*="zmWave"], [style*="zmTap"] { animation: none !important }
+}

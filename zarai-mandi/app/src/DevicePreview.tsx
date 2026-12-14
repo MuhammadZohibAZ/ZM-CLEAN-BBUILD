@@ -227,7 +227,7 @@ function DevPill({ controls, onAction }: { controls: DevControls | null; onActio
 /** Testing: the current screen's alternative versions, on the desk below the testing pill. */
 function VariantPanel({ variants, onPick }: { variants: ScreenVariants | null; onPick: (id: string) => void }) {
   if (!variants) return null;
-  if (variants.placement === "side") return <SideVariantRail variants={variants} onPick={onPick} />;
+  if (variants.placement === "side" || variants.placement === "left") return <SideVariantRail variants={variants} onPick={onPick} />;
   return (
     <div
       className="fixed right-5 top-[68px] z-20 flex w-[236px] flex-col gap-1 rounded-2xl p-2"
@@ -269,7 +269,7 @@ function SideVariantRail({ variants, onPick }: { variants: ScreenVariants; onPic
     <div
       role="group"
       aria-label={`${variants.title}: versions`}
-      className="fixed right-5 top-[72px] z-20 flex w-[212px] flex-col gap-1.5 rounded-2xl p-2"
+      className={`fixed ${variants.placement === "left" ? "left-5 top-5" : "right-5 top-[72px]"} z-20 flex w-[212px] flex-col gap-1.5 rounded-2xl p-2`}
       style={{
         background: "rgba(255, 255, 255, 0.92)",
         backdropFilter: "blur(12px)",

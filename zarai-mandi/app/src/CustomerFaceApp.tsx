@@ -35,6 +35,7 @@ import { CompleteProfileModal } from "./customer-face/sheets/complete-profile/Co
 import { FeedModal } from "./customer-face/sheets/FeedModal";
 import { LocationScopeSheet } from "./customer-face/sheets/LocationScopeSheet";
 import { ScreenTips, resetScreenTips } from "./customer-face/components/AppTour";
+import { FeatureIntro, resetFeatureIntros } from "./customer-face/components/features/FeatureIntro";
 
 // Compare (with its live-data adapter) is split out of the main bundle.
 
@@ -200,7 +201,10 @@ function AppInner({
 
   // Screen tips: each screen's own short tour, the first time it is opened
   // (see components/AppTour.tsx). Settings → App Tour shows them all again.
-  const startTour = () => resetScreenTips();
+  const startTour = () => {
+    resetScreenTips();
+    resetFeatureIntros();
+  };
 
   // Home's photo hero and Reels' video run under the status bar in the
   // desktop phone mockup.
@@ -483,6 +487,10 @@ function AppInner({
         />
       )}
       <ScreenTips enabled={activeRole === "customer" && appConfig.features?.tutorial !== false} />
+      {/* What each screen can do: pop-up cards, a one-line banner or a features section (testing: top-left box) */}
+      {activeRole === "customer" && (
+        <FeatureIntro screen={current.id} hidden={completeProfileOpen || voicePhase !== "idle" || feedOpen || locSheet} />
+      )}
       {/* a rate the admin approves (or an announcement) drops down while the app is open */}
       {activeRole === "customer" && <UpdateDrop onOpen={(u) => { const s = screenFor(u); if (s) push(s); }} />}
       {completeProfileOpen && (

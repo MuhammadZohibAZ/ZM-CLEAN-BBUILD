@@ -74,8 +74,9 @@ export type ScreenVariants = {
   title: string;
   active: string;
   options: { id: string; label: string; /** Tooltip. */ hint?: string }[];
-  /** "side": a vertical rail beside the phone, centred on it (default: under the testing pill). */
-  placement?: "side";
+  /** "side": a numbered rail under the testing pill; "left": the same rail at the desk's top left corner,
+   * away from the other pickers (default: a plain list under the testing pill). */
+  placement?: "side" | "left";
   /** Several screens' pickers can show at once, one per key (default "main"). */
   key?: string;
 };
