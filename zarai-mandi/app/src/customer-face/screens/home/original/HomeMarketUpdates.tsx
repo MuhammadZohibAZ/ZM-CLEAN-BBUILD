@@ -9,7 +9,7 @@ import { speakText } from "../../../shared/voice";
 import { makeFmt } from "../../product-rates/format";
 import { NewsArticleSheet } from "../../product-rates/NewsBulletins";
 import "../../product-rates/productRates.css";
-import { SkeletonCard, UpdateCard, ratesOpener, useJoinedDay } from "../../updates/UpdatesScreen";
+import { SkeletonCard, UpdateCard, ratesOpener } from "../../updates/UpdatesScreen";
 import { feedKey, latestUpdates, marketFeedItems, useMarketUpdates } from "../../updates/updatesFeed";
 
 const INK = "#183B34";
@@ -19,9 +19,8 @@ export function HomeMarketUpdates({ favourites, push }: { favourites: RateItem[]
   const { lang, tc } = useLang();
   const f = makeFmt(lang);
   const ur = lang === "ur";
-  const floor = useJoinedDay();
   const items = useMemo(() => marketFeedItems(favourites), [favourites]);
-  const market = useMarketUpdates(items, floor);
+  const market = useMarketUpdates(items);
   const top = useMemo(() => latestUpdates(market.list, 3), [market.list]);
   const [open, setOpen] = useState<number | null>(null);
 

@@ -4,7 +4,8 @@
 // newest first, so a big by-product like Wheat doesn't need its whole year), Ops' outlooks (GET /outlooks), and
 // for each report day in the period the same updates the rates screen's Version 1 shows that day
 // (composeDayUpdates), written as articles (bulletinsFromUpdates). Ops' own bulletins (GET /bulletins) join them.
-// Results are kept for the session, so coming back, or a shorter period, is instant.
+// Results are kept for the session, so coming back, or a shorter period, is instant; Market Updates are also kept
+// on the phone between visits (useMarketUpdates).
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchByProducts, fetchRecords } from "../../../lib/api";
@@ -204,11 +205,6 @@ async function build(x: FeedItem, ops: Bulletin[], from: string): Promise<FeedRe
   return { item: x, updates, filters, latest, places: [...places.values()] };
 }
 
-/** Ops' bulletins on every by-product, newest first. */
-export function loadOpsBulletins(): Promise<Bulletin[]> {
-  return backendApi<Bulletin[]>("GET", "/bulletins?limit=50").then((x) => (Array.isArray(x) ? x : []), () => []);
-}
-
 /** Every list together, newest day first; within a day, in the order of the lists. Each item gets its own id. */
 export function mergeFeeds(lists: Bulletin[][]): Bulletin[] {
   const seen = new Set<string>();
@@ -274,18 +270,68 @@ export type MarketUpdates = {
   filtersOf: (b: Bulletin) => { item: FeedItem; filters: FeedFilters | null } | null;
 };
 
+// ─── Kept on the phone between visits ────────────────────────────────────────
+// Working the updates out reads a few thousand reports (50 to 80 requests), so opening the app or the link
+// showed nothing for a while, and nothing at all when one of those requests failed. Each by-product's updates
+// and Ops' bulletins are kept on the phone: the next visit shows them at once while fresh ones load.
+
+const STORE_KEY = "zm.marketUpdates.v1";
+const STORE_DAYS = 7; // the week the lists show: older updates are dropped from what is kept
+type Kept = { at: number; ops?: Bulletin[]; feeds: Record<string, { updates: Bulletin[]; filters: FeedFilters | null; latest: string }> };
+
+function readKept(): Kept {
+  try {
+    const k = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (k && typeof k === "object" && k.feeds) return k;
+  } catch {
+    /* blocked storage */
+  }
+  return { at: 0, feeds: {} };
+}
+function writeKept(change: (k: Kept) => void) {
+  const k = readKept();
+  change(k);
+  k.at = Date.now();
+  const cut = addDays(latestDatasetDate(), -STORE_DAYS);
+  for (const f of Object.values(k.feeds)) f.updates = f.updates.filter((b) => b.date >= cut);
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(k));
+  } catch {
+    /* full or private mode: nothing kept */
+  }
+}
+
+/** Try again after a failed load: 2 s, then 6 s, then 15 s (phone networks drop requests). */
+function withRetry<T>(load: () => Promise<T>, waits = [2000, 6000, 15000]): Promise<T> {
+  return load().catch((e) => {
+    if (!waits.length) throw e;
+    return new Promise<T>((ok, fail) => window.setTimeout(() => withRetry(load, waits.slice(1)).then(ok, fail), waits[0]));
+  });
+}
+
 /**
- * The last 7 days of market updates on every by-product of `items` (never from before `floor`, the day the
- * customer joined), Ops' bulletins among them. `seed`: what a rates screen showed, first for its by-product.
+ * The last 7 days of market updates on every by-product of `items`, Ops' bulletins among them. Market Updates
+ * are news: every customer sees the whole week, whatever day they joined (cutting it to the join day emptied
+ * the list for new accounts once their join day came in). `seed`: what a rates screen showed, first for its
+ * by-product.
  */
-export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?: { item: FeedItem; list: Bulletin[] }): MarketUpdates {
-  const period = presetPeriod("1w", floor);
+export function useMarketUpdates(items: FeedItem[], seed?: { item: FeedItem; list: Bulletin[] }): MarketUpdates {
+  const period = presetPeriod("1w", null);
+  // What the last visit kept, shown straight away.
+  const [kept] = useState(readKept);
   const [ops, setOps] = useState<Bulletin[] | null>(null);
   const [got, setGot] = useState<Record<string, FeedResult | "loading" | "error">>({});
   const sig = items.map(feedKey).join(",");
   useEffect(() => {
     let live = true;
-    loadOpsBulletins().then((x) => live && setOps(x));
+    withRetry(() => backendApi<Bulletin[]>("GET", "/bulletins?limit=50")).then(
+      (x) => {
+        const list = Array.isArray(x) ? x : [];
+        writeKept((k) => (k.ops = list));
+        if (live) setOps(list);
+      },
+      () => live && setOps((o) => o ?? []),
+    );
     return () => {
       live = false;
     };
@@ -296,9 +342,12 @@ export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?:
     let live = true;
     for (const x of items) {
       const k = `${feedKey(x)}|${period.start}`;
-      setGot((s) => (s[k] ? s : { ...s, [k]: "loading" }));
-      loadFeed(x, [], period.start).then(
-        (r) => live && setGot((s) => ({ ...s, [k]: r })),
+      setGot((s) => (s[k] && s[k] !== "error" ? s : { ...s, [k]: "loading" }));
+      withRetry(() => loadFeed(x, [], period.start)).then(
+        (r) => {
+          writeKept((kk) => (kk.feeds[feedKey(x)] = { updates: r.updates, filters: r.filters, latest: r.latest }));
+          if (live) setGot((s) => ({ ...s, [k]: r }));
+        },
         () => live && setGot((s) => ({ ...s, [k]: "error" })),
       );
     }
@@ -313,19 +362,22 @@ export function useMarketUpdates(items: FeedItem[], floor: string | null, seed?:
       const s = slot(x);
       return s && s !== "loading" && s !== "error" ? s : null;
     };
+    const fromKept = (x: FeedItem) => kept.feeds[feedKey(x)];
     const lists = items.map((x) => {
-      const mine = result(x)?.updates ?? [];
+      // Fresh when it has come, else what the last visit kept.
+      const mine = result(x)?.updates ?? fromKept(x)?.updates ?? [];
       return seed && feedKey(seed.item) === feedKey(x) ? [...seed.list, ...mine] : mine;
     });
-    const list = mergeFeeds([ops ?? [], ...lists]).filter((b) => b.date >= period.start && b.date <= period.end);
-    const loading = !ops || items.some((x) => !slot(x) || slot(x) === "loading");
+    const list = mergeFeeds([ops ?? kept.ops ?? [], ...lists]).filter((b) => b.date >= period.start && b.date <= period.end);
+    // Ops' bulletins don't hold the list back: the reports are what it is made of.
+    const loading = items.some((x) => !slot(x) || slot(x) === "loading");
     const failed = !loading && !list.length && items.some((x) => slot(x) === "error");
     const filtersOf = (b: Bulletin) => {
       const x = items.find((y) => feedKey(y) === feedKey(b));
-      return x ? { item: x, filters: result(x)?.filters ?? null } : null;
+      return x ? { item: x, filters: result(x)?.filters ?? fromKept(x)?.filters ?? null } : null;
     };
     return { list, loading, failed, filtersOf };
-  }, [got, ops, sig, seed, period.start, period.end]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [got, ops, kept, sig, seed, period.start, period.end]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** The `n` newest updates, one per by-product where it can (Home's box). */

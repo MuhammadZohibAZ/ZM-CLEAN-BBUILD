@@ -1,16 +1,14 @@
 // Updates page (bottom nav → Updates, or "View all" on a rates screen): Market Updates as a news page. Every
 // product's updates in one list, newest day first, each opening as the same article the rates screen shows,
-// with a link to that by-product's rates. No filters: it reads like a news site. A customer gets updates from
-// the day they joined. Data: updatesFeed.ts (useMarketUpdates).
-import { useEffect, useMemo, useState } from "react";
+// with a link to that by-product's rates. No filters: it reads like a news site. Every customer sees the last
+// 7 days, kept on the phone between visits. Data: updatesFeed.ts (useMarketUpdates).
+import { useMemo, useState } from "react";
 
-import { me } from "../../../lib/backend";
 import { useLang } from "../../shared/i18n/LangProvider";
 import type { RateItem, Screen } from "../../shared/types";
 import { speakText } from "../../shared/voice";
 import { makeFmt, type Fmt } from "../product-rates/format";
 import { readIn, type Bulletin } from "../product-rates/mandiNews";
-import { pkDay } from "../product-rates/mandiUpdates";
 import { NewsArticleSheet } from "../product-rates/NewsBulletins";
 import { C } from "../product-rates/theme";
 import { Icon, IconButton } from "../product-rates/ui";
@@ -21,25 +19,6 @@ import { feedKey, marketFeedItems, useMarketUpdates, type FeedItem } from "./upd
 const PER_DAY = 3;
 /** Days shown before "Show older updates". */
 const DAYS_PAGE = 7;
-
-/** The day the customer joined (Pakistan time), once known: their updates start there. */
-export function useJoinedDay(): string | null {
-  const [floor, setFloor] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    me().then(
-      (p) => {
-        const at = p && typeof p.created_at === "string" ? p.created_at : null;
-        if (live && at) setFloor(pkDay(at));
-      },
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return floor;
-}
 
 /** "See rates": the by-product's rates screen, on the rate type and attributes the update was worked out for. */
 export function ratesOpener(market: ReturnType<typeof useMarketUpdates>, push: (s: Screen) => void, close: () => void) {
@@ -77,10 +56,9 @@ export function UpdatesScreen({
 }) {
   const { lang, tc } = useLang();
   const f = makeFmt(lang);
-  const floor = useJoinedDay();
   const items = useMemo(() => marketFeedItems(favourites, focus), [favourites, focus]);
   const seeded = useMemo(() => (focus && seed?.length ? { item: focus, list: seed } : undefined), [focus, seed]);
-  const market = useMarketUpdates(items, floor, seeded);
+  const market = useMarketUpdates(items, seeded);
   const { list, loading, failed } = market;
   const [open, setOpen] = useState<number | null>(null);
   // Grouped by day (the list is newest day first): three per day until that day's "See more" is tapped.
