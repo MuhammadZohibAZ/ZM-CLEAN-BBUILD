@@ -1,3 +1,4 @@
+import { ZM_CONTACT } from "../../../account/AccountCenter";
 import { useRef } from "react";
 
 import farmHeroBg from "../../../../assets/farm_hero_bg.png";
@@ -213,20 +214,11 @@ export function HomeHero({
 
         {/* Top Right: Notification Bell + Profile */}
         <div className="flex items-center gap-2">
-          {/* Notification Button */}
-          <button
-            type="button"
+          {/* Call Zarai Mandi (in place of notifications): the helpline, as Account → Help */}
+          <a
+            href={`tel:${ZM_CONTACT.helplineTel}`}
             onClick={() => {
-              if (homeVoiceEnabled) {
-                speakText(lang === "ur" ? "نوٹیفکیشنز" : "Notifications");
-              }
-              if (onBell) return onBell();
-              onToast(
-                lang === "ur"
-                  ? "تمام منڈی الرٹس اور نوٹیفکیشنز فعال ہیں"
-                  : "Market alerts & notifications active",
-              );
-              setTimeout(() => onToast(null), 2500);
+              if (homeVoiceEnabled) speakText(lang === "ur" ? "زرعی منڈی کو کال کریں" : "Call Zarai Mandi");
             }}
             className="tap-target zm-beam-border zm-beam-border-white relative flex items-center justify-center rounded-full transition active:scale-95"
             style={{
@@ -238,46 +230,14 @@ export function HomeHero({
               WebkitBackdropFilter: "blur(12px)",
               boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
             }}
-            title={lang === "ur" ? "نوٹیفکیشنز" : "Notifications"}
-            data-tour="bell"
+            aria-label={lang === "ur" ? `زرعی منڈی کو کال کریں: ${ZM_CONTACT.helplineDisplay}` : `Call Zarai Mandi: ${ZM_CONTACT.helplineDisplay}`}
+            title={lang === "ur" ? "کال کریں" : "Call us"}
+            data-tour="call"
           >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
             </svg>
-            {(!onBell || unread > 0) && (
-              <span
-                aria-label={unread > 0 ? `${unread} new` : undefined}
-                style={{
-                  position: "absolute",
-                  top: unread > 0 ? -3 : 5,
-                  right: unread > 0 ? -3 : 6,
-                  minWidth: unread > 0 ? 17 : 7,
-                  height: unread > 0 ? 17 : 7,
-                  padding: unread > 0 ? "0 4px" : 0,
-                  borderRadius: 999,
-                  background: "#F97316",
-                  border: "1.5px solid #FFFFFF",
-                  color: "#fff",
-                  fontSize: 10,
-                  fontWeight: 800,
-                  lineHeight: "14px",
-                  textAlign: "center",
-                }}
-              >
-                {unread > 0 ? (unread > 9 ? "9+" : unread) : null}
-              </span>
-            )}
-          </button>
+          </a>
 
           {/* Profile Avatar Button with Double-Tap Switching */}
           <button

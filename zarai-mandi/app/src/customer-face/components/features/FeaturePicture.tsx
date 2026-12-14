@@ -253,6 +253,18 @@ function Scene({ kind }: { kind: PictureKind }) {
           ))}
         </div>
       );
+    case "call":
+      return (
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ width: 60, height: 60, borderRadius: 30, background: BRAND, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 10px rgba(8,127,99,0.12), 0 8px 20px rgba(8,127,99,0.35)", animation: "zmTap 1.6s ease-in-out infinite" }}>
+            <Svg w={28} color="#fff"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /></Svg>
+          </span>
+          <div style={{ ...card, padding: "8px 12px" }}>
+            <div style={{ fontSize: 10, fontWeight: 800, color: BRAND, letterSpacing: 0.6 }}>ZARAI MANDI</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>0800-ZARAI</div>
+          </div>
+        </div>
+      );
     case "trial":
       return (
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

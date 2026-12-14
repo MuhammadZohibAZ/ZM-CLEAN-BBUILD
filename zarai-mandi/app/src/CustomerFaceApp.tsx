@@ -16,6 +16,8 @@ import {
   PRODUCT_ID_TO_NAME,
   SUBSCRIBED_PRODUCTS,
   TODAY_ONLY_PRODUCTS,
+  getProductSelectionsForDivision,
+  getVerticalForProduct,
 } from "./customer-face/shared/data/catalog";
 import { ZARAI_REELS, type ZaraiReel } from "./customer-face/shared/data/reels";
 import { useLang } from "./customer-face/shared/i18n/LangProvider";
@@ -34,7 +36,7 @@ import { setFullBleed } from "./lib/device-bridge";
 import { CompleteProfileModal } from "./customer-face/sheets/complete-profile/CompleteProfileModal";
 import { FeedModal } from "./customer-face/sheets/FeedModal";
 import { LocationScopeSheet } from "./customer-face/sheets/LocationScopeSheet";
-import { ScreenTips, resetScreenTips } from "./customer-face/components/AppTour";
+import { ScreenTips, resetScreenTips, type TourScreen } from "./customer-face/components/AppTour";
 import { FeatureIntro, resetFeatureIntros } from "./customer-face/components/features/FeatureIntro";
 
 // Compare (with its live-data adapter) is split out of the main bundle.
@@ -201,6 +203,24 @@ function AppInner({
 
   // Screen tips: each screen's own short tour, the first time it is opened
   // (see components/AppTour.tsx). Settings → App Tour shows them all again.
+  // "Continue tour": back to the screen the tour is on (its product: the first one, Wheat).
+  const tourNavigate = (s: TourScreen) => {
+    const products = getProductSelectionsForDivision("Wheat");
+    const bp: Screen = { id: "byproduct-combined", products, active: 0 };
+    if (s === "home") {
+      setActiveNav("home");
+      setStack([{ id: "home" }]);
+    } else if (s === "product") {
+      setActiveNav("home");
+      setStack([{ id: "home" }, bp]);
+    } else if (s === "rates") {
+      setActiveNav("home");
+      setStack([{ id: "home" }, bp, { id: "product-rates", vertical: getVerticalForProduct("Wheat"), product: "Wheat", byproduct: "Wheat" }]);
+    } else if (s === "updates" || s === "news") {
+      setActiveNav(s);
+      setStack([{ id: s }]);
+    }
+  };
   const startTour = () => {
     resetScreenTips();
     resetFeatureIntros();
@@ -486,7 +506,7 @@ function AppInner({
           onClose={() => setLocSheet(false)}
         />
       )}
-      <ScreenTips enabled={activeRole === "customer" && appConfig.features?.tutorial !== false} />
+      <ScreenTips enabled={activeRole === "customer" && appConfig.features?.tutorial !== false} navigate={tourNavigate} />
       {/* What each screen can do: pop-up cards, a one-line banner or a features section (testing: top-left box) */}
       {activeRole === "customer" && (
         <FeatureIntro screen={current.id} hidden={completeProfileOpen || voicePhase !== "idle" || feedOpen || locSheet} />

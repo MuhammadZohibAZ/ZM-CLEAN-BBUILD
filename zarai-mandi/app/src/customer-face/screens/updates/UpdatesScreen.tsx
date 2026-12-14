@@ -122,6 +122,7 @@ export function UpdatesScreen({
 
       <div
         className="zm-hide-scrollbar"
+        data-tour="updates-list"
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "4px 16px", paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 110px)" }}
       >
         {shownDays.map((d) => {

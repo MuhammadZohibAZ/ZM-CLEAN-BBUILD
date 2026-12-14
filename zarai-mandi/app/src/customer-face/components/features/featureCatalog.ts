@@ -1,14 +1,13 @@
 // What each screen can do, in one line each, with a picture of it in use (FeaturePicture.tsx). Shown by
-// FeatureIntro.tsx as a pop-up, a one-line banner or a features section (meeting of 14 December 2026:
-// "pop-up messages, pictorial representations of use cases, a dedicated features section with relevant
-// images and a concise, one-line banner").
+// FeatureIntro.tsx as pop-up cards, the first time each screen opens (meeting of 14 December 2026: "pop-up
+// messages, pictorial representations of use cases").
 
 export type Bi = { en: string; ur: string };
 
 /** The kind of picture drawn for a feature (FeaturePicture.tsx). */
 export type PictureKind =
   | "search" | "products" | "star" | "news" | "voice" | "cards" | "filter" | "table" | "chart"
-  | "forecast" | "share" | "video" | "mini" | "pay" | "trial" | "place";
+  | "forecast" | "share" | "video" | "mini" | "pay" | "trial" | "place" | "call";
 
 export type Feature = { id: string; title: Bi; line: Bi; picture: PictureKind };
 
@@ -37,6 +36,12 @@ export const FEATURES: Record<FeatureScreen, Feature[]> = {
       title: { en: "Search any crop", ur: "کوئی بھی فصل تلاش کریں" },
       line: { en: "Type a crop or by-product and go straight to its rates.", ur: "فصل یا ضمنی مصنوع کا نام لکھیں اور سیدھا اس کے ریٹ پر جائیں۔" },
       picture: "search",
+    },
+    {
+      id: "call",
+      title: { en: "Call us", ur: "ہمیں کال کریں" },
+      line: { en: "A question, or no rate for your mandi? Tap the phone at the top to call us.", ur: "کوئی سوال ہو یا اپنی منڈی کا ریٹ نہ ملے؟ اوپر فون کا نشان دبا کر ہمیں کال کریں۔" },
+      picture: "call",
     },
     {
       id: "favourites",

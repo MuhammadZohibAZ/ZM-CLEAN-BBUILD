@@ -3,29 +3,30 @@ import { createPortal } from "react-dom";
 import { URDU_FONT, useLang } from "../shared/i18n/LangProvider";
 import { speakText, stopSpeaking } from "../shared/voice";
 
-// ─── APP TUTORIAL ─────────────────────────────────────────────────────────────
-// The first time Home opens, the app asks whether the user wants a quick tour.
-// Yes: a short guided walk through the main path only — Home (products,
-// favourites, the menu bar), a product's cards, and a by-product's rates —
-// a few steps per screen, then the user explores the rest alone. The last step
-// on Home and on the cards screen has the user tap through to the next screen.
-// No: nothing is shown. Settings → App Tour runs it again.
-// The test link takes ?tour=0 (no tutorial) or ?tour=1 (ask again, fresh).
+// ─── APP TOUR ─────────────────────────────────────────────────────────────────
+// The first time Home opens, the app asks whether the user wants a tour. Yes: one walk through the whole app,
+// start to end, with one step counter: Home (products, search, call, favourites, Market Updates, menu bar) →
+// a product's by-product cards → a by-product's rates (rate, filters, mandis, its market update, ☆) → Trends →
+// Market Updates → Entertainment → back Home, "You're all set". Moving on to the next screen is a "Try it"
+// step: the user taps the lit part; "Skip this" taps it for them. If the user leaves the path, a small
+// "Continue tour" pill brings them back to where the tour is (or ends it). No: nothing is shown.
+// Account → App Tour starts it again. The test link takes ?tour=0 (no tour) or ?tour=1 (ask again, fresh).
+// Feature pop-ups (features/FeatureIntro.tsx) wait while the tour is asking or running (tourBusy()).
 
-const STORE_KEY = "zm_tutorial_v2";
+const STORE_KEY = "zm_tutorial_v3";
 
-export type TourScreen = "home" | "profile" | "viewall" | "account" | "product" | "rates" | "trends" | "news";
-type Mode = "ask" | "on" | "off";
-type Store = { mode: Mode; seen: TourScreen[] };
+export type TourScreen = "home" | "profile" | "viewall" | "account" | "product" | "rates" | "trends" | "updates" | "news";
+type Mode = "ask" | "on" | "off" | "done";
+type Store = { mode: Mode; stage: number };
 
 function readStore(): Store {
   try {
     const s = JSON.parse(window.localStorage.getItem(STORE_KEY) || "null");
-    if (s && (s.mode === "on" || s.mode === "off" || s.mode === "ask")) return { mode: s.mode, seen: Array.isArray(s.seen) ? s.seen : [] };
+    if (s && ["ask", "on", "off", "done"].includes(s.mode)) return { mode: s.mode, stage: Number.isInteger(s.stage) ? s.stage : 0 };
   } catch {
     /* blocked storage: ask */
   }
-  return { mode: "ask", seen: [] };
+  return { mode: "ask", stage: 0 };
 }
 // Kept in memory too, so nothing repeats in a session where storage is blocked.
 let store: Store | null = null;
@@ -37,14 +38,19 @@ function saveStore(next: Partial<Store>) {
   } catch {
     /* private mode */
   }
+  tourListeners.forEach((l) => l());
 }
-function markSeen(screen: TourScreen) {
-  const s = getStore();
-  if (!s.seen.includes(screen)) saveStore({ seen: [...s.seen, screen] });
-}
-/** Account → App Tour: the tutorial is on again, every screen from the start. */
+const tourListeners = new Set<() => void>();
+/** Account → App Tour: the whole tour again, from Home. */
 export function resetScreenTips() {
-  saveStore({ mode: "on", seen: [] });
+  saveStore({ mode: "on", stage: 0 });
+}
+let tourOn = false; // the host is mounted and allowed to run (admin switch, ?tour=0)
+let ranThisSession = false;
+/** The tour is asking, running, or ran in this session: other pop-ups keep out of its way. */
+export function tourBusy() {
+  const m = getStore().mode;
+  return ranThisSession || (tourOn && (m === "ask" || m === "on"));
 }
 
 type Txt = { en: string; ur: string };
@@ -63,6 +69,8 @@ type Step = {
   backIfGone?: boolean;
   /** this step leaves the screen: the walkthrough ends here */
   leaves?: boolean;
+  /** run as the step starts (e.g. scroll Home back up so the product circles are open) */
+  prepare?: () => void;
 };
 
 const t = (en: string, ur: string): Txt => ({ en, ur });
@@ -100,6 +108,7 @@ const DETECT: [TourScreen, string][] = [
   ["rates", "rates-hero"],
   ["product", FIRST_CARD],
   ["news", "reels-tabs"],
+  ["updates", "updates-list"],
   ["home", "products"],
 ];
 function topScreen(): TourScreen | null {
@@ -107,79 +116,192 @@ function topScreen(): TourScreen | null {
   return null;
 }
 
-// ─── THE STEPS, SCREEN BY SCREEN ─────────────────────────────────────────────
+// ─── THE STAGES: ONE PER SCREEN, IN ORDER ──────────────────────────────────────
 
-const STEPS: Partial<Record<TourScreen, Step[]>> = {
-  home: [
-    {
-      target: "products-row",
-      title: t("Your products", "آپ کی مصنوعات"),
-      body: t("Each circle is a product. Tap one to see today's rates. Swipe sideways for more.", "ہر دائرہ ایک پروڈکٹ ہے۔ آج کے ریٹ دیکھنے کے لیے اس پر دبائیں۔ مزید کے لیے دائیں بائیں سوائپ کریں۔"),
-    },
-    {
-      target: "favorites",
-      title: t("Favourites", "پسندیدہ"),
-      body: t("Rates you save with the ☆ star show up here, so you see them first.", "جن ریٹس پر آپ ☆ ستارہ لگائیں وہ یہاں سب سے پہلے نظر آتے ہیں۔"),
-    },
-    {
-      target: "navbar",
-      title: t("Menu bar", "مینو بار"),
-      body: t("Home brings you back here. Entertainment has short videos. Updates has every market update and next week's expected prices. Your account and language are under your profile picture on Home.", "ہوم سے یہاں واپس آئیں۔ تفریح میں مختصر ویڈیوز ہیں۔ اپڈیٹس میں غلہ منڈی کی تمام اپڈیٹس اور اگلے ہفتے کے متوقع ریٹ ہیں۔ اکاؤنٹ اور زبان ہوم پر آپ کی پروفائل تصویر میں ہیں۔"),
-    },
-    {
-      target: '[data-tour="products-row"] [data-home-product]',
-      title: t("Open a product", "ایک پروڈکٹ کھولیں"),
-      body: t("We'll continue on the next screen.", "رہنمائی اگلی اسکرین پر جاری رہے گی۔"),
-      act: t("Tap this product", "اس پروڈکٹ پر ٹیپ کریں"),
-      until: () => !!visibleEl(FIRST_CARD) || !!visibleEl("bp-filters"),
-      leaves: true,
-    },
-  ],
+/** Home's content back at the top, so the product circles are open (they fold while it scrolls). */
+const homeTop = () => document.querySelector<HTMLElement>("[data-zm-home-scroll]")?.scrollTo({ top: 0 });
 
-  product: [
-    {
-      target: FIRST_CARD,
-      title: t("One card per by-product", "ہر ضمنی مصنوع کا ایک کارڈ"),
-      body: t("E.g. Wheat → Flour, Bran, Maida. Each card shows today's average low and high rate per 40 kg, and how many mandis reported it.", "جیسے گندم ← آٹا، چوکر، میدہ۔ ہر کارڈ پر آج کا اوسط کم اور زیادہ ریٹ فی 40 کلو، اور کتنی منڈیوں نے ریٹ دیا۔"),
-    },
-    {
-      target: "bp-filters",
-      title: t("Filters", "فلٹر"),
-      body: t("Pick a rate type (Mandi, Wholesale, Stock…) or quality, and every card changes to match.", "ریٹ کی قسم (منڈی، ہول سیل، اسٹاک…) یا معیار چنیں، اور ہر کارڈ اسی کے مطابق بدل جاتا ہے۔"),
-    },
-    {
-      target: FIRST_CARD,
-      title: t("Every mandi's rate", "ہر منڈی کا ریٹ"),
-      body: t("A card opens its rate in every mandi. We'll continue there.", "کارڈ کھولنے پر ہر منڈی کا ریٹ آتا ہے۔ رہنمائی وہیں جاری رہے گی۔"),
-      act: t("Tap the card", "کارڈ پر ٹیپ کریں"),
-      until: () => !!visibleEl("rates-hero"),
-      leaves: true,
-    },
-  ],
+type Stage = { screen: TourScreen; steps: Step[] };
 
-  rates: [
-    {
-      target: "rates-hero",
-      title: t("Today's rate", "آج کا ریٹ"),
-      body: t("The average rate per 40 kg, the change since the last report, and a 30-day line.", "فی 40 کلو اوسط ریٹ، پچھلی رپورٹ سے فرق، اور 30 دن کی لکیر۔"),
-    },
-    {
-      target: "rates-filters",
-      title: t("Filters", "فلٹر"),
-      body: t("Change the place (all Pakistan, a district or one mandi), the day, the rate type or quality. The rate and the list below follow.", "مقام (پورا پاکستان، ضلع یا ایک منڈی)، دن، ریٹ کی قسم یا معیار بدلیں۔ ریٹ اور نیچے کی فہرست اسی کے مطابق بدلتی ہے۔"),
-    },
-    {
-      target: '[data-tour="mandi-table"] tbody tr',
-      title: t("Every mandi", "ہر منڈی"),
-      body: t("Each row is one mandi's rate today. Tap a row for its history.", "ہر قطار ایک منڈی کا آج کا ریٹ ہے۔ اس کی تاریخ دیکھنے کے لیے دبائیں۔"),
-    },
-    {
-      target: '[data-tour="rates-tabs"] [data-tab="trends"]',
-      title: t("Trends", "رجحانات"),
-      body: t("How this rate moved over weeks and months. That's the tour — the rest is yours to explore. Account → App Tour shows it again.", "یہ ریٹ ہفتوں اور مہینوں میں کیسے بدلا۔ رہنمائی مکمل — باقی خود دیکھیں۔ اکاؤنٹ ← ایپ کا تعارف سے دوبارہ دیکھیں۔"),
-    },
-  ],
-};
+const STAGES: Stage[] = [
+  {
+    screen: "home",
+    steps: [
+      {
+        target: "products-row",
+        prepare: homeTop,
+        title: t("Your products", "آپ کی اجناس"),
+        body: t("Each circle is a crop you follow. Tap one to see today's rates in every mandi. Swipe sideways for more.", "ہر دائرہ ایک جنس ہے۔ ہر منڈی کا آج کا ریٹ دیکھنے کے لیے اس پر دبائیں۔ مزید کے لیے دائیں بائیں سوائپ کریں۔"),
+      },
+      {
+        target: "search",
+        title: t("Search", "تلاش"),
+        body: t("Type any crop or by-product to go straight to its rates.", "کسی بھی فصل یا ضمنی مصنوع کا نام لکھیں اور سیدھا اس کے ریٹ پر جائیں۔"),
+      },
+      {
+        target: "call",
+        title: t("Call us", "ہمیں کال کریں"),
+        body: t("A question, or no rate for your mandi? Tap here to call the Zarai Mandi team.", "کوئی سوال ہو یا آپ کی منڈی کا ریٹ نہ ملے؟ زرعی منڈی ٹیم کو کال کرنے کے لیے یہاں دبائیں۔"),
+      },
+      {
+        target: "favorites",
+        title: t("Favourites", "پسندیدہ"),
+        body: t("Rates you save with the ☆ star show up here, so you see them first.", "جن ریٹس پر آپ ☆ ستارہ لگائیں وہ یہاں سب سے پہلے نظر آتے ہیں۔"),
+      },
+      {
+        target: "market-updates",
+        title: t("Market Updates", "غلہ منڈی اپڈیٹس"),
+        body: t("The newest news from the mandis, with next week's expected price. Tap one to read it.", "منڈیوں کی تازہ خبریں، اگلے ہفتے کے متوقع ریٹ کے ساتھ۔ پڑھنے کے لیے کسی پر دبائیں۔"),
+      },
+      {
+        target: "navbar",
+        title: t("Menu bar", "مینو بار"),
+        body: t("Home brings you back here, Entertainment has short videos and Updates has every market update. We'll visit each.", "ہوم سے یہاں واپس آئیں، تفریح میں مختصر ویڈیوز ہیں اور اپڈیٹس میں تمام غلہ منڈی اپڈیٹس۔ ہم ہر ایک دیکھیں گے۔"),
+      },
+      {
+        target: '[data-tour="products-row"] [data-home-product]',
+        prepare: homeTop,
+        title: t("Open a product", "ایک جنس کھولیں"),
+        body: t("Let's see its rates. We'll carry on there.", "آئیں اس کے ریٹ دیکھیں۔ رہنمائی وہیں جاری رہے گی۔"),
+        act: t("Tap this product", "اس جنس پر دبائیں"),
+        until: () => !!visibleEl(FIRST_CARD) || !!visibleEl("bp-filters"),
+        leaves: true,
+      },
+    ],
+  },
+  {
+    screen: "product",
+    steps: [
+      {
+        target: FIRST_CARD,
+        title: t("One card per by-product", "ہر ضمنی مصنوع کا ایک کارڈ"),
+        body: t("E.g. Wheat → Flour, Bran, Maida. Each card shows today's average low and high rate per 40 kg, and how many mandis reported it.", "جیسے گندم ← آٹا، چوکر، میدہ۔ ہر کارڈ پر آج کا اوسط کم اور زیادہ ریٹ فی 40 کلو، اور کتنی منڈیوں نے ریٹ دیا۔"),
+      },
+      {
+        target: "bp-filters",
+        title: t("Filters", "فلٹر"),
+        body: t("Pick a rate type (Mandi, Wholesale, Stock…) or quality, and every card changes to match.", "ریٹ کی قسم (منڈی، ہول سیل، اسٹاک…) یا معیار چنیں، اور ہر کارڈ اسی کے مطابق بدل جاتا ہے۔"),
+      },
+      {
+        target: FIRST_CARD,
+        title: t("Every mandi's rate", "ہر منڈی کا ریٹ"),
+        body: t("A card opens its rate in every mandi. We'll carry on there.", "کارڈ کھولنے پر ہر منڈی کا ریٹ آتا ہے۔ رہنمائی وہیں جاری رہے گی۔"),
+        act: t("Tap the card", "کارڈ پر دبائیں"),
+        until: () => !!visibleEl("rates-hero"),
+        leaves: true,
+      },
+    ],
+  },
+  {
+    screen: "rates",
+    steps: [
+      {
+        target: "rates-hero",
+        title: t("Today's rate", "آج کا ریٹ"),
+        body: t("The average rate per 40 kg, the change since the last report, and a 30-day line.", "فی 40 کلو اوسط ریٹ، پچھلی رپورٹ سے فرق، اور 30 دن کی لکیر۔"),
+      },
+      {
+        target: "rates-filters",
+        title: t("Filters", "فلٹر"),
+        body: t("Change the place (all Pakistan, a district or one mandi), the day, the rate type or quality. The rate and the list below follow.", "مقام (پورا پاکستان، ضلع یا ایک منڈی)، دن، ریٹ کی قسم یا معیار بدلیں۔ ریٹ اور نیچے کی فہرست اسی کے مطابق بدلتی ہے۔"),
+      },
+      {
+        target: '[data-tour="mandi-table"] tbody tr',
+        title: t("Every mandi", "ہر منڈی"),
+        body: t("Each row is one mandi's rate. Tap a row for its history.", "ہر قطار ایک منڈی کا ریٹ ہے۔ اس کی تاریخ دیکھنے کے لیے دبائیں۔"),
+      },
+      {
+        target: "[data-zm-updates-box]",
+        title: t("This crop's market updates", "اس جنس کی غلہ منڈی اپڈیٹس"),
+        body: t("News from its mandis and next week's expected price, under the table.", "اس کی منڈیوں کی خبریں اور اگلے ہفتے کا متوقع ریٹ، جدول کے نیچے۔"),
+      },
+      {
+        target: "rates-star",
+        title: t("Save it", "محفوظ کریں"),
+        body: t("Tap ☆ to keep this rate on Home, under Favourites.", "یہ ریٹ ہوم پر پسندیدہ میں رکھنے کے لیے ☆ دبائیں۔"),
+      },
+      {
+        target: '[data-tour="rates-tabs"] [data-tab="trends"]',
+        title: t("Trends", "رجحانات"),
+        body: t("How this rate moved over weeks and months.", "یہ ریٹ ہفتوں اور مہینوں میں کیسے بدلا۔"),
+        act: t("Tap Trends", "رجحانات پر دبائیں"),
+        until: () => !!visibleEl("rates-trends"),
+        leaves: true,
+      },
+    ],
+  },
+  {
+    screen: "trends",
+    steps: [
+      {
+        target: "tr-chart",
+        title: t("The rate over time", "وقت کے ساتھ ریٹ"),
+        body: t("The line shows the rate day by day. Touch it to read any day.", "لکیر دن بہ دن ریٹ دکھاتی ہے۔ کسی بھی دن کا ریٹ دیکھنے کے لیے اسے چھوئیں۔"),
+      },
+      {
+        target: "tr-period",
+        title: t("Pick the period", "مدت چنیں"),
+        body: t("A week, a month, a year, or your own dates.", "ایک ہفتہ، ایک مہینہ، ایک سال، یا اپنی تاریخیں۔"),
+      },
+      {
+        target: "nav-updates",
+        title: t("Market Updates", "غلہ منڈی اپڈیٹس"),
+        body: t("Every product's news in one place.", "تمام اجناس کی خبریں ایک جگہ۔"),
+        act: t("Tap Updates", "اپڈیٹس پر دبائیں"),
+        until: () => topScreen() === "updates",
+        leaves: true,
+      },
+    ],
+  },
+  {
+    screen: "updates",
+    steps: [
+      {
+        target: '[data-tour="updates-list"] button',
+        title: t("Read an update", "اپڈیٹ پڑھیں"),
+        body: t("Each tells you a mandi's rate, arrivals and what's expected. Open one to listen, or share it on WhatsApp.", "ہر اپڈیٹ میں منڈی کا ریٹ، آمد اور متوقع ریٹ ہے۔ کھول کر سنیں، یا واٹس ایپ پر شیئر کریں۔"),
+      },
+      {
+        target: "nav-news",
+        title: t("Entertainment", "تفریح"),
+        body: t("Short videos on farming and the mandis.", "کاشتکاری اور منڈیوں پر مختصر ویڈیوز۔"),
+        act: t("Tap Entertainment", "تفریح پر دبائیں"),
+        until: () => topScreen() === "news",
+        leaves: true,
+      },
+    ],
+  },
+  {
+    screen: "news",
+    steps: [
+      {
+        target: "reels-tabs",
+        title: t("Pick a topic", "موضوع چنیں"),
+        body: t("Choose what to watch, then swipe up for the next video.", "دیکھنے کے لیے موضوع چنیں، پھر اگلی ویڈیو کے لیے اوپر سوائپ کریں۔"),
+      },
+      {
+        target: "nav-home",
+        title: t("Back to Home", "واپس ہوم"),
+        body: t("One last stop.", "آخری مرحلہ۔"),
+        act: t("Tap Home", "ہوم پر دبائیں"),
+        until: () => topScreen() === "home",
+        leaves: true,
+      },
+    ],
+  },
+  {
+    screen: "home",
+    steps: [
+      {
+        prepare: homeTop,
+        title: t("You're all set!", "آپ تیار ہیں!"),
+        body: t("That's the whole app. Call us any time from Home, and Account → App Tour shows this tour again.", "یہ تھی پوری ایپ۔ ہوم سے کبھی بھی ہمیں کال کریں، اور اکاؤنٹ ← ایپ کا تعارف سے یہ رہنمائی دوبارہ دیکھیں۔"),
+      },
+    ],
+  },
+];
+const TOTAL = STAGES.reduce((n, s) => n + s.steps.length, 0);
+const OFFSET = STAGES.map((_, i) => STAGES.slice(0, i).reduce((n, s) => n + s.steps.length, 0));
 
 const C = {
   deep: "#064D40",
@@ -191,20 +313,27 @@ const C = {
   glow: "#9BE7C0",
 };
 
-// ─── HOST: asks once, then runs each screen's walkthrough on its first visit ──
+// ─── HOST: asks once, then walks the stages in order ──────────────────────────
 
-export function ScreenTips({ enabled }: { enabled: boolean }) {
-  const [screen, setScreen] = useState<TourScreen | null>(null);
+/**
+ * Runs the tour. `navigate`: brings the user to a stage's screen when they have wandered off the path
+ * ("Continue tour"): the shell knows how to open Home, a product, its rates, Updates and Entertainment.
+ */
+export function ScreenTips({ enabled, navigate }: { enabled: boolean; navigate?: (screen: TourScreen) => void }) {
+  const [running, setRunning] = useState<number | null>(null); // stage on screen
   const [asking, setAsking] = useState(false);
+  const [lost, setLost] = useState(false); // on another screen than the tour's: "Continue tour"
   const busy = useRef(false);
-  busy.current = !!screen || asking;
+  busy.current = running !== null || asking;
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tour") === "1") saveStore({ mode: "ask", seen: [] });
+    if (new URLSearchParams(window.location.search).get("tour") === "1") saveStore({ mode: "ask", stage: 0 });
   }, []);
 
   useEffect(() => {
-    if (!enabled || new URLSearchParams(window.location.search).get("tour") === "0") return;
+    const off = new URLSearchParams(window.location.search).get("tour") === "0";
+    tourOn = enabled && !off;
+    if (!tourOn) return;
     let last: TourScreen | null = null;
     let since = 0;
     const id = window.setInterval(() => {
@@ -215,38 +344,97 @@ export function ScreenTips({ enabled }: { enabled: boolean }) {
         since = Date.now();
         return;
       }
-      // Let the screen settle (data loaded, animations done) before starting.
-      if (!s || Date.now() - since < 900) return;
-      const { mode, seen } = getStore();
-      if (mode === "ask" && s === "home") setAsking(true);
-      else if (mode === "on" && STEPS[s] && !seen.includes(s)) setScreen(s);
+      if (!s || Date.now() - since < 700) return;
+      const { mode, stage } = getStore();
+      if (mode === "ask") {
+        setLost(false);
+        if (s === "home") setAsking(true);
+        return;
+      }
+      if (mode !== "on") return setLost(false);
+      const want = STAGES[stage];
+      if (!want) return saveStore({ mode: "done" });
+      // Trends is a tab of the rates screen: on the rates screen, open it for the user.
+      if (want.screen === "trends" && s === "rates") {
+        document.querySelector<HTMLElement>('[data-tour="rates-tabs"] [data-tab="trends"]')?.click();
+        return;
+      }
+      if (s === want.screen) {
+        setLost(false);
+        ranThisSession = true;
+        setRunning(stage);
+      } else setLost(Date.now() - since > 1500);
     }, 250);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      tourOn = false;
+    };
   }, [enabled]);
 
   if (asking)
     return (
       <AskTutorial
         onAnswer={(yes) => {
-          saveStore({ mode: yes ? "on" : "off" });
+          saveStore({ mode: yes ? "on" : "off", stage: 0 });
+          if (yes) ranThisSession = true;
           setAsking(false);
-          if (yes) setScreen("home");
         }}
       />
     );
-  if (!screen) return null;
-  const close = (stopAll: boolean) => {
-    markSeen(screen);
-    if (stopAll) saveStore({ mode: "off" });
-    setScreen(null);
-  };
-  return (
-    <Walkthrough
-      key={screen}
-      screen={screen}
-      steps={STEPS[screen] ?? []}
-      onDone={close}
-    />
+  if (running !== null) {
+    const stage = STAGES[running];
+    return (
+      <Walkthrough
+        key={running}
+        screen={stage.screen}
+        steps={stage.steps}
+        offset={OFFSET[running]}
+        total={TOTAL}
+        onDone={(how) => {
+          if (how === "stop") saveStore({ mode: "off" });
+          else if (how === "next") saveStore(running + 1 >= STAGES.length ? { mode: "done", stage: 0 } : { stage: running + 1 });
+          setRunning(null);
+        }}
+      />
+    );
+  }
+  if (lost && navigate) {
+    const want = STAGES[getStore().stage];
+    return (
+      <ContinuePill
+        onContinue={() => {
+          setLost(false);
+          if (want) navigate(want.screen === "trends" ? "rates" : want.screen);
+        }}
+        onEnd={() => {
+          saveStore({ mode: "off" });
+          setLost(false);
+        }}
+      />
+    );
+  }
+  return null;
+}
+
+/** The user left the tour's path: bring them back, or end the tour. */
+function ContinuePill({ onContinue, onEnd }: { onContinue: () => void; onEnd: () => void }) {
+  const { isUr, font } = useTourLang();
+  return createPortal(
+    <div
+      className="zm-tour-pill"
+      dir={isUr ? "rtl" : "ltr"}
+      style={{ position: "fixed", left: "50%", top: "calc(env(safe-area-inset-top, 0px) + 12px)", transform: "translateX(-50%)", zIndex: 12900, display: "flex", alignItems: "center", gap: 6, padding: 5, paddingInlineStart: 14, borderRadius: 999, background: C.deep, boxShadow: "0 10px 26px rgba(6,77,64,0.35)", fontFamily: font, whiteSpace: "nowrap" }}
+    >
+      <style>{TOUR_CSS}</style>
+      <span style={{ color: "#CDEFE0", fontSize: isUr ? 13.5 : 12.5, fontWeight: 700 }}>{isUr ? "رہنمائی رکی ہوئی ہے" : "Tour paused"}</span>
+      <button onClick={onContinue} style={{ border: "none", cursor: "pointer", height: 34, padding: "0 14px", borderRadius: 999, background: C.bright, color: "#fff", fontWeight: 800, fontSize: isUr ? 14 : 13, fontFamily: font }}>
+        {isUr ? "جاری رکھیں" : "Continue tour"}
+      </button>
+      <button onClick={onEnd} aria-label={isUr ? "رہنمائی ختم کریں" : "End tour"} style={{ border: "none", cursor: "pointer", width: 34, height: 34, borderRadius: 999, background: "rgba(255,255,255,0.12)", display: "grid", placeItems: "center" }}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#CDEFE0" strokeWidth="2.8" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+    </div>,
+    document.body,
   );
 }
 
@@ -321,8 +509,8 @@ function AskTutorial({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
   const { isUr, L, font } = useTourLang();
   const title = t("Welcome to Zarai Mandi", "زرعی منڈی میں خوش آمدید");
   const body = t(
-    "Want a quick tour? In about a minute we'll show you the main things: your products, their rates, and the filters.",
-    "کیا آپ مختصر تعارف چاہتے ہیں؟ تقریباً ایک منٹ میں ہم اہم چیزیں دکھائیں گے: آپ کی مصنوعات، ان کے ریٹ، اور فلٹر۔",
+    "Want a tour? In about two minutes we'll walk you through the whole app: your products and their rates, Market Updates, videos, and how to reach us.",
+    "کیا آپ تعارف چاہتے ہیں؟ تقریباً دو منٹ میں ہم پوری ایپ دکھائیں گے: آپ کی اجناس اور ان کے ریٹ، غلہ منڈی اپڈیٹس، ویڈیوز، اور ہم سے رابطہ۔",
   );
   useEffect(() => () => stopSpeaking(), []);
   return (
@@ -377,7 +565,9 @@ const PAD = 6; // light around the part
 const EDGE = 4; // keep the ring inside the screen
 const NAV_H = 96; // bottom nav: scroll parts clear of it
 
-function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Step[]; onDone: (stopAll: boolean) => void }) {
+type DoneHow = "next" | "stop" | "away";
+
+function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScreen; steps: Step[]; offset: number; total: number; onDone: (how: DoneHow) => void }) {
   const { isUr, L, font, lang } = useTourLang();
   const [idx, setIdx] = useState(0);
   const dirRef = useRef<1 | -1>(1);
@@ -390,9 +580,9 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
   const step = steps[idx];
 
   const finish = useCallback(
-    (stopAll = false) => {
+    (how: DoneHow = "next") => {
       stopSpeaking();
-      onDone(stopAll);
+      onDone(how);
     },
     [onDone],
   );
@@ -415,6 +605,7 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
     setReady(false);
     setBox(null);
     const started = Date.now();
+    step.prepare?.();
     const startValue = step.watch?.();
     let found = false;
     let scrolled = false;
@@ -429,7 +620,7 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
         away ||= Date.now();
         if (Date.now() - away > 1200) {
           done = true;
-          finish();
+          finish("away");
           return;
         }
       } else away = 0;
@@ -452,8 +643,8 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
         if (found && step.backIfGone) {
           done = true;
           go(-1);
-        } else if (!found && Date.now() - started > 1400) {
-          // Not on this screen right now (e.g. no attributes for this product): skip it.
+        } else if (!found && Date.now() - started > 6000) {
+          // Not on this screen (e.g. no updates box for this crop), or still loading after 6 s: skip it.
           done = true;
           if (dirRef.current === -1 && idx === 0) go(1);
           else go(dirRef.current);
@@ -609,15 +800,15 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
             <div style={{ position: "relative", background: "#fff", borderRadius: 20, padding: "12px 14px 12px", boxShadow: "0 18px 50px rgba(0,0,0,0.38)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ fontSize: isUr ? 12.5 : 11.5, fontWeight: 700, color: C.primary, whiteSpace: "nowrap" }}>
-                  {isUr ? `${idx + 1} / ${steps.length}` : `Step ${idx + 1} of ${steps.length}`}
+                  {isUr ? `${offset + idx + 1} / ${total}` : `Step ${offset + idx + 1} of ${total}`}
                 </span>
                 <div style={{ flex: 1, height: 4, borderRadius: 2, background: C.mint, overflow: "hidden", direction: "ltr", transform: isUr ? "scaleX(-1)" : undefined }}>
-                  <div style={{ width: `${((idx + 1) / steps.length) * 100}%`, height: "100%", background: C.bright, transition: "width .3s" }} />
+                  <div style={{ width: `${((offset + idx + 1) / total) * 100}%`, height: "100%", background: C.bright, transition: "width .3s" }} />
                 </div>
                 <LangSwitch small />
                 <SpeakerButton say={spoken} label={isUr ? "سنیں" : "Listen"} />
                 <button
-                  onClick={() => finish(true)}
+                  onClick={() => finish("stop")}
                   aria-label={isUr ? "رہنمائی بند کریں" : "End tutorial"}
                   title={isUr ? "رہنمائی بند کریں" : "End tutorial"}
                   style={{ width: 30, height: 30, borderRadius: 999, background: "#F1F4F3", display: "grid", placeItems: "center", flexShrink: 0 }}
@@ -642,7 +833,7 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
               )}
 
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12 }}>
-                {idx > 0 && (
+                {idx > 0 && !isAct && (
                   <button
                     onClick={() => go(-1)}
                     style={{ height: 40, padding: "0 16px", borderRadius: 999, fontWeight: 700, fontSize: isUr ? 14.5 : 13.5, fontFamily: font, background: "#F1F4F3", color: C.ink }}
@@ -653,10 +844,16 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
                 <div style={{ flex: 1 }} />
                 {isAct ? (
                   <button
-                    onClick={() => (step.leaves ? finish() : go(1))}
+                    onClick={() => {
+                      // Skip: tap the lit part for the user, so the tour still goes on to the next screen.
+                      const el = step.target ? visibleEl(step.target) : null;
+                      if (el) el.click();
+                      else if (step.leaves) finish();
+                      else go(1);
+                    }}
                     style={{ height: 40, padding: "0 14px", borderRadius: 999, fontWeight: 700, fontSize: isUr ? 14 : 13, fontFamily: font, background: "transparent", color: C.primary }}
                   >
-                    {step.leaves ? (isUr ? "یہیں ختم کریں" : "Finish here") : isUr ? "یہ چھوڑیں" : "Skip this"}
+                    {isUr ? "میرے لیے کریں" : "Do it for me"}
                   </button>
                 ) : (
                   <button
@@ -678,6 +875,7 @@ function Walkthrough({ screen, steps, onDone }: { screen: TourScreen; steps: Ste
 const TOUR_CSS = `
 .zm-tour button { cursor: pointer; border: none; }
 .zm-tour-block, .zm-tour-card, .zm-tour-ask { pointer-events: auto; }
+.zm-tour-pill { animation: zmTourIn .3s cubic-bezier(.2,.9,.3,1.2) both; }
 .zm-tour-ring {
   position: absolute;
   border: 2.5px solid ${C.glow};

@@ -490,6 +490,7 @@ export function HomeScreen({
 
           <div
             ref={scrollRef}
+            data-zm-home-scroll
             onScroll={(e) => onHomeScroll(e.currentTarget)}
             className="flex-1 min-h-0 flex flex-col justify-start gap-2"
             style={{
