@@ -31,6 +31,7 @@ import { api as backendApi } from "../../../lib/backend";
 import { NextWeekSheet } from "./NextWeekSheet";
 import { NextWeekNotice } from "./NextWeekNotice";
 import { bulletinsFromUpdates, useMandiNews, withUpdateNews } from "./mandiNews";
+import { useTourActive } from "../../components/AppTour";
 import { NewsArticleSheet, NewsBelowTable } from "./NewsBulletins";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
@@ -100,6 +101,8 @@ export function ProductRatesScreen({
   initialStatDate,
 }: ProductRatesProps) {
   const { lang, t, tc, tm, tr, voiceEnabled } = useLang();
+  // The app tour is walking this screen: the next-week pop-up stays down (it would cover the Trends tab).
+  const tourActive = useTourActive();
   const f = makeFmt(lang, priceUnitFor(getDivisionForProduct(vertical, product)));
 
   const name = byproduct || product;
@@ -743,7 +746,7 @@ export function ProductRatesScreen({
           updates={mandiUpdates}
           unread={mandiUpdates.filter(isUnread)}
           isLatest={v1Latest}
-          hidden={!!detail || updateSheet !== null || !!locSheet || bpPicker}
+          hidden={!!detail || updateSheet !== null || !!locSheet || bpPicker || tourActive}
           onOpen={(mandi) => openUpdate(mandi)}
           onDismiss={() => markUpdatesSeen(name, mandiUpdates)}
           onTab={() => {

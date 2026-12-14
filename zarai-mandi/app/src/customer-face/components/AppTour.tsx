@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { URDU_FONT, useLang } from "../shared/i18n/LangProvider";
 import { speakText, stopSpeaking } from "../shared/voice";
@@ -47,6 +47,16 @@ export function resetScreenTips() {
 }
 let tourOn = false; // the host is mounted and allowed to run (admin switch, ?tour=0)
 let ranThisSession = false;
+/** The tour is under way (between screens too): a screen's own pop-ups stay down so they don't cover its steps. */
+export function useTourActive() {
+  return useSyncExternalStore(
+    (l) => {
+      tourListeners.add(l);
+      return () => tourListeners.delete(l);
+    },
+    () => tourOn && getStore().mode === "on",
+  );
+}
 /** The tour is asking, running, or ran in this session: other pop-ups keep out of its way. */
 export function tourBusy() {
   const m = getStore().mode;
@@ -333,6 +343,7 @@ export function ScreenTips({ enabled, navigate }: { enabled: boolean; navigate?:
   useEffect(() => {
     const off = new URLSearchParams(window.location.search).get("tour") === "0";
     tourOn = enabled && !off;
+    tourListeners.forEach((l) => l());
     if (!tourOn) return;
     let last: TourScreen | null = null;
     let since = 0;
@@ -368,6 +379,7 @@ export function ScreenTips({ enabled, navigate }: { enabled: boolean; navigate?:
     return () => {
       window.clearInterval(id);
       tourOn = false;
+      tourListeners.forEach((l) => l());
     };
   }, [enabled]);
 
