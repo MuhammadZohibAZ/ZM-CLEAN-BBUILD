@@ -88,7 +88,6 @@ deploy: push again, or choose Redeploy.
 | `VITE_BACKEND_URL` | `/api` |
 | `NODE_ENV` | `production` (hides test sign-in codes and the test wallet) |
 | `GOOGLE_CLIENT_ID`, `CORS_ORIGIN`, `REMINDER_HOUR` | Optional; see `backend/README.md` |
-| `VITE_SHOW_UPDATES_VARIANT_SWITCHER` | Optional; `false` hides the updates version rail |
 
 `VITE_...` values are baked into the website when it is built. Without `VITE_MARKET_API_URL` the app calls
 `http://localhost:8090`, which on a phone is the phone itself, so every card, trend and map would be empty.

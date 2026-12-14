@@ -202,23 +202,3 @@ export function NextWeekNotice({
     </>
   );
 }
-
-/** Version 1, in the mandi detail sheet: this mandi has a ghalla mandi update. */
-export function GoldUpdateBanner({ f, title, subtitle, change, onClick }: { f: Fmt; title: string; subtitle: string; change: number | null; onClick: () => void }) {
-  const dir = change === null || Math.abs(change) < 1 ? 0 : change > 0 ? 1 : -1;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="transition active:scale-[0.99]"
-      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 18, border: "none", background: C.favTint, boxShadow: `inset ${f.ur ? -4 : 4}px 0 0 ${C.fav}`, textAlign: "start", fontFamily: f.font, color: C.ink }}
-    >
-      <Icon name="trend" size={20} width={2.3} color="#9A6B00" flip={f.ur} />
-      <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
-        <span style={{ fontSize: 15, fontWeight: 700, lineHeight: f.lh }}>{title}</span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: dir > 0 ? C.up : dir < 0 ? C.down : C.ink2, lineHeight: f.lh }}>{subtitle}</span>
-      </span>
-      <Icon name="chevRight" size={16} width={2.5} color={C.ink2} flip={f.ur} />
-    </button>
-  );
-}

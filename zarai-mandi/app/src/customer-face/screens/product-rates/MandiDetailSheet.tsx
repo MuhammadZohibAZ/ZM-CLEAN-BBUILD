@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { MANDI_DATA } from "../../shared/data/mandiLocation";
-import { GoldUpdateBanner } from "./NextWeekNotice";
 import { getMandiWikiProfile } from "../../shared/data/mandiProfilesUrdu";
 import { attrLabel, attrValue } from "./Filters";
 import { arrow, bagSize, normLoc, shortRate, stripMandi, type Fmt } from "./format";
@@ -10,7 +9,6 @@ import { C } from "./theme";
 import { ExpandButton, FullscreenLayer, useBoxSize } from "./FullscreenLayer";
 import { IntradayChart, type IntradayPoint } from "./IntradayChart";
 import { cleanQuality, colLabel } from "./MandiSection";
-import { SheetUpdatesChip, UpdateBanner } from "./MandiUpdatesEntry";
 import { makeZoomThrottle, stepPreset } from "./zoomPresets";
 import { RangeSheet } from "./RangeSheet";
 import { TrendChart } from "./TrendChart";
@@ -52,19 +50,7 @@ export function MandiDetailSheet({
   onListen,
   onSetLocation,
   revealHeader = true,
-  onOpenUpdate,
-  updatePill,
-  hideUpdateBanner = false,
-  goldBanner,
 }: {
-  /** Version 1: a gold banner (next week's price at this mandi) instead of the green one. */
-  goldBanner?: { title: string; subtitle: string; change: number | null } | null;
-  /** Demo (updates versions): no "Today's mandi update" banner in this sheet. */
-  hideUpdateBanner?: boolean;
-  /** This mandi has a mandi update for the day: a banner at the top opens it. */
-  onOpenUpdate?: () => void;
-  /** Demo Version 4: a "1 update today" pill beside the mandi name opens it instead of the banner. */
-  updatePill?: { count: number; isLatest: boolean; dateText: string };
   f: Fmt;
   t: (s: string) => string;
   tm: (s: string) => string;
@@ -454,11 +440,6 @@ export function MandiDetailSheet({
     <BottomSheet
       onClose={onClose}
       title={f.tx(`${name} Mandi`, `${name} منڈی`)}
-      titleExtra={
-        updatePill && onOpenUpdate ? (
-          <SheetUpdatesChip f={f} count={updatePill.count} isLatest={updatePill.isLatest} dateText={updatePill.dateText} onToggle={onOpenUpdate} />
-        ) : undefined
-      }
       subtitle={subtitle}
       revealHeader={revealHeader}
       dir={f.dir}
@@ -496,15 +477,6 @@ export function MandiDetailSheet({
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {onOpenUpdate && goldBanner && <GoldUpdateBanner f={f} {...goldBanner} onClick={onOpenUpdate} />}
-        {onOpenUpdate && !goldBanner && !updatePill && !hideUpdateBanner && (
-          <UpdateBanner
-            f={f}
-            title={f.tx("Today's market update", "آج کی غلہ منڈی اپڈیٹ")}
-            subtitle={f.tx("Rate, arrivals, last week and outlook", "ریٹ، آمد، گزشتہ ہفتہ اور اندازہ")}
-            onClick={onOpenUpdate}
-          />
-        )}
         {/* Mandi Wikipedia / Location Details card */}
         {showInfo && (
           <div

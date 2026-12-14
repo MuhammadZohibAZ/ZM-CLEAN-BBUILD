@@ -47,6 +47,9 @@ export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T0
 /** A preset, counted back from the newest report day, never before the day the customer joined. */
 export function presetPeriod(kind: "1d" | "1w" | "1m" | "joined", floor: string | null): Period {
   const end = latestDatasetDate();
+  // Joined after the newest report: nothing would be left, so the period counts back from that report instead
+  // (the list showed for a moment, then emptied once the account's join day came in).
+  if (floor && floor > end) floor = null;
   const back = kind === "1d" ? 0 : kind === "1w" ? 6 : kind === "1m" ? 29 : Infinity;
   let start = back === Infinity ? floor ?? addDays(end, -29) : addDays(end, -back);
   if (floor && start < floor) start = floor;

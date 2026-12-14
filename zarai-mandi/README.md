@@ -33,18 +33,12 @@ price history (`price_records`, `by_products`, ...), and the Admin Panel's updat
 - **By-product cards** (`byproducts/`): one card per by-product of a product, with rate type and attribute filters
   and a date picker.
 - **Rates screen** (`product-rates/`): price overview, mandi table or cards, mandi detail sheet, Trends tab, and the
-  mandi updates (Version 1: a gold pop-up, highlighted rows and the next-week estimate sheet).
+  Market Updates: a pop-up when the screen opens with unread updates, then a gold side tab that scrolls to the
+  updates box below the table (each update opens as an article; "View all" opens the Updates page).
 - **Entertainment** (Zarai reels) and **Settings / Account** (language, voice, billing).
 
 Data comes from the market API (`src/lib/api.ts`, `VITE_MARKET_API_URL`) and the backend
 (`src/lib/backend.ts`, `VITE_BACKEND_URL`).
-
-### Updates versions (demo)
-
-On every by-product's rates screen, a rail beside the phone mockup switches where the mandi updates appear:
-1 Current design, 2 Floating updates, 3 Updates tab, 4 Mandi sheet updates, 5 News below the table,
-6 News slider. Open one directly with `?updatesVariant=N`. Set `VITE_SHOW_UPDATES_VARIANT_SWITCHER=false` to
-show only Version 1. Code: `app/src/customer-face/screens/product-rates/updatesVariant.ts`.
 
 ### Next-week estimates
 

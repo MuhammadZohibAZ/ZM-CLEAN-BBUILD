@@ -837,7 +837,8 @@ function MandiRow({
           {selected && (
             <span style={{ fontSize: 11.5, fontWeight: 700, padding: "2px 6px", borderRadius: 6, background: C.brand, color: "#fff", flexShrink: 0 }}>{f.tx("Selected", "منتخب")}</span>
           )}
-          {update && (updateLook === "dot" ? <UpdateDot f={f} /> : <UpdateTag f={f} />)}
+          {/* Version 1 ("dot") marks nothing on the rows: the updates box below lists them. */}
+          {update && updateLook !== "dot" && <UpdateTag f={f} />}
         </span>
         {sub ? (
           <span style={{ overflowWrap: "break-word", fontSize: 12.5, fontWeight: 500, color: C.muted, lineHeight: f.lh, whiteSpace: "normal", }}>

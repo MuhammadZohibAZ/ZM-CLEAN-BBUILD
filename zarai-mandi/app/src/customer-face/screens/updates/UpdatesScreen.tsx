@@ -17,7 +17,10 @@ import { Icon, IconButton } from "../product-rates/ui";
 import "../product-rates/productRates.css";
 import { feedKey, marketFeedItems, useMarketUpdates, type FeedItem } from "./updatesFeed";
 
-const PAGE_SIZE = 40;
+/** Updates shown per day before its "See more". */
+const PER_DAY = 3;
+/** Days shown before "Show older updates". */
+const DAYS_PAGE = 7;
 
 /** The day the customer joined (Pakistan time), once known: their updates start there. */
 export function useJoinedDay(): string | null {
@@ -80,8 +83,21 @@ export function UpdatesScreen({
   const market = useMarketUpdates(items, floor, seeded);
   const { list, loading, failed } = market;
   const [open, setOpen] = useState<number | null>(null);
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const shown = list.slice(0, limit);
+  // Grouped by day (the list is newest day first): three per day until that day's "See more" is tapped.
+  const days = useMemo(() => {
+    const out: { day: string; items: Bulletin[] }[] = [];
+    for (const b of list) {
+      const last = out[out.length - 1];
+      if (last && last.day === b.date) last.items.push(b);
+      else out.push({ day: b.date, items: [b] });
+    }
+    return out;
+  }, [list]);
+  const [openDays, setOpenDays] = useState<Set<string>>(() => new Set());
+  const [dayLimit, setDayLimit] = useState(DAYS_PAGE);
+  const shownDays = days.slice(0, dayLimit).map((d) => ({ ...d, visible: openDays.has(d.day) ? d.items : d.items.slice(0, PER_DAY) }));
+  // What the article sheet pages through: the updates on screen, in order.
+  const shown = shownDays.flatMap((d) => d.visible);
 
   return (
     <div
@@ -108,18 +124,49 @@ export function UpdatesScreen({
         className="zm-hide-scrollbar"
         style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "4px 16px", paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 110px)" }}
       >
-        {shown.map((b, i) => {
-          const newDay = i === 0 || shown[i - 1].date !== b.date;
+        {shownDays.map((d) => {
+          const rest = d.items.length - d.visible.length;
+          const expanded = openDays.has(d.day) && d.items.length > PER_DAY;
           return (
-            <div key={`${b.id}|${feedKey(b)}|${b.mandi}|${b.date}`}>
-              {newDay && <DayHeader f={f} day={b.date} />}
-              <UpdateCard f={f} b={b} name={tc(b.by_product)} onOpen={() => setOpen(i)} />
-            </div>
+            <section key={d.day} aria-label={f.dayYear(d.day)}>
+              <DayHeader f={f} day={d.day} />
+              {d.visible.map((b) => (
+                <UpdateCard key={`${b.id}|${feedKey(b)}|${b.mandi}|${b.date}`} f={f} b={b} name={tc(b.by_product)} onOpen={() => setOpen(shown.indexOf(b))} />
+              ))}
+              {(rest > 0 || expanded) && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={(e) => {
+                    if (!expanded) {
+                      setOpenDays((s) => new Set(s).add(d.day));
+                      return;
+                    }
+                    // See less: back to three, and bring the day's heading into view if it went off the top.
+                    const section = e.currentTarget.closest("section");
+                    setOpenDays((s) => {
+                      const next = new Set(s);
+                      next.delete(d.day);
+                      return next;
+                    });
+                    requestAnimationFrame(() => {
+                      if (section && section.getBoundingClientRect().top < 0) section.scrollIntoView({ behavior: "smooth", block: "start" });
+                    });
+                  }}
+                  style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 16px", marginBottom: 4, borderRadius: 14, background: C.brandTint, border: `1px solid ${C.brandBorder}`, fontSize: 13.5, fontWeight: 750, color: C.brandDeep, fontFamily: f.font, lineHeight: f.lh }}
+                >
+                  {expanded ? f.tx("See less", "کم دیکھیں") : f.tx(`See more (${rest})`, `مزید دیکھیں (${f.digits(rest)})`)}
+                  <span style={{ display: "inline-flex", transform: expanded ? "rotate(180deg)" : undefined }}>
+                    <Icon name="chevDown" size={13} width={2.6} color={C.brandDeep} />
+                  </span>
+                </button>
+              )}
+            </section>
           );
         })}
-        {list.length > shown.length && (
-          <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)} style={{ all: "unset", cursor: "pointer", display: "block", margin: "6px auto 0", padding: "10px 16px", fontSize: 13.5, fontWeight: 750, color: C.brand }}>
-            {f.tx(`Show more (${list.length - shown.length})`, `مزید دکھائیں (${f.digits(list.length - shown.length)})`)}
+        {days.length > shownDays.length && (
+          <button type="button" onClick={() => setDayLimit((n) => n + DAYS_PAGE)} style={{ all: "unset", cursor: "pointer", display: "block", margin: "10px auto 0", padding: "10px 16px", fontSize: 13.5, fontWeight: 750, color: C.brand }}>
+            {f.tx("Show older updates", "پرانی اپڈیٹس دکھائیں")}
           </button>
         )}
         {loading && [0, 1, 2].slice(0, list.length ? 1 : 3).map((n) => <SkeletonCard key={n} />)}

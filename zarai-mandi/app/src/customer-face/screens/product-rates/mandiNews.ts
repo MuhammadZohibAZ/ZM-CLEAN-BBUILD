@@ -1,13 +1,9 @@
 // Mandi news: Ops' bulletins on this by-product, one mandi each (Admin Panel → Mandi news, GET /bulletins),
 // the "Zarai Mandi New Maize Update, Chishtian" message as an article. The reader gets the text in the app's
 // language (the other one when Ops wrote only one).
-//
-// Testing: where the news sits on the rates screen, picked beside the phone in the desktop mockup
-// ("News bulletin": below the table, or a floating slider), or with ?news=below|slider.
 import { useCallback, useEffect, useState } from "react";
 
 import { api as backendApi } from "../../../lib/backend";
-import { onScreenVariantPick, publishScreenVariants } from "../../../lib/device-bridge";
 import { DATA_NAMES_URDU } from "../../shared/i18n/dataNamesUrdu";
 import { englishName, urduName } from "../../shared/i18n/LangProvider";
 import { AUTO_URDU_DICT } from "../../shared/i18n/urduDictionary";
@@ -161,51 +157,4 @@ export function bulletinsFromUpdates(updates: MandiUpdate[], byproduct: string):
 export function withUpdateNews(ops: Bulletin[], fromUpdates: Bulletin[]): Bulletin[] {
   const covered = new Set(ops.map((b) => normLoc(b.mandi)));
   return [...ops, ...fromUpdates.filter((b) => !covered.has(normLoc(b.mandi)))];
-}
-
-// ─── Testing: where the news sits ─────────────────────────────────────────────
-
-export type NewsPlacement = "below" | "slider";
-export const NEWS_PLACEMENTS: { id: NewsPlacement; label: string; hint: string }[] = [
-  { id: "below", label: "Below the table", hint: "A news box at the end of the screen, under the mandi table" },
-  { id: "slider", label: "Floating slider", hint: "A floating news slider over the screen; tap it to read" },
-];
-const KEY = "news";
-
-function fromUrl(): NewsPlacement | null {
-  try {
-    const v = new URLSearchParams(window.location.search).get("news");
-    return v === "below" || v === "slider" ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The placement to show; while the screen has news, the mockup lists both to pick from. */
-export function useNewsPlacement(hasNews: boolean): NewsPlacement {
-  const [placement, setPlacement] = useState<NewsPlacement>(() => fromUrl() ?? "below");
-  const pick = useCallback((id: string) => {
-    if (id === "below" || id === "slider") setPlacement(id);
-  }, []);
-
-  useEffect(() => {
-    if (!hasNews) return;
-    publishScreenVariants({
-      key: KEY,
-      title: "News bulletin",
-      active: placement,
-      options: NEWS_PLACEMENTS.map((o) => ({ id: o.id, label: o.label, hint: o.hint })),
-    });
-  }, [hasNews, placement]);
-
-  useEffect(() => {
-    if (!hasNews) return;
-    const off = onScreenVariantPick(pick, KEY);
-    return () => {
-      off();
-      publishScreenVariants(null, KEY);
-    };
-  }, [hasNews, pick]);
-
-  return placement;
 }

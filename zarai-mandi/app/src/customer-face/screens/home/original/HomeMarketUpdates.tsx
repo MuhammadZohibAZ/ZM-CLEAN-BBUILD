@@ -38,10 +38,22 @@ export function HomeMarketUpdates({ favourites, push }: { favourites: RateItem[]
         <button
           type="button"
           onClick={() => push({ id: "updates" })}
-          className="tap-target active:scale-95 transition"
-          style={{ all: "unset", cursor: "pointer", fontSize: 13, fontWeight: 750, color: BRAND, fontFamily: font, padding: "4px 2px" }}
+          className="tap-target zm-beam-border flex items-center justify-center rounded-full px-3 py-1 transition active:scale-95"
+          style={{
+            background: "rgba(255, 255, 255, 0.65)",
+            border: "1.2px solid rgba(16, 185, 129, 0.35)",
+            backdropFilter: "blur(8px)",
+            WebkitBackdropFilter: "blur(8px)",
+            color: "#087F63",
+            fontSize: "12px",
+            fontWeight: 700,
+            gap: "4px",
+            fontFamily: lang === "ur" ? URDU_FONT : "inherit",
+          }}
         >
-          {f.tx("See all ›", "سب دیکھیں ←")}
+          {/* Same as Products' "View All" (HomeProductsSection) */}
+          <span>{lang === "ur" ? "سب دیکھیں" : "View All"}</span>
+          <span style={{ fontSize: "12px", fontWeight: 800 }}>{lang === "ur" ? "←" : "›"}</span>
         </button>
       </div>
 
