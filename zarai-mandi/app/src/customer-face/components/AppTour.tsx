@@ -7,8 +7,8 @@ import { speakText, stopSpeaking } from "../shared/voice";
 // The first time Home opens, the app asks whether the user wants a tour. Yes: one walk through the whole app,
 // start to end, with one step counter: Home (products, search, call, favourites, Market Updates, menu bar) →
 // a product's by-product cards → a by-product's rates (rate, filters, mandis, its market update, ☆) → Trends →
-// Market Updates → Entertainment → back Home, "You're all set". Moving on to the next screen is a "Try it"
-// step: the user taps the lit part; "Skip this" taps it for them. If the user leaves the path, a small
+// Market Updates → Entertainment → back Home, "You're all set" (the video's small window closes). Moving on to the next screen is a "Try it"
+// step: the user taps the lit part; "Do it for me" taps it for them. If the user leaves the path, a small
 // "Continue tour" pill brings them back to where the tour is (or ends it). No: nothing is shown.
 // Account → App Tour starts it again. The test link takes ?tour=0 (no tour) or ?tour=1 (ask again, fresh).
 // Feature pop-ups (features/FeatureIntro.tsx) wait while the tour is asking or running (tourBusy()).
@@ -130,6 +130,31 @@ function topScreen(): TourScreen | null {
 
 /** Home's content back at the top, so the product circles are open (they fold while it scrolls). */
 const homeTop = () => document.querySelector<HTMLElement>("[data-zm-home-scroll]")?.scrollTo({ top: 0 });
+/** The video's small window (it opens when the user leaves Entertainment) closes at the end of the tour. */
+const closeMini = () => document.querySelector<HTMLElement>("[data-zm-mini-close]")?.click();
+
+/** The nearest part that scrolls (the screen's own list), else the page. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;
+  }
+  return null;
+}
+/**
+ * Bring a part into view: a short part to the middle of the room above the menu bar; a tall one (a chart, the
+ * updates box) with its top just under the screen's header, so its top half shows and the card sits over the rest.
+ */
+function bringIntoView(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  const room = window.innerHeight - NAV_H;
+  const want = r.height < room * 0.7 ? Math.max(8, (room - r.height) / 2) : Math.min(140, window.innerHeight * 0.18);
+  const dy = r.top - want;
+  if (Math.abs(dy) < 4) return;
+  const sc = scroller(el);
+  if (sc) sc.scrollBy({ top: dy, behavior: "smooth" });
+  else window.scrollBy({ top: dy, behavior: "smooth" });
+}
 
 type Stage = { screen: TourScreen; steps: Step[] };
 
@@ -267,14 +292,9 @@ const STAGES: Stage[] = [
     screen: "updates",
     steps: [
       {
-        target: '[data-tour="updates-list"] button',
-        title: t("Read an update", "اپڈیٹ پڑھیں"),
-        body: t("Each tells you a mandi's rate, arrivals and what's expected. Open one to listen, or share it on WhatsApp.", "ہر اپڈیٹ میں منڈی کا ریٹ، آمد اور متوقع ریٹ ہے۔ کھول کر سنیں، یا واٹس ایپ پر شیئر کریں۔"),
-      },
-      {
         target: "nav-news",
         title: t("Entertainment", "تفریح"),
-        body: t("Short videos on farming and the mandis.", "کاشتکاری اور منڈیوں پر مختصر ویڈیوز۔"),
+        body: t("Every product's market updates are here, newest first: tap one to read it. Next, short videos on farming and the mandis.", "یہاں تمام اجناس کی غلہ منڈی اپڈیٹس ہیں، تازہ ترین پہلے: پڑھنے کے لیے کسی پر دبائیں۔ اب کاشتکاری اور منڈیوں پر مختصر ویڈیوز۔"),
         act: t("Tap Entertainment", "تفریح پر دبائیں"),
         until: () => topScreen() === "news",
         leaves: true,
@@ -303,7 +323,11 @@ const STAGES: Stage[] = [
     screen: "home",
     steps: [
       {
-        prepare: homeTop,
+        prepare: () => {
+          closeMini();
+          window.setTimeout(closeMini, 700); // in case it opens just after Home does
+          homeTop();
+        },
         title: t("You're all set!", "آپ تیار ہیں!"),
         body: t("That's the whole app. Call us any time from Home, and Account → App Tour shows this tour again.", "یہ تھی پوری ایپ۔ ہوم سے کبھی بھی ہمیں کال کریں، اور اکاؤنٹ ← ایپ کا تعارف سے یہ رہنمائی دوبارہ دیکھیں۔"),
       },
@@ -683,8 +707,13 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
       if (!scrolled) {
         scrolled = true;
         const fixedNav = !!el.closest("nav") || step.target.startsWith("nav-");
-        if (!fixedNav && (r.top < 0 || r.bottom > window.innerHeight - NAV_H || covered(el, r)) && r.height < window.innerHeight * 0.6) {
-          el.scrollIntoView({ block: "center", behavior: "smooth" });
+        // Out of view, under the menu bar or a sticky header, or too tall to fit: scroll it into place. (Tall
+        // parts were left where they were, so on small phones the chart or the updates box sat off the screen.)
+        const room = window.innerHeight - NAV_H;
+        const outside = r.top < 0 || r.bottom > room || covered(el, r);
+        const tallOff = r.height >= room * 0.7 && (r.top < 0 || r.top > window.innerHeight * 0.3);
+        if (!fixedNav && (outside || tallOff)) {
+          bringIntoView(el);
           return; // measure once it has moved
         }
       }

@@ -1,140 +1,168 @@
-// Feature pop-ups (meeting of 14 December 2026): what each screen can do, with a picture of each use case and
-// one line of text (featureCatalog.ts, FeaturePicture.tsx). The first time a screen opens, a card shows its
-// features one by one (Next / Skip / Got it); once per screen. Every screen in the catalogue has them.
+// Feature pop-ups (meeting of 14 December 2026), shown the way a food app shows its latest deal: each time the
+// app opens, on Home only, a card pops up with a picture and one line about something the app can do
+// (featureCatalog.ts, FeaturePicture.tsx). Next goes through the rest; the ✕ closes it. A different feature leads
+// each time (the next one after the last seen), so users keep being reminded of everything, Trends first.
 //
 // The app tour goes first: no pop-up while it asks or runs, nor for the rest of a session it ran in
-// (tourBusy()); none over an open sheet either. Account → App Tour shows the pop-ups again too.
+// (tourBusy()); none over an open sheet either.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { tourBusy } from "../AppTour";
 import { useLang } from "../../shared/i18n/LangProvider";
 import { makeFmt, type Fmt } from "../../screens/product-rates/format";
-import { FEATURES, SCREEN_NAMES, isFeatureScreen, type Feature, type FeatureScreen } from "./featureCatalog";
+import { FEATURES } from "./featureCatalog";
 import { FeaturePicture } from "./FeaturePicture";
 import "./features.css";
 
-const SEEN_KEY = "zm.features.popups";
+const NEXT_KEY = "zm.features.next";
 
-function readSeen(): Record<string, true> {
+function readNext(): number {
   try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}");
+    const n = Number(localStorage.getItem(NEXT_KEY));
+    return Number.isInteger(n) && n >= 0 ? n % FEATURES.length : 0;
   } catch {
-    return {};
+    return 0;
   }
 }
-// Kept in memory too, so a blocked storage doesn't show them on every visit.
-const seenNow = new Set<string>();
-const isSeen = (s: FeatureScreen) => seenNow.has(s) || !!readSeen()[s];
-function markSeen(s: FeatureScreen) {
-  seenNow.add(s);
-  const all = readSeen();
-  all[s] = true;
+function saveNext(n: number) {
   try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(all));
+    localStorage.setItem(NEXT_KEY, String(n % FEATURES.length));
   } catch {
     /* private mode */
   }
 }
-/** Account → App Tour: every screen's pop-up again. */
+// Once per app open (a reload or a fresh start of the app), not every time Home comes back.
+let shownThisOpen = false;
+
+/** Account → App Tour: the pop-ups start again from the first feature. */
 export function resetFeatureIntros() {
-  seenNow.clear();
-  try {
-    localStorage.removeItem(SEEN_KEY);
-  } catch {
-    /* private mode */
-  }
+  shownThisOpen = false;
+  saveNext(0);
 }
 
 /** The tour, the "want a tour?" question or a sheet is on screen. */
 const somethingOpen = () => !!document.querySelector(".zm-tour, .zm-tour-ask, .zm-tour-pill, .zm-sheet-overlay, [data-zm-feature-modal]");
 
 /**
- * The pop-up for the screen on top (`screen`: its Screen id). `hidden`: something of the shell's own covers the
+ * The pop-up, on Home (`screen`: the Screen id on top). `hidden`: something of the shell's own covers the
  * screen (a sheet, the voice overlay), so it waits.
  */
 export function FeatureIntro({ screen, hidden = false }: { screen: string; hidden?: boolean }) {
   const { lang } = useLang();
   const f = makeFmt(lang);
-  if (!isFeatureScreen(screen)) return null;
-  return <PopupCards key={screen} f={f} screen={screen} list={FEATURES[screen]} hidden={hidden} />;
+  if (screen !== "home") return null;
+  return <HomePopup f={f} hidden={hidden} />;
 }
 
-function PopupCards({ f, screen, list, hidden }: { f: Fmt; screen: FeatureScreen; list: Feature[]; hidden: boolean }) {
-  const [open, setOpen] = useState(false);
+function HomePopup({ f, hidden }: { f: Fmt; hidden: boolean }) {
+  const [start, setStart] = useState<number | null>(null);
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
-  // Once the screen has settled (data in, animations done) and nothing else is up: the first time only.
+  // Once Home has settled (data in, animations done) and nothing else is up.
   useEffect(() => {
-    if (isSeen(screen)) return;
+    if (shownThisOpen) return;
     const t0 = Date.now();
     const id = window.setInterval(() => {
-      if (Date.now() - t0 < 1200 || hiddenRef.current || tourBusy() || somethingOpen()) return;
+      if (shownThisOpen) return window.clearInterval(id);
+      if (Date.now() - t0 < 1200 || document.hidden || hiddenRef.current || tourBusy() || somethingOpen()) return;
       window.clearInterval(id);
-      setOpen(true);
+      shownThisOpen = true;
+      setStart(readNext());
     }, 300);
     return () => window.clearInterval(id);
-  }, [screen]);
-  if (!open) return null;
+  }, []);
+  if (start === null) return null;
   return (
     <FeatureModal
       f={f}
-      screen={screen}
-      list={list}
-      start={0}
-      onClose={() => {
-        markSeen(screen);
-        setOpen(false);
+      start={start}
+      onClose={(at) => {
+        saveNext(at + 1);
+        setStart(null);
       }}
     />
   );
 }
 
-/** The card: picture, title and one line per feature, with dots and Next / Got it. */
-function FeatureModal({ f, screen, list, start, onClose }: { f: Fmt; screen: FeatureScreen; list: Feature[]; start: number; onClose: () => void }) {
-  const [i, setI] = useState(start);
-  const x = list[i];
-  const last = i === list.length - 1;
+/** The card: picture, where it is, title and one line; Next goes on, ✕ closes. `at`: the feature last seen. */
+function FeatureModal({ f, start, onClose }: { f: Fmt; start: number; onClose: (at: number) => void }) {
+  const n = FEATURES.length;
+  const [k, setK] = useState(0); // how many on from `start`
+  const at = (start + k) % n;
+  const x = FEATURES[at];
+  const last = k === n - 1;
+  const close = () => onClose(at);
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  // Swipe sideways to move between features.
+  const touchX = useRef<number | null>(null);
+  const go = (d: 1 | -1) => setK((v) => Math.min(n - 1, Math.max(0, v + d)));
+
   return createPortal(
-    <div data-zm-feature-modal className="zm-feat-fade" onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 12500, background: "rgba(3,30,24,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 22 }}>
+    <div data-zm-feature-modal className="zm-feat-fade" onClick={close} style={{ position: "fixed", inset: 0, zIndex: 12500, background: "rgba(3,30,24,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 22 }}>
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={f.tx(`What you can do: ${SCREEN_NAMES[screen].en}`, `آپ کیا کر سکتے ہیں: ${SCREEN_NAMES[screen].ur}`)}
+        aria-label={f.tx("Did you know?", "کیا آپ جانتے ہیں؟")}
         dir={f.dir}
         className="zm-feat-pop"
         onClick={(e) => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 360, background: "#fff", borderRadius: 26, padding: 14, boxShadow: "0 24px 60px rgba(0,0,0,0.35)", fontFamily: f.font }}
+        onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchX.current;
+          touchX.current = null;
+          if (Math.abs(dx) < 40) return;
+          const forward = f.dir === "rtl" ? dx > 0 : dx < 0;
+          go(forward ? 1 : -1);
+        }}
+        style={{ position: "relative", width: "100%", maxWidth: 360, background: "#fff", borderRadius: 26, padding: 14, boxShadow: "0 24px 60px rgba(0,0,0,0.35)", fontFamily: f.font }}
       >
+        <button
+          type="button"
+          onClick={close}
+          aria-label={f.tx("Close", "بند کریں")}
+          title={f.tx("Close", "بند کریں")}
+          style={{ all: "unset", cursor: "pointer", position: "absolute", top: 22, insetInlineEnd: 22, zIndex: 2, width: 32, height: 32, borderRadius: 16, background: "rgba(255,255,255,0.92)", boxShadow: "0 2px 8px rgba(0,0,0,0.15)", display: "flex", alignItems: "center", justifyContent: "center" }}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#183B34" strokeWidth="2.8" strokeLinecap="round" aria-hidden>
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
         <div key={x.id} className="zm-feat-slide">
           <FeaturePicture kind={x.picture} height={168} />
           <div style={{ padding: "14px 6px 4px" }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: f.ur ? 0 : 0.6, textTransform: f.ur ? "none" : "uppercase", color: "#087F63", lineHeight: f.lh }}>
-              {f.tx(`New on ${SCREEN_NAMES[screen].en}`, `${SCREEN_NAMES[screen].ur} پر نیا`)}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: f.ur ? 0 : 0.5, textTransform: f.ur ? "none" : "uppercase", color: "#fff", background: "#F2A93B", borderRadius: 999, padding: "2px 9px", lineHeight: f.lh }}>
+                {f.tx("Did you know?", "کیا آپ جانتے ہیں؟")}
+              </span>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: "#087F63", lineHeight: f.lh }}>{f.tx(x.where.en, x.where.ur)}</span>
             </div>
-            <div style={{ fontFamily: f.display, fontSize: 20, fontWeight: 800, color: "#183B34", marginTop: 2, lineHeight: f.ur ? 1.7 : 1.25 }}>{f.tx(x.title.en, x.title.ur)}</div>
+            <div style={{ fontFamily: f.display, fontSize: 20, fontWeight: 800, color: "#183B34", marginTop: 4, lineHeight: f.ur ? 1.7 : 1.25 }}>{f.tx(x.title.en, x.title.ur)}</div>
             <div style={{ fontSize: 14.5, color: "#46635A", marginTop: 4, lineHeight: f.ur ? 1.9 : 1.45 }}>{f.tx(x.line.en, x.line.ur)}</div>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 6px 2px" }}>
-          <div style={{ display: "flex", gap: 5, flex: 1 }} aria-label={f.tx(`${i + 1} of ${list.length}`, `${f.digits(list.length)} میں سے ${f.digits(i + 1)}`)}>
-            {list.map((y, k) => (
-              <button key={y.id} type="button" onClick={() => setI(k)} aria-label={f.tx(y.title.en, y.title.ur)} style={{ all: "unset", cursor: "pointer", width: k === i ? 18 : 7, height: 7, borderRadius: 4, background: k === i ? "#087F63" : "#CFE3DA", transition: "width .25s" }} />
-            ))}
+          <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: "#5E7A70", whiteSpace: "nowrap" }}>{f.tx(`${k + 1} of ${n}`, `${f.digits(n)} میں سے ${f.digits(k + 1)}`)}</span>
+            <span style={{ flex: 1, maxWidth: 90, height: 4, borderRadius: 2, background: "#E3F3EC", overflow: "hidden", direction: "ltr", transform: f.ur ? "scaleX(-1)" : undefined }}>
+              <span style={{ display: "block", height: "100%", width: `${((k + 1) / n) * 100}%`, background: "#087F63", transition: "width .25s" }} />
+            </span>
           </div>
-          {!last && (
-            <button type="button" onClick={onClose} style={{ all: "unset", cursor: "pointer", padding: "10px 10px", fontSize: 14, fontWeight: 700, color: "#5E7A70" }}>
-              {f.tx("Skip", "چھوڑیں")}
+          {k > 0 && (
+            <button type="button" onClick={() => go(-1)} style={{ all: "unset", cursor: "pointer", padding: "10px 8px", fontSize: 14, fontWeight: 700, color: "#5E7A70" }}>
+              {f.tx("Back", "پیچھے")}
             </button>
           )}
           <button
             type="button"
-            onClick={() => (last ? onClose() : setI(i + 1))}
+            onClick={() => (last ? close() : go(1))}
             style={{ all: "unset", cursor: "pointer", padding: "11px 20px", borderRadius: 14, background: "#087F63", color: "#fff", fontSize: 14.5, fontWeight: 800, whiteSpace: "nowrap" }}
           >
             {last ? f.tx("Got it", "ٹھیک ہے") : f.tx("Next", "اگلا")}

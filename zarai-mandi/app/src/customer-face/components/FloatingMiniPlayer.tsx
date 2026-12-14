@@ -53,6 +53,7 @@ export function FloatingMiniPlayer({
           onClose();
         }}
         className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 backdrop-blur-md text-white flex items-center justify-center border border-white/25 text-[11px] font-black hover:bg-black/90 active:scale-95 transition shadow tap-target"
+        data-zm-mini-close
         title={lang === "ur" ? "بند کریں" : "Close mini player"}
       >
         ✕

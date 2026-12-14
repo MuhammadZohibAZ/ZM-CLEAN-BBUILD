@@ -201,22 +201,94 @@ function Scene({ kind }: { kind: PictureKind }) {
           <div style={{ marginTop: 6, fontSize: 10.5, fontWeight: 800, color: BRAND, background: MINT, borderRadius: 8, padding: "3px 7px", display: "inline-block" }}>▲ Rs 250 higher</div>
         </div>
       );
-    case "share":
+    case "listen":
       return (
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ ...card, width: 120, padding: "8px 10px" }}>
-            <div style={{ fontSize: 8.5, fontWeight: 800, color: BRAND, letterSpacing: 0.6 }}>MAIZE · CHISHTIAN</div>
-            {bar("90%", 6, LINE, { marginTop: 5 })}
-            {bar("70%", 6, LINE, { marginTop: 4 })}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span style={{ width: 36, height: 36, borderRadius: 18, background: "#25D366", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(37,211,102,0.35)" }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z" fill="#fff" /><path d="M9 8.5c.3 2.6 2.4 5 5.3 6l1.3-1.3-1.8-1-1 .8c-1-.5-1.9-1.4-2.3-2.4l.8-1-1-1.8z" fill="#25D366" /></svg>
-            </span>
-            <span style={{ width: 36, height: 36, borderRadius: 18, background: BRAND, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Svg w={18} color="#fff"><path d="M11 5L6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 010 7" /></Svg>
+        <div style={{ ...card, width: "80%", padding: "9px 11px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 8.5, fontWeight: 800, color: BRAND, letterSpacing: 0.6 }}>MAIZE · CHISHTIAN</div>
+              <div style={{ fontSize: 11.5, fontWeight: 800, color: INK, marginTop: 2 }}>Maize at Rs 2,450–2,600</div>
+            </div>
+            <span style={{ width: 34, height: 34, borderRadius: 17, background: BRAND, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 6px rgba(8,127,99,0.14)", flexShrink: 0 }}>
+              <Svg w={17} color="#fff"><path d="M11 5L6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 010 7" /></Svg>
             </span>
           </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 3, marginTop: 7 }}>
+            {[6, 12, 8, 16, 10, 14, 7, 11, 5, 9, 13, 6].map((h, i) => (
+              <span key={i} style={{ width: 3, height: h, borderRadius: 2, background: "#5FB898", animation: `zmWave 1s ease-in-out ${i * 0.07}s infinite alternate` }} />
+            ))}
+            <span style={{ marginInlineStart: "auto", fontSize: 10.5, fontWeight: 800, color: "#fff", background: BRAND, borderRadius: 999, padding: "3px 9px" }}>See rates ›</span>
+          </div>
+        </div>
+      );
+    case "period":
+      return (
+        <div style={{ ...card, width: "84%", padding: "9px 10px" }}>
+          <div style={{ display: "flex", gap: 4, justifyContent: "space-between" }}>
+            {["1D", "1W", "1M", "6M", "1Y"].map((x) => (
+              <span key={x} style={{ fontSize: 11, fontWeight: 800, padding: "4px 8px", borderRadius: 999, background: x === "1M" ? INK : "transparent", color: x === "1M" ? "#fff" : "#5E7A70" }}>{x}</span>
+            ))}
+            <span style={{ width: 24, height: 24, borderRadius: 8, background: MINT, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Svg w={13}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></Svg>
+            </span>
+          </div>
+          <svg viewBox="0 0 200 40" width="100%" height="40" aria-hidden style={{ marginTop: 6 }}>
+            <path d="M0 30 L25 26 L50 31 L75 22 L100 25 L125 15 L150 19 L175 10 L200 12" stroke={BRAND} strokeWidth="2.5" fill="none" strokeLinejoin="round" />
+          </svg>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, fontWeight: 700, color: "#5E7A70" }}>
+            <span>14 Nov</span>
+            <span>14 Dec</span>
+          </div>
+        </div>
+      );
+    case "arrivals":
+      return (
+        <div style={{ ...card, width: "82%", padding: "8px 10px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <span style={{ fontSize: 10.5, fontWeight: 800, color: "#5E7A70" }}>Arrivals</span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: INK }}>23,480 bags</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 5, height: 54, marginTop: 6 }}>
+            {[22, 30, 18, 36, 28, 44, 34, 40, 26, 50].map((h, i) => (
+              <span key={i} style={{ flex: 1, height: h, borderRadius: "3px 3px 0 0", background: i === 9 ? BRAND : "#BFE0D2" }} />
+            ))}
+          </div>
+        </div>
+      );
+    case "candles":
+      return (
+        <div style={{ ...card, width: "82%", padding: "8px 10px" }}>
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", height: 74 }}>
+            {[[18, 34, 22, 30, 1], [26, 44, 28, 40, 1], [30, 46, 34, 38, 0], [22, 40, 26, 36, 0], [28, 52, 32, 48, 1], [36, 60, 40, 56, 1], [40, 62, 44, 50, 0], [38, 66, 42, 62, 1]].map(([lo, hi, o, c, up], i) => {
+              const color = up ? "#2FAE68" : "#E5484D";
+              const top = Math.max(o, c);
+              const bot = Math.min(o, c);
+              return (
+                <span key={i} style={{ position: "relative", width: 12, height: 74 }}>
+                  <span style={{ position: "absolute", left: 5.5, width: 1.5, bottom: lo, height: hi - lo, background: color }} />
+                  <span style={{ position: "absolute", left: 1, width: 10, bottom: bot, height: Math.max(3, top - bot), borderRadius: 2, background: color }} />
+                </span>
+              );
+            })}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, fontWeight: 800, marginTop: 4 }}>
+            <span style={{ color: "#E5484D" }}>Low 4,822</span>
+            <span style={{ color: "#2FAE68" }}>High 4,985</span>
+          </div>
+        </div>
+      );
+    case "best":
+      return (
+        <div style={{ ...card, width: "82%", padding: "8px 10px" }}>
+          <div style={{ fontSize: 9, fontWeight: 800, color: BRAND, letterSpacing: 0.6 }}>BEST TO SELL TODAY</div>
+          {[["Hasilpur", "5,670", "+4%"], ["Haroonabad", "5,650", "+3%"], ["Minchinabad", "5,640", "+3%"]].map(([m, r, d], i) => (
+            <div key={m} style={{ display: "flex", alignItems: "center", gap: 7, padding: "5px 0", borderTop: i ? `1px solid ${LINE}` : "none" }}>
+              <span style={{ width: 18, height: 18, borderRadius: 9, background: i === 0 ? GOLD : MINT, color: i === 0 ? "#fff" : BRAND, fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: INK, flex: 1 }}>{m}</span>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: INK }}>{r}</span>
+              <span style={{ fontSize: 10, fontWeight: 800, color: "#2FAE68" }}>{d}</span>
+            </div>
+          ))}
         </div>
       );
     case "video":
@@ -304,16 +376,5 @@ export function FeaturePicture({ kind, height = 150, radius = 18 }: { kind: Pict
         <Scene kind={kind} />
       </div>
     </div>
-  );
-}
-
-/** A small round version, for the one-line banner. */
-export function FeatureThumb({ kind, size = 40 }: { kind: PictureKind; size?: number }) {
-  return (
-    <span aria-hidden style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", flexShrink: 0, display: "block", position: "relative" }}>
-      <span style={{ position: "absolute", left: "50%", top: "50%", width: 300, height: 170, transform: `translate(-50%, -50%) scale(${size / 150})` }}>
-        <FeaturePicture kind={kind} height={170} radius={0} />
-      </span>
-    </span>
   );
 }
