@@ -586,6 +586,8 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
   const [box, setBox] = useState<Box | null>(null);
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [ready, setReady] = useState(false);
+  // The part isn't there yet (the screen is still loading): the card waits in the middle, saying so.
+  const [waiting, setWaiting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardPos, setCardPos] = useState<{ left: number; top: number; arrow: number | null; below: boolean } | null>(null);
@@ -615,6 +617,7 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
   // Find the part, bring it into view, follow it while it moves; finish "Try it" steps.
   useEffect(() => {
     setReady(false);
+    setWaiting(false);
     setBox(null);
     const started = Date.now();
     step.prepare?.();
@@ -655,8 +658,13 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
         if (found && step.backIfGone) {
           done = true;
           go(-1);
-        } else if (!found && Date.now() - started > 6000) {
-          // Not on this screen (e.g. no updates box for this crop), or still loading after 6 s: skip it.
+        } else if (!found && Date.now() - started > 700 && Date.now() - started <= 10000) {
+          setWaiting(true);
+          setBox(null);
+          setReady(true);
+        }
+        if (!found && Date.now() - started > 10000) {
+          // Not on this screen (e.g. no updates box for this crop), or still loading after 10 s: skip it.
           done = true;
           if (dirRef.current === -1 && idx === 0) go(1);
           else go(dirRef.current);
@@ -664,6 +672,7 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
         return;
       }
       found = true;
+      setWaiting(false);
       const root = rootRef.current;
       if (!root) return;
       const rr = root.getBoundingClientRect();
@@ -832,6 +841,12 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
               </div>
               <h2 style={{ margin: "8px 0 0", fontSize: isUr ? 18 : 16.5, lineHeight: isUr ? 1.7 : 1.3, fontWeight: 800, color: C.ink }}>{L(step.title)}</h2>
               <p style={{ margin: "2px 0 0", fontSize: isUr ? 14.5 : 13.5, lineHeight: isUr ? 1.9 : 1.5, color: C.muted }}>{L(step.body)}</p>
+              {waiting && (
+                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, fontSize: isUr ? 13.5 : 12.5, fontWeight: 700, color: C.primary }}>
+                  <span className="zm-tour-spin" aria-hidden="true" />
+                  {isUr ? "لوڈ ہو رہا ہے…" : "Loading…"}
+                </div>
+              )}
 
               {isAct && (
                 <div className="zm-tour-act" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 14, background: C.mint, color: C.deep, fontWeight: 800, fontSize: isUr ? 15 : 14 }}>
@@ -887,6 +902,8 @@ function Walkthrough({ screen, steps, offset, total, onDone }: { screen: TourScr
 const TOUR_CSS = `
 .zm-tour button { cursor: pointer; border: none; }
 .zm-tour-block, .zm-tour-card, .zm-tour-ask { pointer-events: auto; }
+.zm-tour-spin { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid ${C.mint}; border-top-color: ${C.primary}; animation: zmTourSpin .8s linear infinite; }
+@keyframes zmTourSpin { to { transform: rotate(360deg); } }
 .zm-tour-pill { animation: zmTourIn .3s cubic-bezier(.2,.9,.3,1.2) both; }
 .zm-tour-ring {
   position: absolute;
