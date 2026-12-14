@@ -109,7 +109,7 @@ function FeatureModal({ f, start, onClose }: { f: Fmt; start: number; onClose: (
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={f.tx("Did you know?", "کیا آپ جانتے ہیں؟")}
+        aria-label={f.tx("App features", "ایپ کی خصوصیات")}
         dir={f.dir}
         className="zm-feat-pop"
         onClick={(e) => e.stopPropagation()}
@@ -140,7 +140,7 @@ function FeatureModal({ f, start, onClose }: { f: Fmt; start: number; onClose: (
           <div style={{ padding: "14px 6px 4px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: f.ur ? 0 : 0.5, textTransform: f.ur ? "none" : "uppercase", color: "#fff", background: "#F2A93B", borderRadius: 999, padding: "2px 9px", lineHeight: f.lh }}>
-                {f.tx("Did you know?", "کیا آپ جانتے ہیں؟")}
+                {f.tx("App features", "ایپ کی خصوصیات")}
               </span>
               <span style={{ fontSize: 11.5, fontWeight: 800, color: "#087F63", lineHeight: f.lh }}>{f.tx(x.where.en, x.where.ur)}</span>
             </div>
