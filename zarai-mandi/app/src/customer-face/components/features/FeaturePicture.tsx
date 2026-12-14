@@ -333,7 +333,7 @@ function Scene({ kind }: { kind: PictureKind }) {
           </span>
           <div style={{ ...card, padding: "8px 12px" }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: BRAND, letterSpacing: 0.6 }}>ZARAI MANDI</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>0800-ZARAI</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>0304-8107777</div>
           </div>
         </div>
       );

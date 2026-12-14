@@ -20,9 +20,13 @@ import { LEGAL, type LegalDoc } from "./legalContent";
 export const ZM_CONTACT = {
   whatsappIntl: "923048107777",
   whatsappDisplay: "0304-8107777",
-  helplineTel: "080092724",
-  helplineDisplay: "0800-ZARAI (92724)",
   email: "support@zaraimandi.com",
+  /** The numbers users call the Zarai Mandi team on (Home's call button, Account → Help), in this order. */
+  phones: [
+    { label: "Phone 1", labelUr: "فون 1", tel: "03048107777", display: "0304-8107777" },
+    { label: "Phone 2", labelUr: "فون 2", tel: "03248107777", display: "0324-8107777" },
+    { label: "Phone 3", labelUr: "فون 3", tel: "03268107777", display: "0326-8107777" },
+  ],
 };
 
 const waLink = (text: string) =>
@@ -1611,13 +1615,16 @@ export function AccountCenter({
         <div>
           <SectionLabel>{L("Talk to us", "ہم سے بات کریں")}</SectionLabel>
           <Card>
-            <Row
-              isUr={isUr}
-              icon="phone"
-              label={L("Toll-free helpline", "ٹول فری ہیلپ لائن")}
-              sub={<Ltr>{ZM_CONTACT.helplineDisplay}</Ltr>}
-              href={`tel:${ZM_CONTACT.helplineTel}`}
-            />
+            {ZM_CONTACT.phones.map((ph) => (
+              <Row
+                key={ph.tel}
+                isUr={isUr}
+                icon="phone"
+                label={L(`Call · ${ph.label}`, `کال کریں · ${ph.labelUr}`)}
+                sub={<Ltr>{ph.display}</Ltr>}
+                href={`tel:${ph.tel}`}
+              />
+            ))}
             <Row
               isUr={isUr}
               icon="mail"

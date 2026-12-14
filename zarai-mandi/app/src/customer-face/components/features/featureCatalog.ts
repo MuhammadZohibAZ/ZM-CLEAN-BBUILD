@@ -135,7 +135,7 @@ export const FEATURES: Feature[] = [
     id: "call",
     where: HOME,
     title: { en: "Call us", ur: "ہمیں کال کریں" },
-    line: { en: "A question, or no rate for your mandi? Tap the phone at the top to call us.", ur: "کوئی سوال ہو یا اپنی منڈی کا ریٹ نہ ملے؟ اوپر فون کا نشان دبا کر ہمیں کال کریں۔" },
+    line: { en: "A question, or no rate for your mandi? Tap the phone at the top and call our team on any of three numbers.", ur: "کوئی سوال ہو یا اپنی منڈی کا ریٹ نہ ملے؟ اوپر فون کا نشان دبائیں اور تین میں سے کسی بھی نمبر پر ہماری ٹیم کو کال کریں۔" },
     picture: "call",
   },
   {

@@ -176,7 +176,7 @@ const STAGES: Stage[] = [
       {
         target: "call",
         title: t("Call us", "ہمیں کال کریں"),
-        body: t("A question, or no rate for your mandi? Tap here to call the Zarai Mandi team.", "کوئی سوال ہو یا آپ کی منڈی کا ریٹ نہ ملے؟ زرعی منڈی ٹیم کو کال کرنے کے لیے یہاں دبائیں۔"),
+        body: t("A question, or no rate for your mandi? Tap here to see the Zarai Mandi team's three numbers and call one.", "کوئی سوال ہو یا آپ کی منڈی کا ریٹ نہ ملے؟ یہاں دبائیں، زرعی منڈی ٹیم کے تین نمبر آئیں گے، کسی پر بھی کال کریں۔"),
       },
       {
         target: "favorites",
