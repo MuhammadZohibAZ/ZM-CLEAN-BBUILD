@@ -923,8 +923,8 @@ export function AccountCenter({
               icon="headset"
               label={L("Contact Us", "ہم سے رابطہ کریں")}
               sub={L(
-                "Market Updates, trade directory, international rates, historical data & FAQs",
-                "غلہ منڈی اپڈیٹس، تجارتی ڈائریکٹری، بین الاقوامی ریٹس، تاریخی ڈیٹا",
+                "Call us, trade directory, international rates, historical data & FAQs",
+                "کال کریں، تجارتی ڈائریکٹری، بین الاقوامی ریٹس، تاریخی ڈیٹا",
               )}
               onClick={() => onViewChange("help")}
             />
@@ -1242,6 +1242,7 @@ export function AccountCenter({
     return (
       <Page title={L("My Subscriptions", "میری سبسکرپشنز")} onBack={back} isUr={isUr}>
         <div
+          data-zm-plan
           className="p-4 rounded-2xl text-white"
           style={{ background: `linear-gradient(135deg, ${C.deep}, ${C.primary})` }}
         >
@@ -1527,7 +1528,6 @@ export function AccountCenter({
   if (view === "help") {
     // What the team can provide on WhatsApp; one button opens one chat for all of it.
     const whatsappServices: { icon: keyof typeof ICON_PATHS; title: string }[] = [
-      { icon: "bell", title: L("Market Updates", "غلہ منڈی اپڈیٹس") },
       { icon: "users", title: L("Trade directory", "تجارتی ڈائریکٹری") },
       { icon: "globe", title: L("International rates", "بین الاقوامی ریٹس") },
       { icon: "calendar", title: L("Historical data", "تاریخی ڈیٹا") },
@@ -1597,7 +1597,7 @@ export function AccountCenter({
           </div>
           <a
             href={waLink(
-              `Assalam-o-Alaikum Zarai Mandi Team, I would like information on Market Updates, the trade directory, international rates or historical data. Name: ${profile.name}`,
+              `Assalam-o-Alaikum Zarai Mandi Team, I would like information on the trade directory, international rates or historical data. Name: ${profile.name}`,
             )}
             target="_blank"
             rel="noopener noreferrer"

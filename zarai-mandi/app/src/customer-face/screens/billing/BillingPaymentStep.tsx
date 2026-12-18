@@ -42,6 +42,7 @@ export function BillingPaymentStep({ s }: { s: BillingState }) {
 
       {/* 3 Payment Type Selector Buttons */}
       <div
+        data-zm-pay-ways
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(3, 1fr)",

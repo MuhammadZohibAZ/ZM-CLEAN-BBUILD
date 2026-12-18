@@ -29,6 +29,7 @@ export function FloatingMiniPlayer({
 
   return (
     <div
+      data-zm-mini
       onClick={onExpand}
       className="absolute bottom-[84px] right-3 z-40 w-44 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/25 bg-black cursor-pointer group animate-in fade-in zoom-in-95 duration-200"
       style={{

@@ -87,7 +87,7 @@ const t = (en: string, ur: string): Txt => ({ en, ur });
 const sel = (s: string) => (/^[a-z][\w-]*$/.test(s) ? `[data-tour="${s}"]` : s);
 
 /** On screen and not hidden (closed drawers keep their size but are hidden or moved off). */
-function visibleEl(s: string): HTMLElement | null {
+export function visibleEl(s: string): HTMLElement | null {
   const el = document.querySelector<HTMLElement>(sel(s));
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -134,7 +134,7 @@ const homeTop = () => document.querySelector<HTMLElement>("[data-zm-home-scroll]
 const closeMini = () => document.querySelector<HTMLElement>("[data-zm-mini-close]")?.click();
 
 /** The nearest part that scrolls (the screen's own list), else the page. */
-function scroller(el: HTMLElement): HTMLElement | null {
+export function scroller(el: HTMLElement): HTMLElement | null {
   for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
     const oy = getComputedStyle(n).overflowY;
     if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return n;

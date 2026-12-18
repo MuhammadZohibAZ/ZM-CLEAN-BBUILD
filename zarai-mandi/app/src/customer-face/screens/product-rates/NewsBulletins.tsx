@@ -152,7 +152,7 @@ export function NewsArticleSheet({
       font={f.font}
       display={f.display}
       action={
-        <div style={{ display: "flex", gap: 6 }}>
+        <div data-zm-update-actions style={{ display: "flex", gap: 6 }}>
           <IconButton label={f.tx("Listen", "سنیں")} onClick={() => onListen(`${r.headline}. ${r.text}`)}>
             <Icon name="speaker" size={19} color={C.brand} />
           </IconButton>

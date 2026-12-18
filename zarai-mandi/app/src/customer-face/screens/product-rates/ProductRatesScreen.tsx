@@ -29,6 +29,7 @@ import {
 } from "./mandiUpdates";
 import { api as backendApi } from "../../../lib/backend";
 import { NextWeekSheet } from "./NextWeekSheet";
+import { useFeatureTryActive } from "../../components/features/tryFeature";
 import { NextWeekNotice } from "./NextWeekNotice";
 import { bulletinsFromUpdates, useMandiNews, withUpdateNews } from "./mandiNews";
 import { useTourActive } from "../../components/AppTour";
@@ -103,6 +104,7 @@ export function ProductRatesScreen({
   const { lang, t, tc, tm, tr, voiceEnabled } = useLang();
   // The app tour is walking this screen: the next-week pop-up stays down (it would cover the Trends tab).
   const tourActive = useTourActive();
+  const featureTry = useFeatureTryActive();
   const f = makeFmt(lang, priceUnitFor(getDivisionForProduct(vertical, product)));
 
   const name = byproduct || product;
@@ -542,6 +544,7 @@ export function ProductRatesScreen({
 
   return (
     <div
+      data-zm-busy={busy || undefined}
       className="zm-product-rates flex flex-col h-full min-h-0 overflow-hidden screen-enter"
       dir={f.dir}
       style={{ position: "relative", background: C.ground, color: C.ink, fontFamily: f.font, width: "100%", minWidth: 0, maxWidth: "100%" }}
@@ -746,7 +749,7 @@ export function ProductRatesScreen({
           updates={mandiUpdates}
           unread={mandiUpdates.filter(isUnread)}
           isLatest={v1Latest}
-          hidden={!!detail || updateSheet !== null || !!locSheet || bpPicker || tourActive}
+          hidden={!!detail || updateSheet !== null || !!locSheet || bpPicker || tourActive || featureTry}
           onOpen={(mandi) => openUpdate(mandi)}
           onDismiss={() => markUpdatesSeen(name, mandiUpdates)}
           onTab={() => {

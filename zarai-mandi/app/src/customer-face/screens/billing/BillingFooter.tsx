@@ -23,6 +23,7 @@ export function BillingFooter({ s }: { s: BillingState }) {
         {step === "plan" ? (
           <button
             type="button"
+            data-zm-to-payment
             onClick={() => setStep("pay")}
             className="tap-target flex-1 py-3 rounded-2xl font-extrabold text-sm text-white"
             style={{

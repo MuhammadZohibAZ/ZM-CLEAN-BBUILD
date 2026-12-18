@@ -11,7 +11,11 @@
 .zm-feat-slide { animation: zmFeatSlide 260ms ease both }
 [dir="rtl"] .zm-feat-slide, .zm-feat-slide[dir="rtl"] { animation-name: zmFeatFade }
 .zm-feat-rise { animation: zmFeatRise 320ms cubic-bezier(0.22, 1, 0.36, 1) both }
+/* "Try Feature Now": the feature, lit for a few seconds (tryFeature.tsx) */
+@keyframes zmTryPulse { from { box-shadow: 0 0 0 3px rgba(242,169,59,0.55), 0 0 18px rgba(242,169,59,0.35) } to { box-shadow: 0 0 0 9px rgba(242,169,59,0.12), 0 0 30px rgba(242,169,59,0.5) } }
+.zm-try-ring { position: fixed; z-index: 12400; pointer-events: none; border: 3px solid #F2A93B; animation: zmFeatFade 200ms ease both, zmTryPulse 750ms ease-in-out infinite alternate }
 @media (prefers-reduced-motion: reduce) {
+  .zm-try-ring { animation: none }
   .zm-feat-fade, .zm-feat-pop, .zm-feat-slide, .zm-feat-rise { animation: none }
   [style*="zmBlink"], [style*="zmWave"], [style*="zmTap"] { animation: none !important }
 }

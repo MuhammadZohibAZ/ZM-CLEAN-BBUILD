@@ -38,6 +38,7 @@ import { FeedModal } from "./customer-face/sheets/FeedModal";
 import { LocationScopeSheet } from "./customer-face/sheets/LocationScopeSheet";
 import { ScreenTips, resetScreenTips, type TourScreen } from "./customer-face/components/AppTour";
 import { FeatureIntro, resetFeatureIntros } from "./customer-face/components/features/FeatureIntro";
+import type { TryPlace } from "./customer-face/components/features/tryFeature";
 
 // Compare (with its live-data adapter) is split out of the main bundle.
 
@@ -219,6 +220,15 @@ function AppInner({
     } else if (s === "updates" || s === "news") {
       setActiveNav(s);
       setStack([{ id: s }]);
+    }
+  };
+  // "Try Feature Now" on a feature pop-up: the screen that feature is on (components/features/tryFeature.tsx).
+  const openFeatureScreen = (p: TryPlace) => {
+    if (p === "account") setAccountRequest((n) => n + 1);
+    else if (p === "billing") setStack([{ id: "home" }, { id: "billing", product: "Wheat", vertical: getVerticalForProduct("Wheat") }]);
+    else if (p !== "home") {
+      if (p === "news") setFloatingVideo(null);
+      tourNavigate(p);
     }
   };
   const startTour = () => {
@@ -507,9 +517,9 @@ function AppInner({
         />
       )}
       <ScreenTips enabled={activeRole === "customer" && appConfig.features?.tutorial !== false} navigate={tourNavigate} />
-      {/* What each screen can do: pop-up cards, a one-line banner or a features section (testing: top-left box) */}
+      {/* App features: a pop-up on Home each time the app opens, with "Try Feature Now" */}
       {activeRole === "customer" && (
-        <FeatureIntro screen={current.id} hidden={completeProfileOpen || voicePhase !== "idle" || feedOpen || locSheet} />
+        <FeatureIntro screen={current.id} hidden={completeProfileOpen || voicePhase !== "idle" || feedOpen || locSheet} onOpenPlace={openFeatureScreen} />
       )}
       {/* a rate the admin approves (or an announcement) drops down while the app is open */}
       {activeRole === "customer" && <UpdateDrop onOpen={(u) => { const s = screenFor(u); if (s) push(s); }} />}

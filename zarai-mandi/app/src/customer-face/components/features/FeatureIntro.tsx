@@ -2,6 +2,7 @@
 // app opens, on Home only, a card pops up with a picture and one line about something the app can do
 // (featureCatalog.ts, FeaturePicture.tsx). Next goes through the rest; the ✕ closes it. A different feature leads
 // each time (the next one after the last seen), so users keep being reminded of everything, Trends first.
+// "Try Feature Now" closes the card and opens the feature itself (tryFeature.tsx).
 //
 // The app tour goes first: no pop-up while it asks or runs, nor for the rest of a session it ran in
 // (tourBusy()); none over an open sheet either.
@@ -13,6 +14,7 @@ import { useLang } from "../../shared/i18n/LangProvider";
 import { makeFmt, type Fmt } from "../../screens/product-rates/format";
 import { FEATURES } from "./featureCatalog";
 import { FeaturePicture } from "./FeaturePicture";
+import { FeatureTry, TRY, startTry, type TryPlace } from "./tryFeature";
 import "./features.css";
 
 const NEXT_KEY = "zm.features.next";
@@ -46,16 +48,24 @@ const somethingOpen = () => !!document.querySelector(".zm-tour, .zm-tour-ask, .z
 
 /**
  * The pop-up, on Home (`screen`: the Screen id on top). `hidden`: something of the shell's own covers the
- * screen (a sheet, the voice overlay), so it waits.
+ * screen (a sheet, the voice overlay), so it waits. `onOpenPlace`: opens the screen of a feature being tried.
  */
-export function FeatureIntro({ screen, hidden = false }: { screen: string; hidden?: boolean }) {
+export function FeatureIntro({ screen, hidden = false, onOpenPlace }: { screen: string; hidden?: boolean; onOpenPlace: (p: TryPlace) => void }) {
   const { lang } = useLang();
   const f = makeFmt(lang);
-  if (screen !== "home") return null;
-  return <HomePopup f={f} hidden={hidden} />;
+  const onTry = (id: string) => {
+    onOpenPlace(TRY[id].place);
+    startTry(id);
+  };
+  return (
+    <>
+      {screen === "home" && <HomePopup f={f} hidden={hidden} onTry={onTry} />}
+      <FeatureTry screen={screen} />
+    </>
+  );
 }
 
-function HomePopup({ f, hidden }: { f: Fmt; hidden: boolean }) {
+function HomePopup({ f, hidden, onTry }: { f: Fmt; hidden: boolean; onTry: (id: string) => void }) {
   const [start, setStart] = useState<number | null>(null);
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
@@ -81,12 +91,17 @@ function HomePopup({ f, hidden }: { f: Fmt; hidden: boolean }) {
         saveNext(at + 1);
         setStart(null);
       }}
+      onTry={(at) => {
+        saveNext(at + 1);
+        setStart(null);
+        onTry(FEATURES[at].id);
+      }}
     />
   );
 }
 
 /** The card: picture, where it is, title and one line; Next goes on, ✕ closes. `at`: the feature last seen. */
-function FeatureModal({ f, start, onClose }: { f: Fmt; start: number; onClose: (at: number) => void }) {
+function FeatureModal({ f, start, onClose, onTry }: { f: Fmt; start: number; onClose: (at: number) => void; onTry: (at: number) => void }) {
   const n = FEATURES.length;
   const [k, setK] = useState(0); // how many on from `start`
   const at = (start + k) % n;
@@ -148,7 +163,17 @@ function FeatureModal({ f, start, onClose }: { f: Fmt; start: number; onClose: (
             <div style={{ fontSize: 14.5, color: "#46635A", marginTop: 4, lineHeight: f.ur ? 1.9 : 1.45 }}>{f.tx(x.line.en, x.line.ur)}</div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 6px 2px" }}>
+        <button
+          type="button"
+          onClick={() => onTry(at)}
+          style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "calc(100% - 12px)", margin: "12px 6px 0", minHeight: 48, padding: "8px 16px", borderRadius: 14, background: "#087F63", color: "#fff", fontSize: f.ur ? 16 : 15.5, fontWeight: 800, boxShadow: "0 6px 16px rgba(8,127,99,0.3)" }}
+        >
+          {f.tx("Try Feature Now", "ابھی آزمائیں")}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ transform: f.ur ? "scaleX(-1)" : undefined }}>
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 6px 2px" }}>
           <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 800, color: "#5E7A70", whiteSpace: "nowrap" }}>{f.tx(`${k + 1} of ${n}`, `${f.digits(n)} میں سے ${f.digits(k + 1)}`)}</span>
             <span style={{ flex: 1, maxWidth: 90, height: 4, borderRadius: 2, background: "#E3F3EC", overflow: "hidden", direction: "ltr", transform: f.ur ? "scaleX(-1)" : undefined }}>
@@ -163,7 +188,7 @@ function FeatureModal({ f, start, onClose }: { f: Fmt; start: number; onClose: (
           <button
             type="button"
             onClick={() => (last ? close() : go(1))}
-            style={{ all: "unset", cursor: "pointer", padding: "11px 20px", borderRadius: 14, background: "#087F63", color: "#fff", fontSize: 14.5, fontWeight: 800, whiteSpace: "nowrap" }}
+            style={{ all: "unset", cursor: "pointer", padding: "10px 18px", borderRadius: 14, background: "#E3F3EC", color: "#087F63", fontSize: 14.5, fontWeight: 800, whiteSpace: "nowrap" }}
           >
             {last ? f.tx("Got it", "ٹھیک ہے") : f.tx("Next", "اگلا")}
           </button>
