@@ -123,10 +123,40 @@ function qs(params: object): string {
   return s ? `?${s}` : "";
 }
 
+/** A failed answer (the server was busy, or the network dropped it) is asked for again after these waits. */
+const RETRY_MS = [600, 1800, 4500];
+
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`);
-  if (!res.ok) throw new Error(`Market API ${path} failed: ${res.status}`);
-  return res.json() as Promise<T>;
+  for (let i = 0; ; i++) {
+    const wait = RETRY_MS[i];
+    let res: Response | null = null;
+    try {
+      res = await fetch(`${API_BASE}${path}`);
+      if (res.ok) return (await res.json()) as T;
+    } catch (err) {
+      if (wait === undefined) throw err;
+    }
+    // "Not found" and the like won't change by asking again.
+    if (res && !res.ok && (res.status < 500 || wait === undefined)) throw new Error(`Market API ${path} failed: ${res.status}`);
+    await new Promise((r) => setTimeout(r, wait * (0.75 + Math.random() / 2)));
+  }
+}
+
+// Pages of reports are read in the background, a few at a time: all at once (80 on opening the app) the server
+// failed some of them, and the screen the user was opening along with them.
+const PAGES_AT_ONCE = 5;
+let reading = 0;
+const queue: (() => void)[] = [];
+async function inTurn<T>(load: () => Promise<T>): Promise<T> {
+  if (reading >= PAGES_AT_ONCE) await new Promise<void>((go) => queue.push(go));
+  else reading++;
+  try {
+    return await load();
+  } finally {
+    const next = queue.shift();
+    if (next) next(); // takes over this place
+    else reading--;
+  }
 }
 
 // Small in-memory cache: going back to a screen is instant, but an answer is kept only for a minute,
@@ -217,7 +247,7 @@ export function fetchRecords(
 ): Promise<{ rows: MarketRecord[]; total: number; page: number; pageSize: number }> {
   const query = qs({ ...filters, page, pageSize });
   // not cached: paginated and filter-heavy, and the table screen wants fresh reads
-  return getJson(`/api/by-products/${byProductId}/records${query}`);
+  return inTurn(() => getJson(`/api/by-products/${byProductId}/records${query}`));
 }
 
 export function fetchTrend(

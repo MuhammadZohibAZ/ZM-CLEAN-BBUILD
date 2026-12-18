@@ -100,20 +100,21 @@ export type FeedResult = {
   places: MarketRow[];
 };
 
-const PAGE = 200;
+const PAGE = 1000; // the server may give fewer per page: its answer says how many
 const LOOKBACK = 21; // days: an estimate reads the three weeks before its day
-const MAX_PAGES = 60;
+const MAX_ROWS = 12000;
 
 /** Newest reports first, until `cutoff`. */
 async function rowsSince(id: number, division: string, cutoff: string): Promise<MarketRow[]> {
   const first = await fetchRecords(id, {}, 1, PAGE);
   const rows = first.rows.map((r) => toRow(r, division));
-  const pages = Math.min(MAX_PAGES, Math.ceil(first.total / PAGE));
+  const size = first.pageSize || PAGE;
+  const pages = Math.ceil(Math.min(MAX_ROWS, first.total) / size);
   let page = 2;
   while (rows.length && page <= pages && rows[rows.length - 1].date >= cutoff) {
-    const batch = await Promise.all(
-      Array.from({ length: Math.min(6, pages - page + 1) }, (_, k) => fetchRecords(id, {}, page + k, PAGE).catch(() => ({ rows: [] }))),
-    );
+    // A page that can't be read fails the whole list (it is tried again): an estimate worked out without some of
+    // the reports came out different from one visit to the next.
+    const batch = await Promise.all(Array.from({ length: Math.min(size >= PAGE ? 1 : 6, pages - page + 1) }, (_, k) => fetchRecords(id, {}, page + k, size)));
     for (const b of batch) rows.push(...b.rows.map((r) => toRow(r, division)));
     page += batch.length;
   }

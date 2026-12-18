@@ -28,17 +28,45 @@ function calendarDays(first: string, last: string): string[] {
   return days;
 }
 
-/** Fills DATASET_DATES from the API; keeps the bundled window on failure or timeout. */
-export async function loadDatasetDates(timeoutMs = 4000): Promise<void> {
+type DateRange = { first: string; last: string };
+const RANGE_KEY = "zm.datasetRange";
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v);
+
+function readRange(): DateRange | null {
   try {
-    const range = await Promise.race([
-      fetchDatasetRange(),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), timeoutMs)),
-    ]);
-    if (!range?.first || !range?.last) return;
-    const days = calendarDays(range.first.slice(0, 10), range.last.slice(0, 10));
-    if (days.length) DATASET_DATES.splice(0, DATASET_DATES.length, ...days);
+    const r = JSON.parse(localStorage.getItem(RANGE_KEY) || "null");
+    return r && isDay(r.first) && isDay(r.last) ? r : null;
   } catch {
-    // API unreachable: stay on the bundled window.
+    return null;
+  }
+}
+function applyRange(r: DateRange) {
+  const days = calendarDays(r.first.slice(0, 10), r.last.slice(0, 10));
+  if (days.length) DATASET_DATES.splice(0, DATASET_DATES.length, ...days);
+}
+
+/**
+ * Fills DATASET_DATES from the API. When the server is slow to wake, the dates of the last visit are used; on a
+ * first visit there are none, so it waits longer (the bundled window is months old: the whole app would open on it).
+ */
+export async function loadDatasetDates(): Promise<void> {
+  const kept = readRange();
+  if (kept) applyRange(kept);
+  const asked = fetchDatasetRange().then((r) => {
+    if (!isDay(r?.first) || !isDay(r?.last)) return null;
+    const range = { first: r.first, last: r.last };
+    try {
+      localStorage.setItem(RANGE_KEY, JSON.stringify(range)); // also when it comes late: right on the next visit
+    } catch {
+      /* private mode */
+    }
+    return range;
+  });
+  asked.catch(() => {});
+  try {
+    const range = await Promise.race([asked, new Promise<null>((ok) => setTimeout(() => ok(null), kept ? 4000 : 20000))]);
+    if (range) applyRange(range);
+  } catch {
+    // API unreachable: the last visit's dates, or the bundled window.
   }
 }

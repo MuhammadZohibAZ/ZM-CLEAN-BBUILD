@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { getVerticalForProduct } from "../../shared/data/catalog";
 import { getproductIconSrc } from "../../shared/data/icons";
 import { getProductPngIcon } from "../../shared/data/productPngIcons";
+import { TRIAL_DAYS } from "../../shared/productTrials";
 import type { PictureKind } from "./featureCatalog";
 
 const BRAND = "#087F63";
@@ -343,7 +344,7 @@ function Scene({ kind }: { kind: PictureKind }) {
           <Crop name="Maize" size={64} />
           <div style={{ ...card, padding: "8px 12px" }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: GOLD, letterSpacing: 0.6 }}>FREE TRIAL</div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>7 days</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>{TRIAL_DAYS} days</div>
             {bar(70, 6, MINT, { marginTop: 5 })}
           </div>
         </div>

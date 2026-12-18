@@ -157,7 +157,8 @@ app.get("/api/by-products/:id/records", async (req, res) => {
   const id = Number(req.params.id);
   const filters = attrFiltersFromQuery(req.query);
   const page = Number(req.query.page) || 1;
-  const pageSize = Math.min(Number(req.query.pageSize) || 50, 200);
+  // Up to 1000: Market Updates reads weeks of reports, and many small requests at once made the database refuse some.
+  const pageSize = Math.min(Number(req.query.pageSize) || 50, 1000);
   const result = await getRecords(id, filters, page, pageSize);
   if (!result) return res.status(404).json({ error: "not_found" });
   res.json(result);
