@@ -248,8 +248,8 @@ export function MandiDetailSheet({
   const dayLabel = (d: string) => (d.slice(0, 4) === date.slice(0, 4) ? f.day(d) : `${f.day(d)} '${f.digits(d.slice(2, 4))}`);
 
   const spoken = f.tx(
-    `${byproductName}, ${stripMandi(mandiName)} Mandi, ${shortRate(rate)} rate, ${Math.round(s.min)} to ${Math.round(s.max)} rupees ${f.perSpoken}`,
-    `${byproductName}، ${name} منڈی، ${shortRate(tr(rate))}، ${Math.round(s.min)} سے ${Math.round(s.max)} روپے ${f.perSpoken}`,
+    `${byproductName}, ${stripMandi(mandiName)} Mandi, ${shortRate(rate)} rate, ${f.priceVal(s.min)} to ${f.priceVal(s.max)} ${f.curSpoken} ${f.perSpoken}`,
+    `${byproductName}، ${name} منڈی، ${shortRate(tr(rate))}، ${f.priceVal(s.min)} سے ${f.priceVal(s.max)} ${f.curSpoken} ${f.perSpoken}`,
   );
 
   const tradedFields = [
@@ -338,7 +338,7 @@ export function MandiDetailSheet({
           connectGaps
           hideSlider
           animKey={`p|${range}|${custom?.start}|${custom?.end}|${rate}`}
-          tooltip={(k) => (series.lo[winStart + k] > 0 ? { title: f.day(winDates[k], true), value: `${f.num(series.lo[winStart + k])}–${f.num(series.hi[winStart + k])}` } : null)}
+          tooltip={(k) => (series.lo[winStart + k] > 0 ? { title: f.day(winDates[k], true), value: `${f.price(series.lo[winStart + k])}–${f.price(series.hi[winStart + k])}` } : null)}
           series={[{ color, values: win(series.mid), lo: win(series.lo), hi: win(series.hi) }]}
           idx={pickIdx}
           yUnit="rupees"
@@ -405,7 +405,7 @@ export function MandiDetailSheet({
             return (
               <tr key={h.d}>
                 <td style={{ ...ftd, background: bg, position: "sticky", insetInlineStart: 0, zIndex: 1, textAlign: "start", fontWeight: 700, color: C.ink, borderInlineEnd: `1px solid ${C.line}` }}>{dayLabel(h.d)}</td>
-                <td style={{ ...ftd, background: bg, fontWeight: 700, color: C.brand }}><bdi dir="ltr">{`${f.num(h.min)} – ${f.num(h.max)}`}</bdi></td>
+                <td style={{ ...ftd, background: bg, fontWeight: 700, color: C.brand }}><bdi dir="ltr">{`${f.price(h.min)} – ${f.price(h.max)}`}</bdi></td>
                 <td style={{ ...ftd, background: bg, padding: "8px 3px" }}>
                   <span style={{ padding: "2px 6px", borderRadius: 5, fontSize: 11.5, fontWeight: 600, color: C.ink2, background: C.chip }}>{shortRate(tr(rate))}</span>
                 </td>
@@ -588,11 +588,11 @@ export function MandiDetailSheet({
                 {s.min > 0 ? (
                   f.ur ? (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, direction: "ltr" }}>
-                      <span>روپے</span>
-                      <bdi dir="ltr">{`${f.num(s.min)}-${f.num(s.max)}`}</bdi>
+                      <span>{f.cur}</span>
+                      <bdi dir="ltr">{`${f.price(s.min)}-${f.price(s.max)}`}</bdi>
                     </span>
                   ) : (
-                    `Rs ${f.num(s.min)} – ${f.num(s.max)}`
+                    `${f.rs(s.min)} – ${f.price(s.max)}`
                   )
                 ) : (
                   "—"
@@ -607,8 +607,8 @@ export function MandiDetailSheet({
               diffYesterday !== null ? (
                 f.ur ? (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <bdi dir="ltr">{`${f.num(Math.abs(diffYesterday))}${diffYesterday >= 0 ? "+" : "−"}`}</bdi>
-                    <span>روپے</span>
+                    <bdi dir="ltr">{`${f.price(Math.abs(diffYesterday))}${diffYesterday >= 0 ? "+" : "−"}`}</bdi>
+                    <span>{f.cur}</span>
                   </span>
                 ) : (
                   `${diffYesterday >= 0 ? "+" : "−"}${f.rs(Math.abs(diffYesterday))}`
@@ -696,8 +696,8 @@ export function MandiDetailSheet({
                         {history.map((h) => (
                           <tr key={h.d} style={{ borderBottom: `1px solid ${C.lineSoft}`, background: h.d === date ? C.brandTint : undefined }}>
                             <td style={{ ...TD, color: C.ink2 }}>{dayLabel(h.d)}</td>
-                            <td style={TD}>{f.num(h.min)}</td>
-                            <td style={TD}>{f.num(h.max)}</td>
+                            <td style={TD}>{f.price(h.min)}</td>
+                            <td style={TD}>{f.price(h.max)}</td>
                             <td style={{ ...TD, color: h.change === null ? C.faint : h.change > 0 ? C.up : h.change < 0 ? C.down : C.muted }}>
                               <bdi dir="ltr">{h.change === null ? "—" : `${arrow(h.change)} ${f.pct(h.change)}`}</bdi>
                             </td>
@@ -753,7 +753,7 @@ export function MandiDetailSheet({
         <FullscreenLayer
           f={f}
           title={f.tx(`${name} Mandi · ${byproductName}`, `${name} منڈی · ${byproductName}`)}
-          subtitle={f.tx(`${shortRate(tr(rate))} rate · ${history.length} days · PKR ${f.per}`, `${shortRate(tr(rate))} · ${f.digits(history.length)} دن · روپے ${f.per}`)}
+          subtitle={f.tx(`${shortRate(tr(rate))} rate · ${history.length} days · ${f.curCode} ${f.per}`, `${shortRate(tr(rate))} · ${f.digits(history.length)} دن · ${f.curCode} ${f.per}`)}
           onClose={closeHistFs}
         >
           {fullHistory}

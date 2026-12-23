@@ -347,7 +347,7 @@ export function MandiSection({
                     </button>
                   )}
                 </td>
-                <td style={{ ...td, fontWeight: 700, color: C.brand, padding: "8px 4px", fontSize: 12.5 }}><bdi dir="ltr">{r.min > 0 ? `${f.num(r.min)} – ${f.num(r.max)}` : "—"}</bdi></td>
+                <td style={{ ...td, fontWeight: 700, color: C.brand, padding: "8px 4px", fontSize: 12.5 }}><bdi dir="ltr">{r.min > 0 ? `${f.price(r.min)} – ${f.price(r.max)}` : "—"}</bdi></td>
                 <td style={{ ...td, padding: "8px 3px" }}>
                   <span style={{ padding: "2px 6px", borderRadius: 5, fontSize: 11.5, fontWeight: 600, color: C.ink2, background: C.chip }}>
                     {shortRate(tr(r.rateType))}
@@ -398,8 +398,8 @@ export function MandiSection({
           <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: f.ur ? 1.6 : 1.2 }}>{sectionHeading}</h2>
           <span style={{ fontSize: 12, fontWeight: 500, color: C.muted, lineHeight: f.lh }}>
             {regionLabel
-              ? f.tx(`${mandiCount} location${mandiCount === 1 ? "" : "s"} in ${regionLabel} · PKR ${f.per}`, `${regionLabel} میں ${f.digits(mandiCount)} مقامات · روپے ${f.per}`)
-              : f.tx(`${mandiCount} location${mandiCount === 1 ? "" : "s"} · PKR ${f.per}`, `${f.digits(mandiCount)} مقامات · روپے ${f.per}`)}
+              ? f.tx(`${mandiCount} location${mandiCount === 1 ? "" : "s"} in ${regionLabel} · ${f.curCode} ${f.per}`, `${regionLabel} میں ${f.digits(mandiCount)} مقامات · ${f.curCode} ${f.per}`)
+              : f.tx(`${mandiCount} location${mandiCount === 1 ? "" : "s"} · ${f.curCode} ${f.per}`, `${f.digits(mandiCount)} مقامات · ${f.curCode} ${f.per}`)}
           </span>
         </div>
 
@@ -638,8 +638,8 @@ export function MandiSection({
           // The date / period sits on the calendar button beside it.
           subtitle={
             datePicker
-              ? f.tx(`${entries.length} rows · PKR ${f.per}`, `${f.digits(entries.length)} قطاریں · روپے ${f.per}`)
-              : f.tx(`${periodLabel || f.day(date)} · ${entries.length} rows · PKR ${f.per}`, `${periodLabel || f.day(date)} · ${f.digits(entries.length)} قطاریں · روپے ${f.per}`)
+              ? f.tx(`${entries.length} rows · ${f.curCode} ${f.per}`, `${f.digits(entries.length)} قطاریں · ${f.curCode} ${f.per}`)
+              : f.tx(`${periodLabel || f.day(date)} · ${entries.length} rows · ${f.curCode} ${f.per}`, `${periodLabel || f.day(date)} · ${f.digits(entries.length)} قطاریں · ${f.curCode} ${f.per}`)
           }
           actions={
             <>
@@ -848,7 +848,7 @@ function MandiRow({
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
         <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate", lineHeight: f.lh }}>
-          {r.min > 0 ? (r.min === r.max ? f.num(r.min) : `${f.num(r.min)}–${f.num(r.max)}`) : "—"}
+          {r.min > 0 ? (r.min === r.max ? f.price(r.min) : `${f.price(r.min)}–${f.price(r.max)}`) : "—"}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <Sparkline values={e.spark} tone={e.change === null ? sparkTone(e.spark) : s > 0 ? C.up : s < 0 ? C.down : C.faint} flip={f.ur} width={44} height={18} />

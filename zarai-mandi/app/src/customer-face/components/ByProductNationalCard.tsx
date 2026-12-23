@@ -5,6 +5,9 @@ import { getProductSpecialAttrType } from "../shared/data/byproductStats";
 import { productForByproduct } from "../shared/data/catalog";
 import { fertilizerBrandLabel, fertilizerCardTitle, isFertilizer, priceUnitFor } from "../shared/data/fertilizer";
 import { latestDatasetDay } from "../shared/data/datasetDates";
+import { displayUnit, usePriceCurrency, usePriceUnitChoice } from "../shared/priceUnit";
+import { fxOn, useFx } from "../shared/fx";
+import { makeFmt } from "../screens/product-rates/format";
 import { toUrduDigits, URDU_FONT, useLang } from "../shared/i18n/LangProvider";
 import { type ByproductNationalStats, type SpecialAttrInfo } from "../shared/types";
 
@@ -289,6 +292,10 @@ export function ByProductNationalCard({
   rupeeOnLeftInUrdu?: boolean;
 }) {
   const { lang, tc, tr } = useLang();
+  const unitChoice = usePriceUnitChoice();
+  const currency = usePriceCurrency();
+  const fx = useFx(currency === "USD");
+  const usd = currency === "USD" ? fxOn(fx, null)?.rate ?? null : null;
 
   // Resolve special attribute label and value
   const attrType = stats.specialAttr?.type || getProductSpecialAttrType(stats.byproduct, product || vertical || stats.product);
@@ -309,8 +316,13 @@ export function ByProductNationalCard({
   const fertType = isFertilizer(division) ? productForByproduct("Fertilizer", stats.byproduct)?.name : undefined;
   const company = fertType ? fertilizerCardTitle(lang === 'ur' ? tc(fertType) : fertType, stats.byproduct) : null;
   const brandLabel = fertType ? fertilizerBrandLabel(fertType, stats.byproduct) : '';
-  const unit = priceUnitFor(division);
+  const baseUnit = priceUnitFor(division);
+  const unit = displayUnit(baseUnit, unitChoice);
   const perUnit = lang === 'ur' ? unit.ur : unit.en;
+  // Rates are stored per the product's own unit; shown in the customer's chosen unit and currency.
+  const priceFmt = makeFmt('en', baseUnit, unitChoice, usd);
+  const shownPrice = (amount: number) => priceFmt.price(amount);
+  const curUr = priceFmt.dollars ? 'ڈالر' : 'روپے';
 
   // Arrival value: show bags count if > 0, otherwise show '—'
   const hasArrival = stats.hasData && stats.totalArrival > 0;
@@ -333,16 +345,16 @@ export function ByProductNationalCard({
             className="inline-flex items-center gap-1"
             style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
           >
-            <span style={{ fontFamily: URDU_FONT }}>روپے</span>
+            <span style={{ fontFamily: URDU_FONT }}>{curUr}</span>
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {Math.round(amount).toLocaleString()}
+              {shownPrice(amount)}
             </span>
           </span>
         );
       }
-      return `روپے\u00A0${toUrduDigits(Math.round(amount).toLocaleString())}`;
+      return `${curUr}\u00A0${toUrduDigits(shownPrice(amount))}`;
     }
-    return `Rs\u00A0${Math.round(amount).toLocaleString()}`;
+    return priceFmt.dollars ? `$${shownPrice(amount)}` : `Rs\u00A0${shownPrice(amount)}`;
   };
 
   return (
@@ -440,7 +452,7 @@ export function ByProductNationalCard({
             <CardStatCell
               label={lang === 'ur' ? 'کل آمد' : 'Total arrival'}
               value={arrivalValue}
-              caption={hasArrival ? (lang === 'ur' ? `${unit.kg} کلو فی بوری` : `${unit.kg} kg each`) : undefined}
+              caption={hasArrival ? (lang === 'ur' ? `${baseUnit.kg} کلو فی بوری` : `${baseUnit.kg} kg each`) : undefined}
             />
             <CardStatCell
               divider

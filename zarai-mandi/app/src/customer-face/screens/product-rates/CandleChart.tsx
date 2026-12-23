@@ -183,8 +183,8 @@ export function CandleChart({
     <div style={{ position: "relative" }}>
       {/* MA legend */}
       <div style={{ display: "flex", gap: 12, padding: "0 12px 4px", fontSize: 11.5, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr" }}>
-        <span style={{ color: CANDLE.ma7 }}>{f.tx("7-day avg", "7 دن اوسط")} {data.ma7[ci] > 0 ? f.num(data.ma7[ci]) : "—"}</span>
-        <span style={{ color: CANDLE.ma14 }}>{f.tx("14-day avg", "14 دن اوسط")} {data.ma14[ci] > 0 ? f.num(data.ma14[ci]) : "—"}</span>
+        <span style={{ color: CANDLE.ma7 }}>{f.tx("7-day avg", "7 دن اوسط")} {data.ma7[ci] > 0 ? f.price(data.ma7[ci]) : "—"}</span>
+        <span style={{ color: CANDLE.ma14 }}>{f.tx("14-day avg", "14 دن اوسط")} {data.ma14[ci] > 0 ? f.price(data.ma14[ci]) : "—"}</span>
       </div>
       <svg
         ref={svgRef}
@@ -299,7 +299,7 @@ export function CandleChart({
             Math.abs(ty - 13) < 14;
           return clash ? null : (
             <text key={`t${k}`} x={W - 2} y={ty + 4} textAnchor="end" fontSize="11" fontWeight="500" fill={CANDLE.axis} style={{ fontVariantNumeric: "tabular-nums" }}>
-              {f.num(v)}
+              {f.price(v)}
             </text>
           );
         })}
@@ -357,7 +357,7 @@ export function CandleChart({
               fill={C.ink2}
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {f.num(data.high[hiI])}
+              {f.price(data.high[hiI])}
             </text>
           </g>
         )}
@@ -373,7 +373,7 @@ export function CandleChart({
               fill={C.ink2}
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {f.num(data.low[loI])}
+              {f.price(data.low[loI])}
             </text>
           </g>
         )}
@@ -382,7 +382,7 @@ export function CandleChart({
         {latestY !== null && (
           <g>
             <line x1={0} x2={plotW} y1={latestY} y2={latestY} stroke={lastDir} strokeDasharray="3 3" strokeWidth={1} opacity={0.8} />
-            {tag(latestY, f.num(latestClose), lastDir)}
+            {tag(latestY, f.price(latestClose), lastDir)}
           </g>
         )}
 
@@ -391,7 +391,7 @@ export function CandleChart({
           <g pointerEvents="none">
             <line x1={xc(ci)} x2={xc(ci)} y1={priceTop} y2={volBottom} stroke={C.ink} strokeDasharray="3 3" strokeWidth={1} opacity={0.55} />
             {crossY !== null && <line x1={0} x2={plotW} y1={crossY} y2={crossY} stroke={C.ink} strokeDasharray="3 3" strokeWidth={1} opacity={0.55} />}
-            {tag(crossY ?? y(data.close[ci] || lo), f.num(crossPrice), C.ink)}
+            {tag(crossY ?? y(data.close[ci] || lo), f.price(crossPrice), C.ink)}
             {(() => {
               const label = f.day(data.dates[ci]);
               const w = 56;

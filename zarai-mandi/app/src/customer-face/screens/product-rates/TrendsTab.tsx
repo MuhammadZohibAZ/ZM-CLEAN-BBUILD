@@ -573,7 +573,7 @@ export function TrendsTab({
                     color: signed(isPrice ? pct : arrPct) > 0 ? DK.up : signed(isPrice ? pct : arrPct) < 0 ? DK.down : DK.sub,
                   }}
                 >
-                  {arrow(isPrice ? pct : arrPct)} {isPrice ? `${absChange >= 0 ? "+" : "−"}${f.num(Math.abs(absChange))} ` : ""}({f.pct(isPrice ? pct : arrPct)})
+                  {arrow(isPrice ? pct : arrPct)} {isPrice ? `${absChange >= 0 ? "+" : "−"}${f.price(Math.abs(absChange))} ` : ""}({f.pct(isPrice ? pct : arrPct)})
                 </span>
               )}
               {/* Compared with the start of the period (Overview compares with the previous day). */}
@@ -620,7 +620,7 @@ export function TrendsTab({
                   <span key={rt} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
                     <span style={{ width: 12, height: 3, borderRadius: 2, background: tone(rt) }} />
                     {shortRate(tr(rt))}
-                    <span style={{ color: DK.sub, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{v > 0 ? f.num(v) : "—"}</span>
+                    <span style={{ color: DK.sub, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{v > 0 ? f.price(v) : "—"}</span>
                   </span>
                 );
               })}
@@ -727,7 +727,7 @@ export function TrendsTab({
                   if (prices[k] > 0) {
                     return {
                       title: f.day(dates[k], true),
-                      value: chartType === "candles" && !compare && mins[k] > 0 ? `${f.num(mins[k])}–${f.num(maxs[k])}` : f.rs(prices[k]),
+                      value: chartType === "candles" && !compare && mins[k] > 0 ? `${f.price(mins[k])}–${f.price(maxs[k])}` : f.rs(prices[k]),
                     };
                   }
                   let prevK = -1;
@@ -783,9 +783,9 @@ export function TrendsTab({
                   const none = f.tx("no report", "رپورٹ نہیں");
                   return (
                     <>
-                      {darkStat(f.tx("High", "زیادہ"), dayHi > 0 ? f.num(dayHi) : "—", dayHi > 0 ? label : none)}
-                      {darkStat(f.tx("Low", "کم"), dayLo > 0 ? f.num(dayLo) : "—", dayLo > 0 ? label : none)}
-                      {darkStat(f.tx("Average", "اوسط"), dayAvg > 0 ? f.num(dayAvg) : "—", dayAvg > 0 ? label : none)}
+                      {darkStat(f.tx("High", "زیادہ"), dayHi > 0 ? f.price(dayHi) : "—", dayHi > 0 ? label : none)}
+                      {darkStat(f.tx("Low", "کم"), dayLo > 0 ? f.price(dayLo) : "—", dayLo > 0 ? label : none)}
+                      {darkStat(f.tx("Average", "اوسط"), dayAvg > 0 ? f.price(dayAvg) : "—", dayAvg > 0 ? label : none)}
                     </>
                   );
                 })()}
@@ -811,14 +811,14 @@ export function TrendsTab({
                   candleData.low.forEach((v, k) => v > 0 && (l < 0 || v < candleData.low[l]) && (l = k));
                   return (
                     <>
-                      {darkStat(f.tx("High", "زیادہ"), h >= 0 ? f.num(candleData.high[h]) : "—", h >= 0 ? f.day(dates[h]) : undefined)}
-                      {darkStat(f.tx("Low", "کم"), l >= 0 ? f.num(candleData.low[l]) : "—", l >= 0 ? f.day(dates[l]) : undefined)}
+                      {darkStat(f.tx("High", "زیادہ"), h >= 0 ? f.price(candleData.high[h]) : "—", h >= 0 ? f.day(dates[h]) : undefined)}
+                      {darkStat(f.tx("Low", "کم"), l >= 0 ? f.price(candleData.low[l]) : "—", l >= 0 ? f.day(dates[l]) : undefined)}
                     </>
                   );
                 })()}
-                {!showCandles && darkStat(f.tx("High", "زیادہ"), f.num(hiO.p), f.day(dates[hiO.k]))}
-                {!showCandles && darkStat(f.tx("Low", "کم"), f.num(loO.p), f.day(dates[loO.k]))}
-                {darkStat(f.tx("Average", "اوسط"), f.num(avgP), f.tx(`${valid.length} days`, `${f.digits(valid.length)} دن`))}
+                {!showCandles && darkStat(f.tx("High", "زیادہ"), f.price(hiO.p), f.day(dates[hiO.k]))}
+                {!showCandles && darkStat(f.tx("Low", "کم"), f.price(loO.p), f.day(dates[loO.k]))}
+                {darkStat(f.tx("Average", "اوسط"), f.price(avgP), f.tx(`${valid.length} days`, `${f.digits(valid.length)} دن`))}
               </>
             ) : (
               <>
@@ -923,7 +923,7 @@ export function TrendsTab({
                     <span style={{ flex: 1, textAlign: "start", fontSize: 15, fontWeight: on ? 700 : 600 }}>{shortRate(tr(rt))}</span>
                     <Sparkline values={slice(t.prices)} tone={p > 0 ? (signed(ch) > 0 ? C.up : signed(ch) < 0 ? C.down : C.faint) : undefined} flip={f.ur} />
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, minWidth: 96 }}>
-                      <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{t.mins[d] > 0 ? `${f.num(t.mins[d])}–${f.num(t.maxs[d])}` : "—"}</span>
+                      <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{t.mins[d] > 0 ? `${f.price(t.mins[d])}–${f.price(t.maxs[d])}` : "—"}</span>
                       <span style={{ fontSize: 12.5, fontWeight: 700, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate", color: signed(ch) > 0 ? C.up : signed(ch) < 0 ? C.down : C.faint }}>
                         {p > 0 ? (signed(ch) === 0 ? f.tx("No change", `● ${f.pct(0)}`) : `${arrow(ch)} ${f.pct(ch)}`) : ""}
                       </span>
@@ -994,7 +994,7 @@ export function TrendsTab({
                     </div>
                     <Sparkline values={m.spark} flip={f.ur} />
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, minWidth: 74, flexShrink: 0 }}>
-                      <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{f.num(m.last)}</span>
+                      <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{f.price(m.last)}</span>
                       <span
                         style={{
                           fontSize: 12.5,

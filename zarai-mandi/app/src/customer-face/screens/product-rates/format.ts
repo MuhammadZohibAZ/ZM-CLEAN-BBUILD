@@ -1,6 +1,7 @@
 import { toUrduDigits, URDU_FONT } from "../../shared/i18n/LangProvider";
 import { CROP_PRICE_UNIT, type PriceUnit } from "../../shared/data/fertilizer";
 import { BODY_FONT, DISPLAY_FONT } from "./theme";
+import { displayUnit, type PriceUnitChoice } from "../../shared/priceUnit";
 
 export type Lang = "en" | "ur";
 
@@ -11,18 +12,39 @@ const DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAYS_EN_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DAYS_UR = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
 
-/** Language-aware formatting helpers, created once per render. `unit`: the
- * price unit of the product shown (per 40 kg; fertilizer per 50 kg bag). */
-export function makeFmt(lang: Lang, unit: PriceUnit = CROP_PRICE_UNIT) {
+/** Language-aware formatting helpers, created once per render. `base`: the
+ * price unit the product's rates are stored in (per 40 kg; fertilizer per 50 kg
+ * bag). `choice`: the unit the customer wants them shown in; `rs`, `price`,
+ * `per` and the "rupees" chart axis convert to it. `num` never converts (it also
+ * counts bags). `usd`: rupees per US dollar, to show prices in dollars instead. */
+export function makeFmt(lang: Lang, base: PriceUnit = CROP_PRICE_UNIT, choice: PriceUnitChoice = "std", usd: number | null = null) {
   const ur = lang === "ur";
+  const unit = displayUnit(base, choice);
+  const dollars = !!usd && usd > 0;
+  const factor = unit.kg / base.kg / (dollars ? (usd as number) : 1);
+  /** Decimals: dollars under $100 keep cents ($18.15, $0.45); rupees per kg keep paise. */
+  const cents = (v: number) => (dollars ? Math.abs(v) < 100 : unit.kg < 10 && Math.abs(v) < 1000);
   const digits = (v: string | number) => (ur ? toUrduDigits(v) : String(v));
   const num = (n: number) => digits(Math.round(n).toLocaleString("en-US"));
+  /** A price converted to the shown unit. Only per-kg prices keep paise
+   * (101.25); every bigger unit shows whole rupees, as before. */
+  const priceVal = (n: number) => {
+    const v = n * factor;
+    if (!cents(v)) return Math.round(v);
+    return Math.round(v * 100) / 100;
+  };
+  const price = (n: number) => {
+    const v = priceVal(n);
+    const frac = cents(v);
+    return digits(v.toLocaleString("en-US", { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: 2 }));
+  };
   // Urdu reads the number first ("4,584 روپے", "22 ستمبر"). Each value is one
   // right-to-left unit (RLI … PDI) with the number kept intact (LRI … PDI), so it
   // shows the same inside left-to-right boxes, charts and tooltips.
   const rtlUnit = (s: string) => (ur ? `\u2067${s}\u2069` : s);
   const ltrNum = (s: string) => `\u2066${s}\u2069`;
-  const rs = (n: number) => (ur ? rtlUnit(`${ltrNum(num(n))} روپے`) : `Rs ${num(n)}`);
+  const curWord = dollars ? (ur ? "ڈالر" : "$") : ur ? "روپے" : "Rs";
+  const rs = (n: number) => (ur ? rtlUnit(`${ltrNum(price(n))} ${curWord}`) : dollars ? `$${price(n)}` : `Rs ${price(n)}`);
   const pct = (n: number) => `${digits(Math.abs(n).toFixed(1))}%`;
   const parse = (iso: string) => {
     const [y, m, d] = iso.split("-").map(Number);
@@ -51,7 +73,21 @@ export function makeFmt(lang: Lang, unit: PriceUnit = CROP_PRICE_UNIT) {
     ur,
     digits,
     num,
+    /** A price in the shown unit, without "Rs". */
+    price,
+    /** A price in the shown unit as a plain number, for read-aloud text. */
+    priceVal,
     rs,
+    /** True when prices are shown in another unit than the product's own. */
+    converted: factor !== 1,
+    /** Prices are in US dollars. */
+    dollars,
+    /** "Rs" / "$" (Urdu: روپے / ڈالر), for a heading beside a bare number. */
+    cur: curWord,
+    /** "PKR" / "USD" (Urdu: روپے / ڈالر), for table subtitles. */
+    curCode: ur ? curWord : dollars ? "USD" : "PKR",
+    /** The currency read aloud: "rupees" / "dollars". */
+    curSpoken: dollars ? (ur ? "ڈالر" : "dollars") : ur ? "روپے" : "rupees",
     pct,
     day,
     dayYear,
@@ -94,7 +130,7 @@ export const arrow = (n: number) => (signed(n) > 0 ? "▲" : signed(n) < 0 ? "�
  */
 export type AxisUnit = "rupees" | "bags";
 export function axisSpec(f: Fmt, unit: AxisUnit, top: number): { title: string; format: (v: number) => string } {
-  if (unit === "rupees") return { title: f.tx("Rs", "روپے"), format: (v) => f.num(v) };
+  if (unit === "rupees") return { title: f.cur, format: (v) => f.price(v) };
   const k = top > 99999;
   return {
     title: k ? f.tx("Bags (k)", "بوریاں (ہزار)") : f.tx("Bags", "بوریاں"),

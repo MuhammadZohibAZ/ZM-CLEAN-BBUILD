@@ -36,9 +36,12 @@ import { useTourActive } from "../../components/AppTour";
 import { NewsArticleSheet, NewsBelowTable } from "./NewsBulletins";
 import { MandiSection } from "./MandiSection";
 import { priceUnitFor } from "../../shared/data/fertilizer";
+import { setPriceCurrency, setPriceUnitChoice, unitOptions, usePriceCurrency, usePriceUnitChoice, type PriceCurrency } from "../../shared/priceUnit";
+import { fxAgeDays, fxOn, useFx } from "../../shared/fx";
 import { PriceHero } from "./PriceHero";
 import { FilterLocationSheet } from "./FilterLocationSheet";
 import { PickerSheet } from "./PickerSheet";
+import { Segmented } from "./ui";
 import {
   ALL_RATES,
   dateBefore,
@@ -105,7 +108,11 @@ export function ProductRatesScreen({
   // The app tour is walking this screen: the next-week pop-up stays down (it would cover the Trends tab).
   const tourActive = useTourActive();
   const featureTry = useFeatureTryActive();
-  const f = makeFmt(lang, priceUnitFor(getDivisionForProduct(vertical, product)));
+  const baseUnit = priceUnitFor(getDivisionForProduct(vertical, product));
+  const unitChoice = usePriceUnitChoice();
+  const currency = usePriceCurrency();
+  const fx = useFx(currency === "USD");
+  const [unitPicker, setUnitPicker] = useState(false);
 
   const name = byproduct || product;
   const [tab, setTab] = useState<Tab>("overview");
@@ -186,6 +193,10 @@ export function ProductRatesScreen({
     }
   }, [dates, latest, lockHistory]); // eslint-disable-line react-hooks/exhaustive-deps
   const day = date || latest;
+  // Dollars use the rate of the day shown (or the closest earlier day stored);
+  // until a rate has loaded, prices stay in rupees.
+  const fxDay = currency === "USD" ? fxOn(fx, day) : null;
+  const f = makeFmt(lang, baseUnit, unitChoice, fxDay?.rate ?? null);
   // Until that starting day is set, keep showing the loading state: otherwise the
   // first frame with data drew the latest day and flashed "No reports ... Show
   // 22 Sep" before the effect above moved to the reported day.
@@ -414,8 +425,8 @@ export function ProductRatesScreen({
     if (!stats.count) return;
     speakText(
       f.tx(
-        `${name} in ${locationLabel}, ${rateLabel}, ${Math.round(stats.min)} to ${Math.round(stats.max)} rupees ${f.perSpoken}`,
-        `${tc(name)}، ${locationLabel}، ${rateLabel}، ${Math.round(stats.min)} سے ${Math.round(stats.max)} روپے ${f.perSpoken}`,
+        `${name} in ${locationLabel}, ${rateLabel}, ${f.priceVal(stats.min)} to ${f.priceVal(stats.max)} ${f.curSpoken} ${f.perSpoken}`,
+        `${tc(name)}، ${locationLabel}، ${rateLabel}، ${f.priceVal(stats.min)} سے ${f.priceVal(stats.max)} ${f.curSpoken} ${f.perSpoken}`,
       ),
     );
   };
@@ -627,6 +638,18 @@ export function ProductRatesScreen({
                       isMandi={scope.kind === "mandi"}
                       spark={{ dates: sparkDates, series: [{ color: C.brand, values: sparkSource.slice(sparkStart, sparkEnd) }], idx: Math.max(0, sparkDates.indexOf(day)) }}
                       onListen={speakHero}
+                      onPickUnit={() => setUnitPicker(true)}
+                      fxNote={
+                        f.dollars && fxDay
+                          ? {
+                              old: fxAgeDays(fxDay) > 3,
+                              text: f.tx(
+                                `$1 = Rs ${fxDay.rate.toFixed(2)} · ${f.day(fxDay.date)} · for reference${fxAgeDays(fxDay) > 3 ? " · rate may be old" : ""}`,
+                                `1 ڈالر = ${f.digits(fxDay.rate.toFixed(2))} روپے · ${f.day(fxDay.date)} · صرف اندازے کے لیے${fxAgeDays(fxDay) > 3 ? " · ریٹ پرانا ہو سکتا ہے" : ""}`,
+                              ),
+                            }
+                          : null
+                      }
                       lockHistory={lockHistory}
                       onSubscribe={() => push?.({ id: "billing", product, vertical })}
                       loading={busy}
@@ -710,8 +733,8 @@ export function ProductRatesScreen({
                 setDetail({ mandi: e.row.mandiName, rate: e.row.rateType });
                 const m = stripMandi(e.row.mandiName);
                 say(
-                  `${m} Mandi, ${e.row.rateType}, ${Math.round(e.row.min)} to ${Math.round(e.row.max)} rupees`,
-                  `${tm(m)} منڈی، ${shortRate(tr(e.row.rateType))}، ریٹ ${Math.round(e.row.min)} سے ${Math.round(e.row.max)} روپے`,
+                  `${m} Mandi, ${e.row.rateType}, ${f.priceVal(e.row.min)} to ${f.priceVal(e.row.max)} ${f.curSpoken} ${f.perSpoken}`,
+                  `${tm(m)} منڈی، ${shortRate(tr(e.row.rateType))}، ریٹ ${f.priceVal(e.row.min)} سے ${f.priceVal(e.row.max)} ${f.curSpoken} ${f.perSpoken}`,
                 );
               }}
             />
@@ -774,6 +797,40 @@ export function ProductRatesScreen({
         <FilterLocationSheet f={f} tm={tm} rows={rows} value={scope} onPick={setScope} onClose={() => setLocSheet(false)} />
       )}
 
+      {unitPicker && (
+        <PickerSheet
+          f={f}
+          title={f.tx("Show prices", "ریٹ دکھائیں")}
+          subtitle={
+            currency === "USD"
+              ? fxDay
+                ? f.tx(`$1 = Rs ${fxDay.rate.toFixed(2)} on ${f.day(fxDay.date)} · for reference, mandis trade in rupees`, `1 ڈالر = ${f.digits(fxDay.rate.toFixed(2))} روپے، ${f.day(fxDay.date)} · صرف اندازے کے لیے، منڈی میں سودا روپے میں ہوتا ہے`)
+                : f.tx("Getting the dollar rate…", "ڈالر کا ریٹ آ رہا ہے…")
+              : f.tx("Pick a currency and weight", "کرنسی اور وزن چنیں")
+          }
+          header={
+            <Segmented<PriceCurrency>
+              label={f.tx("Currency", "کرنسی")}
+              value={currency}
+              onChange={setPriceCurrency}
+              font={f.font}
+              height={36}
+              options={[
+                { id: "PKR", label: f.tx("Rupees (Rs)", "روپے") },
+                { id: "USD", label: f.tx("Dollars ($)", "ڈالر") },
+              ]}
+            />
+          }
+          value={[unitChoice]}
+          onChange={(v) => setPriceUnitChoice(v[0] as typeof unitChoice)}
+          onClose={() => setUnitPicker(false)}
+          options={unitOptions(baseUnit).map((o) => ({
+            id: o.choice,
+            label: f.tx(o.unit.en, o.unit.ur),
+            meta: stats.count ? makeFmt(lang, baseUnit, o.choice, fxDay?.rate ?? null).rs(stats.mid) : undefined,
+          }))}
+        />
+      )}
       {bpPicker && replace && (
         <PickerSheet
           f={f}

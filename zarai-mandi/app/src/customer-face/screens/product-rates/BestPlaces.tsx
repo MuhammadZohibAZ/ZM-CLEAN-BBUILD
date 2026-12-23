@@ -101,7 +101,7 @@ export function BestPlaces({
           <span style={{ fontSize: compact ? 13.5 : 15, fontWeight: 600, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>{f.rs(o.mid)}</span>
           <span style={{ fontSize: compact ? 11 : 12.5, fontWeight: 600, color: up ? C.up : C.down, fontVariantNumeric: "tabular-nums", direction: "ltr", unicodeBidi: "isolate" }}>
             {diff >= 0 ? "+" : "−"}
-            {f.num(Math.abs(diff))} {f.tx("vs avg", "اوسط سے")}
+            {f.price(Math.abs(diff))} {f.tx("vs avg", "اوسط سے")}
           </span>
         </span>
         <Icon name="chevRight" size={compact ? 13 : 16} width={2.4} color={C.faint} flip={f.ur} />

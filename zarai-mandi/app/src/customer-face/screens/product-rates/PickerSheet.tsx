@@ -22,6 +22,7 @@ export function PickerSheet({
   multi = false,
   max = 4,
   footer,
+  header,
 }: {
   f: Fmt;
   title: string;
@@ -33,6 +34,8 @@ export function PickerSheet({
   multi?: boolean;
   max?: number;
   footer?: React.ReactNode;
+  /** Shown above the list (e.g. a currency switch). */
+  header?: React.ReactNode;
 }) {
   const pick = (id: string) => {
     if (!multi) {
@@ -46,6 +49,7 @@ export function PickerSheet({
 
   return (
     <BottomSheet onClose={onClose} title={title} subtitle={subtitle} dir={f.dir} font={f.font} display={f.display} footer={footer}>
+      {header && <div style={{ marginBottom: 12 }}>{header}</div>}
       <div role={multi ? "group" : "listbox"} aria-label={title} style={{ borderRadius: 18, background: C.surface, overflow: "hidden" }}>
         {options.map((o, k) => {
           const on = value.includes(o.id);

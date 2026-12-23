@@ -6,6 +6,7 @@ import { chargeSaved, sendPush } from "./providers.js";
 import { createPayment, quote } from "./routes/customer.js";
 import { activatePayment, notify } from "./events.js";
 import { botPass } from "./bot.js";
+import { backfillFx, FX_MAX_DAYS, refreshFx } from "./fx.js";
 
 const REMINDER_HOUR = Number(process.env.REMINDER_HOUR || 11);
 const RETRY_DAYS = [1, 2, 3];
@@ -80,6 +81,8 @@ export async function runJobsOnce() {
   await renewals();
   await rateReminders();
   await botPass();
+  await refreshFx().catch((e) => console.error("fx:", e.message));
+  await backfillFx(FX_MAX_DAYS, 15_000).catch((e) => console.error("fx:", e.message));
 }
 
 export function startJobs() {
@@ -88,6 +91,7 @@ export function startJobs() {
     renewals().catch((e) => console.error("renewals:", e.message));
     rateReminders().catch((e) => console.error("reminders:", e.message));
     botPass().catch((e) => console.error("bot:", e.message));
+    refreshFx().catch((e) => console.error("fx:", e.message));
   };
   tick();
   setInterval(tick, 10 * 60_000).unref();

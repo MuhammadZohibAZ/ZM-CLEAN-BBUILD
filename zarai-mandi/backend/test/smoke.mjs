@@ -41,6 +41,10 @@ ok("search", (await call("GET", "/search?q=wh")).body.commodities.length > 0);
 ok("categories", (await call("GET", "/categories")).body.some((c) => c.commodities > 0));
 ok("bad id refused", (await call("GET", "/rates/abc")).status === 400);
 ok("config has defaults", (await call("GET", "/config")).body.trial?.account_days === 2);
+{
+  const fx = (await call("GET", "/fx?days=7")).body;
+  ok("fx answers without a stored rate", fx.base === "USD" && fx.quote === "PKR" && Array.isArray(fx.rates) && fx.latest === null);
+}
 const forged = await call("POST", "/auth/register", { signup_token: "nope", name: "x" });
 ok("register without verification refused", forged.status === 401, forged.body);
 

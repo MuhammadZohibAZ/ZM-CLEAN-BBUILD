@@ -43,6 +43,8 @@ export function PriceHero({
   spark,
   onPickDay,
   onListen,
+  onPickUnit,
+  fxNote,
   lockHistory,
   onSubscribe,
   loading,
@@ -65,6 +67,10 @@ export function PriceHero({
   spark: { dates: string[]; series: Series[]; idx: number };
   onPickDay: (i: number) => void;
   onListen: () => void;
+  /** Opens the "show prices per kg / 40 kg / tonne" picker. */
+  onPickUnit?: () => void;
+  /** Under the price when it is in dollars: the rate used ("$1 = Rs 276.97 · 22 Dec"). */
+  fxNote?: { text: string; old: boolean } | null;
   lockHistory: boolean;
   onSubscribe: () => void;
   loading: boolean;
@@ -83,7 +89,7 @@ export function PriceHero({
   const shownMid = useCountUp(stats.mid);
   const coverage = isMandi
     ? nationalMid > 0
-      ? f.tx(`${vsNat >= 0 ? "+" : "−"}${f.num(Math.abs(vsNat))} vs Pakistan`, `پاکستان سے ${vsNat >= 0 ? "+" : "−"}${f.num(Math.abs(vsNat))}`)
+      ? f.tx(`${vsNat >= 0 ? "+" : "−"}${f.price(Math.abs(vsNat))} vs Pakistan`, `پاکستان سے ${vsNat >= 0 ? "+" : "−"}${f.price(Math.abs(vsNat))}`)
       : ""
     : f.tx(`${stats.mandis} location${stats.mandis === 1 ? "" : "s"}`, `${f.digits(stats.mandis)} مقامات`);
 
@@ -134,8 +140,8 @@ export function PriceHero({
                 <span style={{ fontSize: f.ur ? 26 : 30, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: f.ur ? 1.6 : 1.1, fontVariantNumeric: "tabular-nums" }}>
                   {f.ur ? (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontFamily: f.display }}>
-                      <bdi dir="ltr">{f.num(shownMid)}</bdi>
-                      <span>روپے</span>
+                      <bdi dir="ltr">{f.price(shownMid)}</bdi>
+                      <span>{f.cur}</span>
                     </span>
                   ) : (
                     f.rs(shownMid)
@@ -148,17 +154,34 @@ export function PriceHero({
                     ) : (
                       <>
                         {arrow(change)} {changeAbs >= 0 ? "+" : "−"}
-                        {f.num(Math.abs(changeAbs))} ({f.pct(change)})
+                        {f.price(Math.abs(changeAbs))} ({f.pct(change)})
                       </>
                     )}
                   </span>
                 )}
               </div>
               <span style={{ fontSize: 11.5, fontWeight: 500, color: DK.faint, lineHeight: f.lh }}>
-                {f.tx(`Average ${f.per}`, `اوسط ${f.per}`)}
+                {f.tx("Average ", "اوسط ")}
+                {onPickUnit ? (
+                  <button
+                    type="button"
+                    data-tour="price-unit"
+                    onClick={onPickUnit}
+                    aria-label={f.tx(`Prices ${f.per}. Change unit`, `ریٹ ${f.per}۔ وزن بدلیں`)}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "1px 7px", margin: "0 1px", border: `1px solid ${C.line}`, borderRadius: 999, background: C.surface, color: C.brand, fontFamily: f.font, fontSize: 11.5, fontWeight: 700, lineHeight: f.lh, cursor: "pointer", verticalAlign: "baseline" }}
+                  >
+                    {f.per}
+                    <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
+                ) : (
+                  f.per
+                )}
                 {change !== null && prevDate ? f.tx(` · vs ${f.day(prevDate)}`, ` · ${f.day(prevDate)} سے`) : ""}
                 {!isLatest ? ` · ${f.day(date, true)}` : ""}
               </span>
+              {fxNote && (
+                <span style={{ fontSize: 11, fontWeight: 500, color: fxNote.old ? C.down : DK.faint, lineHeight: f.lh }}>{fxNote.text}</span>
+              )}
               {activeAttrs && activeAttrs.length > 0 ? (
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 4 }}>
                   {activeAttrs.map((attr) => (
@@ -258,8 +281,8 @@ export function PriceHero({
               f.tx("Min", "کم"),
               f.ur ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <bdi dir="ltr">{f.num(stats.min)}</bdi>
-                  <span>روپے</span>
+                  <bdi dir="ltr">{f.price(stats.min)}</bdi>
+                  <span>{f.cur}</span>
                 </span>
               ) : (
                 f.rs(stats.min)
@@ -269,8 +292,8 @@ export function PriceHero({
               f.tx("Max", "زیادہ"),
               f.ur ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <bdi dir="ltr">{f.num(stats.max)}</bdi>
-                  <span>روپے</span>
+                  <bdi dir="ltr">{f.price(stats.max)}</bdi>
+                  <span>{f.cur}</span>
                 </span>
               ) : (
                 f.rs(stats.max)

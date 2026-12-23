@@ -143,7 +143,7 @@ export function NextWeekSheet({
       ? f.tx("First report this week", "اس ہفتے کی پہلی رپورٹ")
       : Math.abs(u.change) < 1
         ? f.tx(`Same as ${vs}`, `${vs} جتنا`)
-        : f.tx(`${u.change > 0 ? "▲" : "▼"} Rs ${f.num(Math.abs(u.change))} vs ${vs}`, `${vs} سے ${u.change > 0 ? "▲" : "▼"} ${f.rs(Math.abs(u.change))}`);
+        : f.tx(`${u.change > 0 ? "▲" : "▼"} ${f.rs(Math.abs(u.change))} vs ${vs}`, `${vs} سے ${u.change > 0 ? "▲" : "▼"} ${f.rs(Math.abs(u.change))}`);
 
   const changeWords =
     h.change === null
@@ -151,7 +151,7 @@ export function NextWeekSheet({
       : Math.abs(h.change) < 1
         ? f.tx("About the same as now", "تقریباً موجودہ ریٹ جتنا")
         : f.tx(
-            `About Rs ${f.num(Math.abs(h.change))} ${h.change > 0 ? "higher" : "lower"} than ${isLatest ? "now" : `on ${f.day(u.date)}`}`,
+            `About ${f.rs(Math.abs(h.change))} ${h.change > 0 ? "higher" : "lower"} than ${isLatest ? "now" : `on ${f.day(u.date)}`}`,
             `${isLatest ? "موجودہ ریٹ" : `${f.day(u.date)} کے ریٹ`} سے تقریباً ${f.rs(Math.abs(h.change))} ${h.change > 0 ? "زیادہ" : "کم"}`,
           );
   const reason = fc?.reason ? f.tx(fc.reason.en, fc.reason.ur) : u.outlook ? f.tx(u.outlook.condition.en, u.outlook.condition.ur) : "";
@@ -167,13 +167,13 @@ export function NextWeekSheet({
   const spoken = [
     ahead
       ? f.tx(
-          `${place} Mandi, ${byproductLabel}. ${h.label}, expected ${h.about ? `about ${h.min}` : `${h.min} to ${h.max}`} rupees ${f.perSpoken}. ${changeWords}.${reason ? ` ${reason}.` : ""} Price may change.`,
-          `${placeLabel} منڈی، ${byproductLabel}۔ ${h.label} متوقع ریٹ ${h.about ? `تقریباً ${h.min}` : `${h.min} سے ${h.max}`} روپے ${f.perSpoken}۔ ${changeWords}۔${reason ? ` ${reason}۔` : ""} ریٹ بدل سکتا ہے۔`,
+          `${place} Mandi, ${byproductLabel}. ${h.label}, expected ${h.about ? `about ${f.priceVal(h.min)}` : `${f.priceVal(h.min)} to ${f.priceVal(h.max)}`} ${f.curSpoken} ${f.perSpoken}. ${changeWords}.${reason ? ` ${reason}.` : ""} Price may change.`,
+          `${placeLabel} منڈی، ${byproductLabel}۔ ${h.label} متوقع ریٹ ${h.about ? `تقریباً ${f.priceVal(h.min)}` : `${f.priceVal(h.min)} سے ${f.priceVal(h.max)}`} ${f.curSpoken} ${f.perSpoken}۔ ${changeWords}۔${reason ? ` ${reason}۔` : ""} ریٹ بدل سکتا ہے۔`,
         )
       : "",
     f.tx(
-      `${ahead ? "Now" : `${place} Mandi, ${byproductLabel}`}: ${rateLabel} rate ${u.min} to ${u.max} rupees ${f.perSpoken}.`,
-      `${ahead ? "ابھی" : `${placeLabel} منڈی، ${byproductLabel}`}: ${rateLabel} ریٹ ${u.min} سے ${u.max} روپے ${f.perSpoken}۔`,
+      `${ahead ? "Now" : `${place} Mandi, ${byproductLabel}`}: ${rateLabel} rate ${f.priceVal(u.min)} to ${f.priceVal(u.max)} ${f.curSpoken} ${f.perSpoken}.`,
+      `${ahead ? "ابھی" : `${placeLabel} منڈی، ${byproductLabel}`}: ${rateLabel} ریٹ ${f.priceVal(u.min)} سے ${f.priceVal(u.max)} ${f.curSpoken} ${f.perSpoken}۔`,
     ),
     u.arrival > 0 ? f.tx(`Arrival ${u.arrival} bags.`, `آمد ${u.arrival} بوریاں۔`) : "",
     u.moisture ? f.tx(`Moisture ${u.moisture.replace("–", " to ")}.`, `نمی ${u.moisture.replace("–", " سے ")}۔`) : "",
@@ -185,10 +185,10 @@ export function NextWeekSheet({
   const shareText = [
     f.tx(`Zarai Mandi: ${byproductLabel}, ${place}`, `زرعی منڈی: ${byproductLabel}، ${placeLabel}`),
     ahead
-      ? `${h.label} (${f.tx("expected", "متوقع")}): ${h.about ? f.tx("about ", "تقریباً ") : ""}${f.rs(h.min)}${h.about ? "" : ` – ${f.num(h.max)}`} ${f.per}${changeWords ? ` · ${changeWords}` : ""}`
+      ? `${h.label} (${f.tx("expected", "متوقع")}): ${h.about ? f.tx("about ", "تقریباً ") : ""}${f.rs(h.min)}${h.about ? "" : ` – ${f.price(h.max)}`} ${f.per}${changeWords ? ` · ${changeWords}` : ""}`
       : "",
     reason ? `${f.tx("Why", "وجہ")}: ${reason}` : "",
-    `${reportDay}: ${f.rs(u.min)} – ${f.num(u.max)} ${f.per} (${rateLabel})`,
+    `${reportDay}: ${f.rs(u.min)} – ${f.price(u.max)} ${f.per} (${rateLabel})`,
     [u.arrival > 0 ? `${f.tx("Arrival", "آمد")}: ${bags(u.arrival)}` : "", u.moisture ? `${f.tx("Moisture", "نمی")}: ${f.digits(u.moisture)}` : ""].filter(Boolean).join(" · "),
     ahead ? f.tx("Estimate. Price may change.", "اندازہ۔ ریٹ بدل سکتا ہے۔") : "",
   ]
@@ -217,7 +217,7 @@ export function NextWeekSheet({
 
   // Today at the mandi: three short figures side by side.
   const facts: { label: string; value: string; ltr?: boolean; muted?: boolean }[] = [
-    ...(ahead ? [{ label: (fc && !fc.reportOnDay) || !isLatest ? f.tx(`Rate on ${f.day(u.date)}`, `${f.day(u.date)} کا ریٹ`) : f.tx("Rate now", "ابھی کا ریٹ"), value: `${f.num(u.min)}–${f.num(u.max)}`, ltr: true }] : []),
+    ...(ahead ? [{ label: (fc && !fc.reportOnDay) || !isLatest ? f.tx(`Rate on ${f.day(u.date)}`, `${f.day(u.date)} کا ریٹ`) : f.tx("Rate now", "ابھی کا ریٹ"), value: `${f.price(u.min)}–${f.price(u.max)}`, ltr: true }] : []),
     { label: f.tx("Arrival", "آمد"), value: u.arrival > 0 ? bags(u.arrival) : "—", muted: !(u.arrival > 0) },
     { label: f.tx("Moisture", "نمی"), value: u.moisture ? f.digits(u.moisture) : "—", ltr: !!u.moisture, muted: !u.moisture },
     ...(!ahead && u.week ? [{ label: f.tx("Last 7 days", "گزشتہ 7 دن"), value: bags(u.week.arrival) }] : []),
@@ -299,9 +299,9 @@ export function NextWeekSheet({
               : f.tx(`${place} Mandi, ${rateLabel.toLowerCase()} rate ${isLatest ? "today" : `on ${f.day(u.date)}`}`, `${placeLabel} منڈی، ${rateLabel} ریٹ ${isLatest ? "آج" : f.day(u.date)}`)}
           </span>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", marginTop: -6 }}>
-            <span style={{ fontSize: 15, fontWeight: 600, color: C.muted }}>{h.about ? f.tx("about Rs", "تقریباً روپے") : f.tx("Rs", "روپے")}</span>
+            <span style={{ fontSize: 15, fontWeight: 600, color: C.muted }}>{h.about ? f.tx(`about ${f.cur}`, `تقریباً ${f.cur}`) : f.cur}</span>
             <bdi dir="ltr" style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.025em", color: C.ink, fontVariantNumeric: "tabular-nums", lineHeight: 1.1, fontFamily: f.ur ? undefined : f.display }}>
-              {h.about ? f.num(h.min) : `${f.num(h.min)} – ${f.num(h.max)}`}
+              {h.about ? f.price(h.min) : `${f.price(h.min)} – ${f.price(h.max)}`}
             </bdi>
             <span style={{ fontSize: 13, fontWeight: 500, color: C.muted }}>{f.per}</span>
           </div>
@@ -436,9 +436,9 @@ function PriceRuler({
   );
   return (
     <div role="img" aria-label={f.tx(`Now ${now.min} to ${now.max}; ${nextLabel} ${next.min} to ${next.max}`, `ابھی ${now.min} سے ${now.max}؛ ${nextLabel} ${next.min} سے ${next.max}`)} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
-      {row(nowLabel, `${f.num(now.min)}–${f.num(now.max)}`, n, "#B9C4C0", false, false)}
-      {row(nextLabel, next.min === next.max ? `~${f.num(next.min)}` : `${f.num(next.min)}–${f.num(next.max)}`, x, color, true, true)}
-      {actual && row(f.tx(`Actual, ${f.day(actual.date)}`, `اصل، ${f.day(actual.date)}`), `${f.num(actual.min)}–${f.num(actual.max)}`, moved ? bar(actual) : n, C.ink, true, true, C.ink)}
+      {row(nowLabel, `${f.price(now.min)}–${f.price(now.max)}`, n, "#B9C4C0", false, false)}
+      {row(nextLabel, next.min === next.max ? `~${f.price(next.min)}` : `${f.price(next.min)}–${f.price(next.max)}`, x, color, true, true)}
+      {actual && row(f.tx(`Actual, ${f.day(actual.date)}`, `اصل، ${f.day(actual.date)}`), `${f.price(actual.min)}–${f.price(actual.max)}`, moved ? bar(actual) : n, C.ink, true, true, C.ink)}
     </div>
   );
 }
@@ -455,7 +455,7 @@ function Verdict({ f, estimate, now, actual }: { f: Fmt; estimate: number; now: 
   const what =
     dirOf(moved) === 0
       ? f.tx("stayed about the same", "تقریباً برابر رہا")
-      : f.tx(`went ${moved > 0 ? "up" : "down"} Rs ${f.num(Math.abs(moved))}`, `${f.rs(Math.abs(moved))} ${moved > 0 ? "بڑھا" : "کم ہوا"}`);
+      : f.tx(`went ${moved > 0 ? "up" : "down"} ${f.rs(Math.abs(moved))}`, `${f.rs(Math.abs(moved))} ${moved > 0 ? "بڑھا" : "کم ہوا"}`);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, border: `1px solid ${right ? C.brandBorder : C.line}`, background: right ? C.brandTint : C.surfaceAlt }}>
       <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 11, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: right ? C.brand : C.faint, color: "#fff", fontSize: 13, fontWeight: 800 }}>

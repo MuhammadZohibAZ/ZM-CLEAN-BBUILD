@@ -68,7 +68,7 @@ export function NextWeekNotice({
   const place = tm(stripMandi(lead.mandiName));
 
   const more = Math.max(unread.length, 1) - 1;
-  const price = h.about ? `~${f.rs(h.min)}` : `${f.rs(h.min)}–${f.num(h.max)}`;
+  const price = h.about ? `~${f.rs(h.min)}` : `${f.rs(h.min)}–${f.price(h.max)}`;
 
   const card = mode === "card" && !hidden;
   const tab = mode === "tab" && !hidden;

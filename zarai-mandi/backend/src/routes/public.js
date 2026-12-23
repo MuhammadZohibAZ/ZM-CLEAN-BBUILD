@@ -3,13 +3,21 @@
 //   GET /outlooks?by_product=                                      Ops' newest next-week outlook per mandi
 //   GET /bulletins?by_product=&limit=                              Ops' mandi news bulletins, newest first
 //   GET /config                                                    the settings the admin controls (app_settings)
+//   GET /fx?days=                                                   US dollar rate (PKR per USD) per day, for rates in dollars
 import { Router } from "express";
 import { M, byId } from "../db.js";
 import { h, id } from "../http.js";
 import { nameKey, outlookOut } from "../outlooks.js";
 import { bulletinOut } from "../bulletins.js";
+import { fxRates } from "../fx.js";
 
 const r = Router();
+
+r.get("/fx", h(async (req, res) => {
+  const out = await fxRates(req.query.days);
+  res.set("Cache-Control", "public, max-age=1800");
+  res.json(out);
+}));
 
 r.get("/updates", h(async (req, res) => {
   const audience = ["customer", "rep"].includes(req.query.audience) ? req.query.audience : null;

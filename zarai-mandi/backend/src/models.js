@@ -322,6 +322,14 @@ const defs = {
     created_at: created,
   }, { numericId: true, indexes: [[{ hidden: 1, _id: -1 }], [{ "data.rate_id": 1 }], [{ kind: 1, "data.by_product_key": 1, _id: -1 }]] }),
 
+  // US dollar exchange rate, one row per day (_id "YYYY-MM-DD"), for showing rates in dollars (GET /fx)
+  FxRate: schema("fx_rates", {
+    _id: { type: String, match: DAY },
+    usd_pkr: { type: Number, required: true },
+    source: { type: String, required: true },
+    fetched_at: created,
+  }),
+
   // Settings both apps read on start (GET /config)
   AppSetting: schema("app_settings", {
     key: { type: String, required: true },

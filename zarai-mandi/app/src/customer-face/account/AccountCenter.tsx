@@ -6,6 +6,7 @@ import { MANDI_DATA } from "../shared/data/mandiLocation";
 import { toUrduDigits, URDU_FONT, useLang } from "../shared/i18n/LangProvider";
 import { TRIAL_DAYS, TRIAL_HISTORY_DAYS, trialStatus, type Trials } from "../shared/productTrials";
 import { speakText } from "../shared/voice";
+import { setPriceCurrency, setPriceUnitChoice, usePriceCurrency, usePriceUnitChoice, type PriceUnitChoice } from "../shared/priceUnit";
 import { LEGAL, type LegalDoc } from "./legalContent";
 
 // ─── ACCOUNT CENTER ───────────────────────────────────────────────────────────
@@ -688,6 +689,19 @@ export function AccountCenter({
   }
   const back = () => (fromMenu.current ? onViewChange("menu") : close());
 
+  // Prices shown per kg / 40 kg / 100 kg / tonne (Preferences)
+  const unitChoice = usePriceUnitChoice();
+  const [unitOpen, setUnitOpen] = useState(false);
+  const UNIT_LABELS: { id: PriceUnitChoice; en: string; ur: string }[] = [
+    { id: "std", en: "40 kg (fertilizer: 50 kg bag)", ur: "40 کلو (کھاد: 50 کلو بوری)" },
+    { id: "kg", en: "1 kg", ur: "1 کلو" },
+    { id: "100kg", en: "100 kg", ur: "100 کلو" },
+    { id: "tonne", en: "1 tonne", ur: "1 ٹن" },
+    { id: "40kg", en: "40 kg", ur: "40 کلو" },
+  ];
+  const unitNow = UNIT_LABELS.find((u) => u.id === unitChoice) ?? UNIT_LABELS[0];
+  const currency = usePriceCurrency();
+
   // Deactivate / delete
   const [confirmAction, setConfirmAction] = useState<"deactivate" | "delete" | null>(null);
   const [leaveReason, setLeaveReason] = useState<string | null>(null);
@@ -910,8 +924,65 @@ export function AccountCenter({
               sub={`${isUr ? "اردو" : "English"} · ${voiceEnabled ? L("Voice on", "آواز فعال") : L("Voice off", "آواز بند")
                 }`}
               onClick={() => onViewChange("voice")}
-              last
             />
+            <Row
+              isUr={isUr}
+              icon="receipt"
+              label={L("Show prices per", "ریٹ دکھائیں فی")}
+              sub={currency === "USD" ? L(`Dollars per ${unitNow.en} (for reference)`, `ڈالر فی ${unitNow.ur} (اندازے کے لیے)`) : L(`Rupees per ${unitNow.en}`, `روپے فی ${unitNow.ur}`)}
+              onClick={() => setUnitOpen((o) => !o)}
+              last={!unitOpen}
+            />
+            {unitOpen && (
+              <div role="radiogroup" aria-label={L("Currency", "کرنسی")} className="flex flex-wrap gap-2 px-4 pt-1" dir={isUr ? "rtl" : "ltr"}>
+                {(["PKR", "USD"] as const).map((c) => {
+                  const on = c === currency;
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setPriceCurrency(c)}
+                      className="rounded-full px-3 py-1.5 text-sm font-semibold"
+                      style={{
+                        border: `1px solid ${on ? C.primary : C.border}`,
+                        background: on ? C.mint : C.card,
+                        color: on ? C.deep : C.ink,
+                        fontFamily: isUr ? URDU_FONT : "inherit",
+                      }}
+                    >
+                      {c === "PKR" ? L("Rupees (Rs)", "روپے") : L("Dollars ($)", "ڈالر")}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {unitOpen && (
+              <div role="radiogroup" aria-label={L("Show prices per", "ریٹ دکھائیں فی")} className="flex flex-wrap gap-2 px-4 pb-4 pt-2" dir={isUr ? "rtl" : "ltr"}>
+                {UNIT_LABELS.filter((u) => u.id !== "40kg").map((u) => {
+                  const on = u.id === unitChoice;
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setPriceUnitChoice(u.id)}
+                      className="rounded-full px-3 py-1.5 text-sm font-semibold"
+                      style={{
+                        border: `1px solid ${on ? C.primary : C.border}`,
+                        background: on ? C.mint : C.card,
+                        color: on ? C.deep : C.ink,
+                        fontFamily: isUr ? URDU_FONT : "inherit",
+                      }}
+                    >
+                      {L(u.en, u.ur)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </Card>
         </div>
 

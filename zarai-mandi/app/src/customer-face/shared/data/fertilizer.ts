@@ -64,7 +64,7 @@ export function priceUnitFor(division?: string | null): PriceUnit {
 
 export type PriceUnit = { kg: number; en: string; ur: string; spokenEn: string; spokenUr: string };
 export const CROP_PRICE_UNIT: PriceUnit = { kg: 40, en: "per 40 kg", ur: "فی 40 کلو", spokenEn: "per 40 kilo", spokenUr: "فی چالیس کلو" };
-const FERTILIZER_UNIT: PriceUnit = { kg: 50, en: "per 50 kg bag", ur: "فی 50 کلو بوری", spokenEn: "per 50 kilo bag", spokenUr: "فی پچاس کلو بوری" };
+export const FERTILIZER_UNIT: PriceUnit = { kg: 50, en: "per 50 kg bag", ur: "فی 50 کلو بوری", spokenEn: "per 50 kilo bag", spokenUr: "فی پچاس کلو بوری" };
 
 // Each fertilizer type is a product of its own (Urea, DAP, ...); its by-products
 // are the companies' brand products ("Engro Urea", "Sona Urea", ...).
